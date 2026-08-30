@@ -128,8 +128,7 @@ button{font-family:inherit}
 
 .scholar-spot.visible .scholar-pop{transform:translateY(0);opacity:1}
 
-/* small responsive tweaks */
 @media (max-width:600px){
     .navi{padding:12px}
-    .about{font-size:16px}
+    .about{font-size:16px}    
 }

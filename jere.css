@@ -139,3 +139,35 @@ body{
 .name{
     color: rgb(14, 128, 234);
 }
+
+@media (max-width: 600px) {
+  .navi { padding: 12px; }
+  .about { font-size: 16px; }
+
+  .presentation {
+    position: relative;
+    min-height: clamp(420px, 80vh, 720px);
+  }
+
+  .presentation > img:first-child {
+    height: clamp(280px, 56vh, 560px);
+    object-fit: cover;
+  }
+
+  #profile-pic {
+    width: min(220px, 56vw);
+    height: min(220px, 56vw);
+    top: 38%;
+  }
+
+  #role,
+  #me,
+  .presentation h1 {
+    font-size: clamp(1.45rem, 5.5vw, 2.5rem);
+    width: min(84vw, 700px);
+    text-align: center;
+  }
+
+  #role { top: 11%; }
+  #me { top: 68%; }
+}
