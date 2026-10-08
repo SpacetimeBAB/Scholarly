@@ -1,0 +1,248 @@
+:root {
+    --login-ink: #19314b;
+    --login-muted: #65727c;
+    --login-paper: #f5f4f0;
+    --login-line: #d9d8d1;
+}
+
+.loginPage {
+    width: 100%;
+    min-height: 100svh;
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: clamp(32px, 6vw, 72px) 20px;
+    background-color: var(--login-paper);
+    background-image:
+        radial-gradient(circle at 12% 18%, rgba(201, 120, 75, 0.12), transparent 26%),
+        radial-gradient(circle at 86% 82%, rgba(25, 49, 75, 0.1), transparent 30%),
+        radial-gradient(rgba(25, 49, 75, 0.08) 0.8px, transparent 0.8px);
+    background-position: center, center, center;
+    background-size: cover, cover, 22px 22px;
+    background-repeat: no-repeat, no-repeat, repeat;
+    position: relative;
+}
+
+
+.loginKicker,
+.formEyebrow {
+    color: var(--login-accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.loginIntro h1 {
+    margin-top: 18px;
+    color: var(--login-ink);
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: clamp(3.3rem, 6vw, 6.6rem);
+    font-weight: 400;
+    letter-spacing: -0.04em;
+    line-height: 0.94;
+}
+
+.loginIntro h1 em {
+    font-style: italic;
+}
+
+.naviLeft {
+  display: flex;
+  align-items: center;
+  justify-content:center;
+  gap: 18px;
+}
+
+.logo {
+    position: absolute;
+    top: 12px;
+    left: 24px;
+    width: 115px;
+    height: 100px;
+    object-fit: contain;
+    cursor: pointer;
+    transition: transform 0.2s ease-in-out;
+}
+.logo:hover {
+  transform: scale(1.05);
+}
+.loginNote {
+    margin-top: 16px;
+    color: var(--login-muted);
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 0.95rem;
+    font-style: italic;
+}
+
+.box {
+    width: min(100%, 440px);
+    padding: clamp(28px, 5vw, 48px);
+    border: 1px solid rgba(25, 49, 75, 0.14);
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 18px 45px rgba(25, 49, 75, 0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.confirmationState {
+    width: min(100%, 440px);
+    padding: clamp(28px, 5vw, 48px);
+    border: 1px solid rgba(25, 49, 75, 0.14);
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 18px 45px rgba(25, 49, 75, 0.12);
+    text-align: center;
+}
+
+.confirmationState h2 {
+    margin-top: 22px;
+    color: var(--login-ink);
+    font-size: clamp(1.3rem, 3vw, 2rem);
+    font-weight: 400;
+}
+
+.confirmationState p {
+    margin-top: 10px;
+    color: var(--login-muted);
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.spinner {
+    display: block;
+    width: 38px;
+    height: 38px;
+    margin: 0 auto;
+    border: 3px solid rgba(25, 49, 75, 0.18);
+    border-top-color: var(--login-accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation-duration: 2s;
+    }
+}
+
+.formHeader h2 {
+    margin-top: 10px;
+    color: var(--login-ink);
+  font-family: var(--font-inter), Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: clamp(1.3rem, 3vw, 2rem);
+    font-weight: 400;
+    letter-spacing: -0.025em;
+}
+
+.formHeader p {
+    margin-top: 9px;
+    color: var(--login-muted);
+    font-size: 0.92rem;
+    line-height: 1.5;
+}
+
+.fieldGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fieldGroup label {
+    color: var(--login-ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.fieldGroup input {
+    width: 100%;
+    border: 1px solid var(--login-line);
+    border-radius: 0;
+    padding: 13px 14px;
+    color: var(--login-ink);
+    background: #fff;
+    font: inherit;
+    font-size: 0.92rem;
+    outline: none;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.fieldGroup input::placeholder {
+    color: #9aa1a2;
+}
+
+.fieldGroup input:focus {
+    border-color: var(--login-accent);
+    box-shadow: 0 0 0 3px rgba(201, 120, 75, 0.15);
+}
+
+.submitButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1px solid var(--login-ink);
+    padding: 14px 16px;
+    color: #fff;
+    background: var(--login-ink);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.submitButton:hover {
+    color: var(--login-ink);
+    background: transparent;
+    transform: translateY(-2px);
+}
+
+.submitButton span {
+    color: var(--login-accent);
+    font-size: 1.1rem;
+}
+
+.modePrompt {
+    color: var(--login-muted);
+    font-size: 0.82rem;
+    text-align: center;
+}
+
+.modeButton {
+    border: 0;
+    padding: 0;
+    color: var(--login-ink);
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.modeButton:hover {
+    color: var(--login-accent);
+}
+
+@media (max-width: 760px) {
+    .loginPage {
+        min-height: 100svh;
+        min-height: 100dvh;
+        padding: 32px 16px 48px;
+    }
+}
+
+@media (max-width: 420px) {
+    .loginPage {
+        padding-right: 16px;
+        padding-left: 16px;
+    }
+
+    .box {
+        padding: 26px 20px;
+    }
+}

@@ -1,0 +1,87 @@
+# Scholarly — Phase 7 Spec (location-aware researcher discovery)
+
+Authoritative design contract for Passes 0–4. If code and this file disagree, follow this file and note the discrepancy in your summary.
+
+## 1. Goal
+One integrated product: a student sets an active research interest and a coarse location, discovers nearby researchers on a list and a map, opens full detail in place, saves them, and sees it all reflected on the dashboard home. Optimize for: integration (one shared state, one set of types, one cache), no redundancy, efficiency, and being friendly to high-school students (plain language, clear empty and error states, privacy that feels safe, not scary).
+
+## 2. Working agreements (every pass)
+1. **Start** by reading this file and TODO.md. Work only on the current pass's unchecked items, in order. Do not start the next pass.
+2. **Don't stop to ask** about anything this spec decides. If a decision is missing, choose the simplest reversible option and record it under "Assumptions". If you are truly blocked on an item, finish every unblocked item first, then list the blocked ones at the end. Never end a session with unchecked items unmentioned.
+3. **Verify at runtime.** lint/build/typecheck do not count as verification. Run each acceptance check and report observed values (counts, status codes, header lines, console errors). Mark an item `[x]` only with an evidence line under it.
+4. **Credit efficiency.** Targeted edits only. Never regenerate whole files for small changes. Do not scan or audit the whole repo. Before adding any helper, component, or type, grep the relevant directories for an existing one and reuse or extend it. No new dependency unless this spec names it.
+5. **Conventions.** Follow existing folder, naming, and styling conventions. Reuse existing design tokens and components. Do not introduce a new color, font, or component library. Match the look of the homepage.
+6. **Images.** Never use the owner's personal photo. If an image is needed, render a clearly labeled placeholder and list at the end exactly what asset is needed (subject, dimensions, format).
+7. **Quality.** Be creative where it serves students, but keep it maintainable and accessible: keyboard navigation, focus states, aria labels, `prefers-reduced-motion`, color contrast.
+8. **Long-run decisions.** When two designs work, pick the one with fewer moving parts and one source of truth. Keep tunables in one config module. No speculative abstractions. Flag any decision with a long-term cost under "Assumptions".
+9. **End of session.** Update TODO.md, then give a summary of at most ~250 words with these headings: Changed / Why / How it works / Verified (evidence) / Assumptions / Still open / Assets needed.
+
+## 3. Security and privacy rules (non-negotiable)
+- All OpenAlex calls are server-side only. The OpenAlex key never reaches the client. The only public env vars in this phase are `NEXT_PUBLIC_MAPTILER_KEY` (restricted by origin in the MapTiler dashboard) and optional `NEXT_PUBLIC_MAP_STYLE`.
+- **Location:** ask consent first, with one plain sentence explaining why. Store only `location_geohash` (precision 5), `location_label` (e.g. "Miami, FL"), and `location_consent_at`. Never store or log raw coordinates or a raw ZIP. Provide a visible "Remove my location" action that nulls all three. "Search this area" (map center) is session-only and never persisted.
+- **Every new table has RLS:** users read and write only their own rows. Verify by attempting a cross-user read.
+- **API routes:** require a Supabase session wherever data is personal. Validate and sanitize all input (type, length, range: radius 5–500 km, limit ≤ 50, query ≤ 100 chars). Return minimal fields and generic error messages. Reuse the existing rate-limit helper from the earlier security work.
+- **Headers:** `Permissions-Policy: geolocation=(self)`. The CSP must allow the map and nothing more: `connect-src`, `img-src`, and style/glyph/sprite loads from `https://api.maptiler.com`, plus `worker-src blob:` and `img-src data: blob:`.
+- Data comes from OpenAlex only. Never scrape faculty pages or expose emails or phone numbers. Label results as suggestions, not guaranteed opportunities.
+- Keep map attribution visible (MapTiler and OpenStreetMap).
+
+## 4. Data contracts (one shared module; single source of truth)
+```ts
+type Institution = { id: string; name: string; lat: number; lng: number; city?: string; region?: string; country?: string };
+
+type ResearcherSummary = {
+  id: string;               // OpenAlex author id, short form e.g. "A5023888391"
+  name: string;
+  institution: Institution; // current/last-known; drop candidates with no coordinates
+  topics: string[];         // up to 5
+  matchScore: number;       // 0..1
+  matchReasons: string[];   // human-readable, e.g. "4 recent works on Cosmology"
+  distanceKm: number | null;
+  recentWorks: number;      // works in last 5 years matching the interest
+};
+
+type Publication = { id: string; title: string; year: number | null; venue?: string; citedBy: number; url?: string };
+
+type ResearcherDetail = ResearcherSummary & {
+  worksCount: number; citedByCount: number; hIndex: number | null;
+  recentPublications: Publication[]; // 5 most recent
+  topPublications: Publication[];    // 5 most cited
+  links: { openalex: string; orcid?: string };
+};
+```
+Map OpenAlex fields to these types in ONE server module. Verify real field names against a live response, not memory.
+
+**Terminology:** the UI says "researchers", because OpenAlex cannot confirm professor titles. Keep that label in one constant so it can be changed in one place.
+
+## 5. Matching rules (engine exists; extend, do not rewrite)
+`getRecommendations({ interest, origin, radiusKm, limit })` returns `ResearcherSummary[]` sorted by `matchScore` descending.
+- **Hard filters:** has institution coordinates; within radius; at least 1 matching work in the last 5 years; at least 5 total works (tunable constant).
+- **Score** = 0.55·interest + 0.20·recency + 0.10·impact (log-scaled citations) + 0.15·proximity (1 − distance/radius). All weights live in one config object.
+- Dedupe by author id. Every result carries `matchReasons`.
+- Presets map to OpenAlex topics through one lookup table. Free-text interests use keyword search.
+- Cache OpenAlex responses for 24h server-side and dedupe identical in-flight requests. The Home preview and the Find page share the same cached call.
+
+## 6. Architecture
+Routes (keep the existing auth and onboarding gate): `/dashboard` (Home), `/dashboard/researchers`, `/dashboard/papers`, under a shared dashboard layout with a persistent left sidebar (collapses to a bottom bar below 768px).
+- **Home:** active interest chip (editable through the existing interest picker), saved papers count, saved researchers count, top-3 nearby preview linking into Find, recent searches. Real empty states.
+- **Papers:** move the existing OpenAlex paper search here and keep the fixed behavior (debounce, spaces in queries, saved-state button).
+- **Find researchers:** two panes. Left: location control (Use my location / city or ZIP), radius slider (5–500 km), search combobox, results list, and an in-place detail view with a Back button. Right: the map. Below 900px, List/Map tabs.
+- **Shared client state in ONE provider:** `activeInterest, origin, radiusKm, recommendations, selectedResearcherId, hoveredResearcherId, mapViewport`. List and map read the same state, and selecting from either does the same thing. The URL mirrors the selection (`?researcher=A123`) without page navigation. Use a state library already in package.json, otherwise Context + useReducer.
+- **Combobox:** shows recommendations and recent searches when focused or empty. Typing searches (debounce 350 ms, AbortController cancels stale requests, minimum 2 characters). Selecting an unlisted researcher adds a temporary result and moves the map to it.
+- **Detail view (in place):** name, institution, research areas, metrics, recent and most-cited publications with links, Save/Unsave, link to OpenAlex. No new page.
+
+## 7. Database (inspect the existing schema first; extend, don't duplicate)
+- `profiles`: add `location_geohash text`, `location_label text`, `location_consent_at timestamptz` if missing.
+- `saved_researchers`: `user_id`, `researcher_id` (OpenAlex id), `name`, `institution_name`, `saved_at`; unique `(user_id, researcher_id)`; RLS.
+- `recent_searches`: `user_id`, `query`, `created_at`; keep the last 10 per user; the user can clear them; RLS.
+Ship SQL as a migration file and tell the owner exactly where to run it.
+
+## 8. Map (Pass 3)
+- `maplibre-gl` is the only new dependency this phase, loaded with `next/dynamic` and `ssr: false`. Style URL: `https://api.maptiler.com/maps/${style}/style.json?key=${key}`, default style `streets-v2`. Verify it returns 200; otherwise fall back and report.
+- One GeoJSON source of institutions. Features aggregate researchers by institution and show a count. Use layers, not DOM markers. Update with `setData`. Never recreate the map on state change, and call `map.remove()` on unmount.
+- User marker plus radius circle (compute the polygon manually, no new dependency). Selected pin highlighted. `flyTo` on selection, with duration 0 under `prefers-reduced-motion`.
+- Click a pin to filter the list to that institution. Click a list item to select it and fly to it. A "Search this area" button re-centers the search origin to the map center (session only).
+- Failure states: missing key, or style or tile failure, shows a message in the panel while the list keeps working.
+
+## 9. Out of scope this phase
+Cold-email helper, researcher accounts, messaging, embeddings, native mobile app, custom map styling.

@@ -1,0 +1,84 @@
+.entrance {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 48px 20px;
+  background: linear-gradient(180deg, rgba(25, 49, 75, 0.06) 0%, rgba(245, 244, 240, 0.02) 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.heroTitle {
+  font-size: clamp(48px, 12vw, 160px);
+  line-height: 0.9;
+  margin: 0;
+  color: #19314b;
+  transform: translateY(50px);
+  opacity: 0;
+  transition: transform 900ms cubic-bezier(0.2, 0.9, 0.2, 1), opacity 900ms ease;
+}
+
+.heroSub {
+  margin-top: 18px;
+  font-size: clamp(18px, 3.6vw, 36px);
+  color: #3a4b59;
+  transform: translateY(30px);
+  opacity: 0;
+  transition: transform 900ms ease 220ms, opacity 900ms ease 220ms;
+}
+
+.entrance.visible .heroTitle,
+.entrance.visible .heroSub {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.heroSub.visible strong {
+  color: #19314b;
+}
+
+.spacer {
+  height: 24vh;
+}
+
+.scholarSpot {
+  min-height: 40vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 20px;
+}
+
+.scholarPop {
+  font-size: clamp(20px, 4.5vw, 46px);
+  background: linear-gradient(90deg, #19314b 0%, #3a7ca5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transform: translateY(40px);
+  opacity: 0;
+  transition: transform 700ms cubic-bezier(0.2, 0.9, 0.2, 1), opacity 700ms ease;
+  margin: 0;
+}
+
+.scholarSpot.visible .scholarPop {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.ring .outer .inner {
+  
+}
+
+@media (max-width: 600px) {
+  .heroTitle {
+    font-size: clamp(32px, 10vw, 80px);
+  }
+
+  .heroSub {
+    font-size: clamp(14px, 3vw, 24px);
+  }
+}
