@@ -7,6 +7,7 @@ import Navigation from '@/components/Navigation';
 import styles from './dashboard.module.css';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import { encodeGeohash } from '../../lib/recommendations/geohash';
+import { geolocationErrorMessage } from '../../lib/recommendations/geolocation';
 
 const DEBOUNCE_DELAY = 600;
 
@@ -52,9 +53,9 @@ interface Recommendation {
   id: string;
   name: string;
   institution: string;
-  sourceUrl: string;
   distanceKm: number;
   matchScore: number;
+  matchReasons: string[];
 }
 
 
@@ -86,6 +87,8 @@ export default function Dashboard() {
   const [radiusKm, setRadiusKm] = useState(50);
   const [recommendationLoading, setRecommendationLoading] = useState(false);
   const [recommendationError, setRecommendationError] = useState('');
+  const [locationConsent, setLocationConsent] = useState(false);
+  const [locationLabel, setLocationLabel] = useState('');
 
   useEffect(() => {
     async function fetchUserProfile() {
@@ -205,11 +208,12 @@ export default function Dashboard() {
 
     const body = location
       ? { geohash: encodeGeohash(location.coords.latitude, location.coords.longitude, 5), radiusKm }
-      : { place, radiusKm };
+      : { place, radiusKm, consent: true };
+    const requestBody = { ...body, consent: true };
     const response = await fetch('/api/recommendations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify(requestBody),
     });
 
     const data = await response.json();
@@ -217,7 +221,10 @@ export default function Dashboard() {
       setRecommendationError(data.error ?? 'Unable to load nearby research.');
     } else {
       setRecommendations(data.recommendations ?? []);
-      if (data.location?.label) setPlace(data.location.label);
+      if (data.location?.label) {
+        setPlace(data.location.label);
+        setLocationLabel(data.location.label);
+      }
     }
     setRecommendationLoading(false);
   }, [place, radiusKm]);
@@ -228,11 +235,28 @@ export default function Dashboard() {
       return;
     }
 
+    if (!locationConsent) {
+      setRecommendationError('Your area is used only to find nearby research. We save an approximate area, not your exact location.');
+      return;
+    }
+
     navigator.geolocation.getCurrentPosition(
       (position) => void loadRecommendations(position),
-      () => setRecommendationError('Location permission was declined. Enter a city or ZIP code instead.'),
+      (error) => setRecommendationError(geolocationErrorMessage(error.code)),
       { maximumAge: 300000, timeout: 10000 },
     );
+  }
+
+  async function removeLocation() {
+    const response = await fetch('/api/recommendations', { method: 'DELETE' });
+    if (!response.ok) {
+      setRecommendationError('Unable to remove your saved location.');
+      return;
+    }
+    setPlace('');
+    setLocationLabel('');
+    setRecommendations([]);
+    setRecommendationError('');
   }
 
   const fetchOpenAlexResults = useCallback(
@@ -358,6 +382,13 @@ export default function Dashboard() {
               placeholder="City or ZIP code"
               aria-label="City or ZIP code"
             />
+            <p className={styles.locationConsent}>
+              Your area is used only to find nearby research. We save an approximate area, not your exact location.
+            </p>
+            <label className={styles.consentToggle}>
+              <input type="checkbox" checked={locationConsent} onChange={(event) => setLocationConsent(event.target.checked)} />
+              Allow browser location access
+            </label>
             <div className={styles.recommendationActions}>
               <button type="button" className={styles.secondaryButton} onClick={useCurrentLocation}>Use my area</button>
               <button type="button" className={styles.secondaryButton} onClick={() => void loadRecommendations()} disabled={!place.trim() || recommendationLoading}>
@@ -368,6 +399,8 @@ export default function Dashboard() {
               <span>Search radius</span>
               <input type="range" min="5" max="500" step="5" value={radiusKm} onChange={(event) => setRadiusKm(Number(event.target.value))} />
             </label>
+            {locationLabel && <p className={styles.locationLabel}>Using: {locationLabel}</p>}
+            {locationLabel && <button type="button" className={styles.removeLocation} onClick={() => void removeLocation()}>Remove my location</button>}
             {recommendationError && <p className={styles.error} role="alert">{recommendationError}</p>}
             {!recommendationLoading && !recommendationError && recommendations.length === 0 && place && (
               <p className={styles.muted}>No matching researchers found within {radiusKm} km. Try a larger radius.</p>
@@ -375,7 +408,7 @@ export default function Dashboard() {
             {recommendations.length > 0 && (
               <div className={styles.recommendationList}>
                 {recommendations.map((recommendation) => (
-                  <a key={recommendation.id} className={styles.recommendationItem} href={recommendation.sourceUrl} target="_blank" rel="noopener noreferrer">
+                  <a key={recommendation.id} className={styles.recommendationItem} href={`https://openalex.org/${recommendation.id.split('/').pop()}`} target="_blank" rel="noopener noreferrer">
                     <span>
                       <strong>{recommendation.name}</strong>
                       <small>{recommendation.institution}</small>

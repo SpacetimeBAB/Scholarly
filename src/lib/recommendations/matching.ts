@@ -1,21 +1,19 @@
+import type { ResearcherCandidate, ResearcherSummary } from './types';
+
 export type InterestProfile = {
   presetSlug?: string | null;
   customInterest?: string | null;
 };
 
-export type RecommendationCandidate = {
-  id: string;
-  name: string;
-  institution: string;
-  latitude: number;
-  longitude: number;
-  sourceUrl: string;
-  keywords: string[];
-};
+export type RecommendationCandidate = ResearcherCandidate & { interestProfile: InterestProfile };
+export type Recommendation = ResearcherSummary;
 
-export type Recommendation = RecommendationCandidate & {
-  distanceKm: number;
-  matchScore: number;
+export const MATCH_SCORE_CONFIG = {
+  interest: 0.55,
+  recency: 0.2,
+  impact: 0.1,
+  proximity: 0.15,
+  minimumWorks: 5,
 };
 
 const PRESET_KEYWORDS: Record<string, string[]> = {
@@ -37,14 +35,39 @@ export function keywordsForInterest(profile: InterestProfile): string[] {
   return Array.from(new Set([...presetKeywords, ...customKeywords]));
 }
 
-export function scoreCandidate(candidate: RecommendationCandidate, profile: InterestProfile): number {
-  const searchable = normalize([candidate.name, candidate.institution, ...candidate.keywords].join(' '));
-  return keywordsForInterest(profile).reduce((score, keyword) => score + (searchable.includes(normalize(keyword)) ? 1 : 0), 0);
+export const interestKeywords = keywordsForInterest;
+
+export function scoreCandidate(candidate: RecommendationCandidate, radiusKm: number): ResearcherSummary {
+  const keywords = keywordsForInterest(candidate.interestProfile);
+  const interestScore = Math.min(candidate.interestHits / Math.max(keywords.length, 1), 1);
+  const recencyScore = Math.min(candidate.recentWorks / 5, 1);
+  const impactScore = Math.min(Math.log10(candidate.citedByCount + 1) / 4, 1);
+  const proximityScore = candidate.distanceKm === null ? 0 : Math.max(0, 1 - candidate.distanceKm / radiusKm);
+  const matchScore = MATCH_SCORE_CONFIG.interest * interestScore
+    + MATCH_SCORE_CONFIG.recency * recencyScore
+    + MATCH_SCORE_CONFIG.impact * impactScore
+    + MATCH_SCORE_CONFIG.proximity * proximityScore;
+  const matchReasons = [
+    candidate.interestHits > 0 ? `${candidate.interestHits} matching interest keyword${candidate.interestHits === 1 ? '' : 's'}` : '',
+    candidate.recentWorks > 0 ? `${candidate.recentWorks} recent matching work${candidate.recentWorks === 1 ? '' : 's'}` : '',
+    candidate.distanceKm !== null ? `${Math.round(candidate.distanceKm)} km away` : '',
+  ].filter(Boolean);
+
+  return {
+    id: candidate.id,
+    name: candidate.name,
+    institution: candidate.institution,
+    topics: candidate.topics,
+    matchScore,
+    matchReasons,
+    distanceKm: candidate.distanceKm,
+    recentWorks: candidate.recentWorks,
+  };
 }
 
 export function rankRecommendations(
   candidates: RecommendationCandidate[],
-  profile: InterestProfile,
+  _profile: InterestProfile,
   user: { latitude: number; longitude: number },
   distanceInKilometers: (first: { latitude: number; longitude: number }, second: { latitude: number; longitude: number }) => number,
   radiusKm: number,
@@ -52,9 +75,12 @@ export function rankRecommendations(
   return candidates
     .map((candidate) => ({
       ...candidate,
-      distanceKm: distanceInKilometers(user, candidate),
-      matchScore: scoreCandidate(candidate, profile),
+      distanceKm: distanceInKilometers(user, { latitude: candidate.institution.lat, longitude: candidate.institution.lng }),
     }))
-    .filter((candidate) => candidate.matchScore > 0 && candidate.distanceKm <= radiusKm)
-    .sort((first, second) => second.matchScore - first.matchScore || first.distanceKm - second.distanceKm);
+    .filter((candidate) => candidate.distanceKm !== null
+      && candidate.distanceKm <= radiusKm
+      && candidate.recentWorks >= 1
+      && candidate.totalWorks >= MATCH_SCORE_CONFIG.minimumWorks)
+    .map((candidate) => scoreCandidate(candidate, radiusKm))
+    .sort((first, second) => second.matchScore - first.matchScore);
 }

@@ -37,6 +37,7 @@ type Profile = {
     has_completed_onboarding: boolean;
     location_geohash: string | null;
     location_label: string | null;
+    location_consent_at: string | null;
     created_at: string;
     updated_at: string;
   };
@@ -48,6 +49,7 @@ type Profile = {
     has_completed_onboarding?: boolean;
     location_geohash?: string | null;
     location_label?: string | null;
+    location_consent_at?: string | null;
     created_at?: string;
     updated_at?: string;
   };
@@ -59,6 +61,7 @@ type Profile = {
     has_completed_onboarding?: boolean;
     location_geohash?: string | null;
     location_label?: string | null;
+    location_consent_at?: string | null;
     created_at?: string;
     updated_at?: string;
   };
