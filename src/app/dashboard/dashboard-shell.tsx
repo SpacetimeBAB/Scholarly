@@ -21,7 +21,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   }
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} noise-background`}>
       <aside className={styles.sidebar} aria-label="Dashboard navigation">
         <Link className={styles.brand} href="/dashboard">Scholarly</Link>
         <p className={styles.eyebrow}>Your research desk</p>

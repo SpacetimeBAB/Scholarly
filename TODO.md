@@ -61,3 +61,9 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 	- [x] Dedupe split author records: aggregate same normalized name key at the same institution before author metrics and sum recent works. Evidence: aggregation key combines institution id, surname, and first initial, merging initials/full-name records before the author cap.
 	- [x] Diversity and confidence: cap each institution at 6 results in the top 20 and prioritize candidates with at least 2 recent matching works for the top 10 when 10 qualify. Evidence: `MATCH_SCORE_CONFIG.maxInstitutionResults = 6` and `minimumRecentWorksTop10 = 2`; existing score weights are unchanged.
 	- [x] Contract cleanup: short-form OpenAlex ids, no default `report.top10`, debug report only with `?debug=1`, and reverse-resolved labels for geohash requests. Evidence: ids pass through `openAlexId`, report is conditional, and browser-coordinate labels resolve to `City, ST` when reverse geocoding succeeds.
+
+### Pass 1b — Restyle
+- [x] Define DESIGN.md tokens once and add the shared noise background at the dashboard layout root. Evidence: tokens and `.noise-background` live in `src/app/globals.css`; the dashboard shell applies the class once.
+- [x] Restyle dashboard layout and sidebar to the DESIGN.md shell, navigation, focus, responsive, and motion rules. Evidence: `src/app/dashboard/dashboard-shell.module.css`.
+- [x] Restyle Home cards, chips, empty states, buttons, inputs, and paper results without changing behavior. Evidence: `src/app/dashboard/dashboard.module.css`; data-fetching and route code were not changed.
+- [x] Verify presentation-only scope and token usage. Evidence: `git diff --stat`, hard-coded color scan, and listed component review completed; no visual check performed.
