@@ -60,6 +60,7 @@ Map OpenAlex fields to these types in ONE server module. Verify real field names
 - Dedupe by author id. Every result carries `matchReasons`.
 - Presets map to OpenAlex topics through one lookup table. Free-text interests use keyword search.
 - Cache OpenAlex responses for 24h server-side and dedupe identical in-flight requests. The Home preview and the Find page share the same cached call.
+- DESIGN.md is the style authority. Follow it exactly; if it doesn’t cover something, extend it using its tokens and note the addition
 
 ## 6. Architecture
 Routes (keep the existing auth and onboarding gate): `/dashboard` (Home), `/dashboard/researchers`, `/dashboard/papers`, under a shared dashboard layout with a persistent left sidebar (collapses to a bottom bar below 768px).
