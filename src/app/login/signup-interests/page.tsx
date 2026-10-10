@@ -44,7 +44,7 @@ export default function SignupInterestsPage() {
 
             if (profileError) {
                 setError('Unable to load your onboarding status.');
-            } else if (profile?.has_completed_onboarding) {
+            } else if (profile?.has_completed_onboarding && new URLSearchParams(window.location.search).get('edit') !== '1') {
                 router.replace('/dashboard');
                 return;
             }

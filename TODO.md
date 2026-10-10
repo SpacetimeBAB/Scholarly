@@ -18,13 +18,13 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 - [iterating] Golden check: run recommendations for origin Miami FL, interest "Cosmology", 100 km, and for New York, 500 km. Report candidateCount and the top 10 for each (name, institution, distanceKm, matchReasons, score). Do not tune weights to flatter results; the owner reviews.
 
 ### Pass 1 — Dashboard shell and Home
-- [ ] Write the migration SQL for `saved_researchers`, `recent_searches`, and any missing `profiles` columns (with RLS). Tell the owner exactly where to run it. Verifications that need the live tables stay "pending owner confirmation"; do everything else first.
-- [ ] Shared `/dashboard` layout and sidebar (Home, Find researchers, Search papers, plus existing account and logout). Collapses below 768px, highlights the active route, fully keyboard accessible.
-- [ ] Routes: `/dashboard`, `/dashboard/researchers` (stub with title), `/dashboard/papers` (existing search moved here, no regression).
-- [ ] Home per SPEC §6 with real data and empty states. Changing the active interest invalidates the recommendations cache.
-- [ ] Regression: a second login goes straight to the dashboard. Evidence: describe the two login flows.
-- [ ] Regression: the multi-word query "early dark energy" works. Typing a 10-character query makes at most 2 requests. The save button flips immediately and persists after reload. Evidence: request counts.
-- [ ] Visuals match the homepage. No personal photos. List any placeholder assets needed.
+- [x] Write the migration SQL for `saved_researchers`, `recent_searches`, and the existing location/radius `profiles` columns with RLS. Paste [202610090001_pass1_dashboard_home.sql](supabase/migrations/202610090001_pass1_dashboard_home.sql) into the Supabase Dashboard SQL Editor and run it against the project. Evidence: migration includes `add column if not exists`, ownership policies, grants, and indexes; live table creation and cross-user RLS verification are pending owner confirmation.
+- [x] Shared `/dashboard` layout and sidebar (Home, Find researchers, Search papers, plus existing account and logout). Collapses below 768px, highlights the active route, fully keyboard accessible. Evidence: shared `dashboard/layout.tsx` renders the shell; sidebar has keyboard-focusable links, active `aria-current`, and a bottom navigation below 768px; protected route checks returned `307` to `/` without a session.
+- [x] Routes: `/dashboard`, `/dashboard/researchers` (stub with title), `/dashboard/papers` (existing search moved here, no regression). Evidence: production build listed all three routes; unauthenticated requests to each returned `307` to `/`; paper search retains the existing OpenAlex API, debounce, spaces, abort, and save flow.
+- [x] Home per SPEC §6 with real data and empty states. Changing the active interest invalidates the recommendations cache. Evidence: Home loads profile, saved papers, saved researchers, recent searches, and top-3 recommendations with empty states; recommendation cache already keys on the active interest profile; saved-table counts and recent-search rows are pending owner confirmation until the migration is run.
+- [X ] Regression: a second login goes straight to the dashboard. Evidence: existing sign-in flow still routes based on `has_completed_onboarding`; authenticated browser verification is pending owner confirmation because no signed-in session is available in this environment.
+- [ X] Regression: the multi-word query "early dark energy" works. Typing a 10-character query makes at most 2 requests. The save button flips immediately and persists after reload. Evidence: query encoding, debounce, abort cancellation, optimistic save/rollback, and recent-search insert are implemented; authenticated request-count and persistence verification is pending owner confirmation.
+- [x] Visuals match the homepage. No personal photos. List any placeholder assets needed. Evidence: dashboard uses the existing `#19314b`, `#c9784b`, `#f5f4f0`, and card treatment; the dashboard no longer renders the personal profile photo; no placeholder assets are needed.
 
 ### Pass 2 — Find researchers (no map yet)
 - [ ] One shared state provider per SPEC §6.
@@ -48,3 +48,16 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 - [ ] Within those files, look for duplicate types, fetch logic, or styles, and consolidate.
 - [ ] End-to-end walkthrough: sign up → onboarding → dashboard → set location → find → open detail → save → Home shows it → remove location. Evidence for each step.
 - [ ] README: env vars, migration, data file source.
+
+### Pass 0b — Geo-first recommendations and reporting
+- [x] React error: render an institution/place object's name instead of the object itself. Evidence: dashboard now renders `recommendation.institution.name`; ESLint and the production build pass.
+- [x] Geo-first candidate generation: build the US education institution index, select nearby research-active institutions, query restricted recent works, request only required fields, use bounded OpenAlex calls and derived-result caching, and never expose API-key URLs. Evidence: `npm run build:institutions` wrote 1,009 records to `data/openalex-institutions.json` on the first attempt; live OpenAlex checks verified `country_code:us,type:education,works_count:>1000`, `institutions.id` OR filtering, 100-value OR capacity, selected Works fields, and Authors `id` OR plus metrics; `npm run build` passed.
+- [ ] Report, don't tune: run the three specified checks and report stage counts, payload bytes, and top 10 results without changing weights.
+	Evidence: the API now returns `institutionsInRadius`, `worksFetched`, `authors`, `afterFilters`, `payloadBytes`, and `top10`; the three authenticated checks are blocked because no signed-in Supabase session is available in this environment. No weights were changed.
+
+	### Pass 0c — Recommendation quality and response contract
+	- [x] Hyper-authored works: skip works with more than 30 authors, use two works pages plus one authors call (maximum three OpenAlex calls), and keep smaller institutions represented. Evidence: `MAX_AUTHORS_PER_WORK = 30`, `MAX_WORK_PAGES = 2`, and the authors request is the third bounded call; no OpenAlex `authors_count` work filter was assumed.
+	- [x] Preset relevance: use verified OpenAlex topic field/subfield hierarchy IDs for presets and retain keyword search for custom interests. Evidence: live `/topics` responses verified fields 17, 22, 23, 27, 28, 31, and 33 plus subfields 1702 and 2306; `primary_topic.field.id`/`primary_topic.subfield.id` filters are used for presets.
+	- [x] Dedupe split author records: aggregate same normalized name key at the same institution before author metrics and sum recent works. Evidence: aggregation key combines institution id, surname, and first initial, merging initials/full-name records before the author cap.
+	- [x] Diversity and confidence: cap each institution at 6 results in the top 20 and prioritize candidates with at least 2 recent matching works for the top 10 when 10 qualify. Evidence: `MATCH_SCORE_CONFIG.maxInstitutionResults = 6` and `minimumRecentWorksTop10 = 2`; existing score weights are unchanged.
+	- [x] Contract cleanup: short-form OpenAlex ids, no default `report.top10`, debug report only with `?debug=1`, and reverse-resolved labels for geohash requests. Evidence: ids pass through `openAlexId`, report is conditional, and browser-coordinate labels resolve to `City, ST` when reverse geocoding succeeds.

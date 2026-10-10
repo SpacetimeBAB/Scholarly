@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '../../../../lib/supabase/server-client';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
-const MAX_QUERY_LENGTH = 120;
+const MAX_QUERY_LENGTH = 100;
 
 export async function GET(request: NextRequest) {
   const supabase = await createSupabaseServerClient();

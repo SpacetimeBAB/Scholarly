@@ -38,6 +38,7 @@ type Profile = {
     location_geohash: string | null;
     location_label: string | null;
     location_consent_at: string | null;
+    radius_km: number | null;
     created_at: string;
     updated_at: string;
   };
@@ -50,6 +51,7 @@ type Profile = {
     location_geohash?: string | null;
     location_label?: string | null;
     location_consent_at?: string | null;
+    radius_km?: number | null;
     created_at?: string;
     updated_at?: string;
   };
@@ -62,6 +64,7 @@ type Profile = {
     location_geohash?: string | null;
     location_label?: string | null;
     location_consent_at?: string | null;
+    radius_km?: number | null;
     created_at?: string;
     updated_at?: string;
   };
@@ -130,6 +133,38 @@ type SavedPaper = {
   Relationships: [];
 };
 
+type SavedResearcher = {
+  Row: {
+    user_id: string;
+    researcher_id: string;
+    name: string;
+    institution_name: string;
+    saved_at: string;
+  };
+  Insert: {
+    user_id: string;
+    researcher_id: string;
+    name: string;
+    institution_name: string;
+    saved_at?: string;
+  };
+  Update: {
+    user_id?: string;
+    researcher_id?: string;
+    name?: string;
+    institution_name?: string;
+    saved_at?: string;
+  };
+  Relationships: [];
+};
+
+type RecentSearch = {
+  Row: { id: number; user_id: string; query: string; created_at: string };
+  Insert: { id?: number; user_id: string; query: string; created_at?: string };
+  Update: { id?: number; user_id?: string; query?: string; created_at?: string };
+  Relationships: [];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -137,6 +172,8 @@ export type Database = {
       research_interests: ResearchInterest;
       user_interests: UserInterest;
       saved_papers: SavedPaper;
+      saved_researchers: SavedResearcher;
+      recent_searches: RecentSearch;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

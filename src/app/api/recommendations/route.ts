@@ -1,69 +1,267 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { createSupabaseServerClient } from '../../../../lib/supabase/server-client';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
-import { interestKeywords, MATCH_SCORE_CONFIG, rankRecommendations, type RecommendationCandidate } from '../../../lib/recommendations/matching';
+import { interestKeywords, MATCH_SCORE_CONFIG, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
+import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
 import { isZipCode, resolveZip, type ResolvedLocation } from '../../../lib/recommendations/location';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
+const OPENALEX_AUTHORS_URL = 'https://api.openalex.org/authors';
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const MAX_RADIUS_KM = 500;
+const MAX_INSTITUTIONS = 50;
+const MAX_AUTHORS = 100;
+const MAX_WORK_PAGES = 2;
+const MAX_AUTHORS_PER_WORK = 30;
 
 type OpenAlexWork = {
   id?: string;
   display_name?: string;
   publication_year?: number | null;
   cited_by_count?: number;
-  topics?: Array<{ display_name?: string }>;
+  topics?: Array<{
+    id?: string;
+    display_name?: string;
+    field?: { id?: string };
+    subfield?: { id?: string };
+  }>;
   authorships?: Array<{
     author?: { display_name?: string; id?: string; works_count?: number; cited_by_count?: number };
     institutions?: Array<{
       id?: string;
       display_name?: string;
-      geo?: { latitude?: number; longitude?: number };
     }>;
   }>;
 };
 
-type OpenAlexInstitutionReference = {
+type OpenAlexAuthor = {
   id?: string;
   display_name?: string;
-  geo?: { latitude?: number; longitude?: number };
-};
-
-type OpenAlexInstitution = {
-  display_name?: string;
-  geo?: { latitude?: number; longitude?: number };
-};
-
-type OpenAlexAuthor = {
   works_count?: number;
   cited_by_count?: number;
 };
 
-async function resolveAuthorMetrics(authorId: string): Promise<OpenAlexAuthor | null> {
-  const authorKey = authorId.split('/').filter(Boolean).pop();
-  if (!authorKey) return null;
+type DerivedRecommendations = {
+  candidates: RecommendationCandidate[];
+  worksFetched: number;
+  authors: number;
+  afterFilters: number;
+  payloadBytes: number;
+};
 
-  const url = new URL(`https://api.openalex.org/authors/${authorKey}`);
+const inFlight = new Map<string, Promise<DerivedRecommendations>>();
+
+function openAlexUrl(base: string, params: Record<string, string>): URL {
+  const url = new URL(base);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   if (process.env.OPENALEX_API_KEY) url.searchParams.set('api_key', process.env.OPENALEX_API_KEY);
-  const response = await fetch(url, { next: { revalidate: 86400 } });
-  if (!response.ok) return null;
-  return await response.json() as OpenAlexAuthor;
+  return url;
 }
 
-async function resolveInstitutionLocation(institutionId: string): Promise<OpenAlexInstitution | null> {
-  const institutionKey = institutionId.split('/').filter(Boolean).pop();
-  if (!institutionKey) return null;
+function institutionForAuthor(
+  institutions: Array<{ id?: string; display_name?: string }>,
+  selected: Map<string, IndexedInstitution>,
+): IndexedInstitution | null {
+  return institutions
+    .map((institution) => selected.get(openAlexId(institution.id ?? '')))
+    .filter((institution): institution is IndexedInstitution => Boolean(institution))
+    .sort((first, second) => second.works_count - first.works_count)[0] ?? null;
+}
 
-  const url = new URL(`https://api.openalex.org/institutions/${institutionKey}`);
-  if (process.env.OPENALEX_API_KEY) {
-    url.searchParams.set('api_key', process.env.OPENALEX_API_KEY);
+function authorNameKey(name: string, institutionId: string): string {
+  const parts = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  return `${institutionId}:${parts.at(-1) ?? ''}:${parts[0]?.[0] ?? ''}`;
+}
+
+async function fetchWorks(
+  query: string,
+  selectedInstitutions: IndexedInstitution[],
+  currentYear: number,
+  interestProfile: { presetSlug: string | null; customInterest: string | null },
+): Promise<{ results?: OpenAlexWork[] }> {
+  const institutionIds = selectedInstitutions.map((institution) => institution.id);
+  const topicFilter = topicFilterForInterest(interestProfile);
+  const filterParts = [
+    `institutions.id:${institutionIds.join('|')}`,
+    `from_publication_date:${currentYear - 5}-01-01`,
+  ];
+  if (topicFilter) filterParts.push(topicFilter);
+  const works: OpenAlexWork[] = [];
+  for (let page = 1; page <= MAX_WORK_PAGES; page += 1) {
+    const worksUrl = openAlexUrl(OPENALEX_URL, {
+      ...(topicFilter ? {} : { search: query }),
+      'per-page': '100',
+      page: String(page),
+      select: 'id,display_name,publication_year,topics,authorships',
+      filter: filterParts.join(','),
+    });
+    const worksResponse = await fetch(worksUrl, { cache: 'no-store' });
+    if (!worksResponse.ok) throw new Error(`OpenAlex works request failed (${worksResponse.status})`);
+    const worksPayload = await worksResponse.json() as { results?: OpenAlexWork[] };
+    const pageResults = worksPayload.results ?? [];
+    works.push(...pageResults);
+    if (pageResults.length < 100) break;
+  }
+  return { results: works };
+}
+
+async function deriveRecommendations(
+  query: string,
+  selectedInstitutions: IndexedInstitution[],
+  currentYear: number,
+  interestProfile: { presetSlug: string | null; customInterest: string | null },
+): Promise<DerivedRecommendations> {
+  const selected = new Map(selectedInstitutions.map((institution) => [institution.id, institution]));
+  const keywords = interestKeywords(interestProfile);
+  const worksPayload = await fetchWorks(query, selectedInstitutions, currentYear, interestProfile);
+  const works = worksPayload.results ?? [];
+  const rawAuthorInputs = new Map<string, {
+    authorName: string;
+    authorIds: string[];
+    institution: IndexedInstitution;
+    topics: string[];
+    recentWorks: number;
+    interestHits: number;
+    sourceWorks: number;
+  }>();
+
+  for (const work of works) {
+    if ((work.authorships ?? []).length > MAX_AUTHORS_PER_WORK) continue;
+    const workText = `${work.display_name ?? ''} ${(work.topics ?? []).map((topic) => topic.display_name ?? '').join(' ')}`.toLowerCase();
+    const topicFilter = topicFilterForInterest(interestProfile);
+    const topicMatches = (work.topics ?? []).some((topic) => {
+      const fieldId = topic.field?.id?.split('/').at(-1);
+      const subfieldId = topic.subfield?.id?.split('/').at(-1);
+      return Boolean(
+        (fieldId && topicFilter?.includes(`field.id:${fieldId}`))
+        || (subfieldId && topicFilter?.includes(`subfield.id:${subfieldId}`)),
+      );
+    });
+    const interestHits = topicFilter
+      ? (topicMatches ? 1 : 0)
+      : keywords.filter((keyword) => workText.includes(keyword.toLowerCase())).length;
+    for (const authorship of work.authorships ?? []) {
+      const authorId = authorship.author?.id;
+      const institution = institutionForAuthor(authorship.institutions ?? [], selected);
+      if (!authorId || !institution) continue;
+      const existing = rawAuthorInputs.get(authorId);
+      const topics = (work.topics ?? []).map((topic) => topic.display_name).filter((topic): topic is string => Boolean(topic));
+      if (existing) {
+        existing.recentWorks += 1;
+        existing.interestHits += interestHits;
+        existing.sourceWorks += 1;
+        existing.topics.push(...topics);
+      } else {
+        rawAuthorInputs.set(authorId, {
+          authorName: authorship.author?.display_name ?? 'Researcher',
+          authorIds: [authorId],
+          institution,
+          topics,
+          recentWorks: 1,
+          interestHits,
+          sourceWorks: 1,
+        });
+      }
+    }
   }
 
-  const response = await fetch(url, { next: { revalidate: 86400 } });
-  if (!response.ok) return null;
-  return await response.json() as OpenAlexInstitution;
+  const authorInputs = new Map<string, {
+    authorName: string;
+    authorIds: string[];
+    institution: IndexedInstitution;
+    topics: string[];
+    recentWorks: number;
+    interestHits: number;
+    sourceWorks: number;
+  }>();
+  for (const input of rawAuthorInputs.values()) {
+    const key = authorNameKey(input.authorName, input.institution.id);
+    const existing = authorInputs.get(key);
+    if (existing) {
+      existing.authorIds.push(...input.authorIds);
+      existing.recentWorks += input.recentWorks;
+      existing.interestHits += input.interestHits;
+      existing.sourceWorks += input.sourceWorks;
+      existing.topics.push(...input.topics);
+    } else {
+      authorInputs.set(key, { ...input, authorIds: [...input.authorIds] });
+    }
+  }
+
+  const authorIds = Array.from(authorInputs.entries())
+    .sort((first, second) => second[1].sourceWorks - first[1].sourceWorks)
+    .slice(0, MAX_AUTHORS)
+    .flatMap(([, input]) => input.authorIds.map((id) => openAlexId(id)))
+    .slice(0, MAX_AUTHORS);
+  const authorMetrics = new Map<string, OpenAlexAuthor>();
+  if (authorIds.length > 0) {
+    const authorsUrl = openAlexUrl(OPENALEX_AUTHORS_URL, {
+      filter: `id:${authorIds.join('|')}`,
+      'per-page': String(MAX_AUTHORS),
+      select: 'id,display_name,works_count,cited_by_count',
+    });
+    const authorsResponse = await fetch(authorsUrl, { cache: 'no-store' });
+    if (!authorsResponse.ok) throw new Error(`OpenAlex authors request failed (${authorsResponse.status})`);
+    const authorsPayload = await authorsResponse.json() as { results?: OpenAlexAuthor[] };
+    for (const author of authorsPayload.results ?? []) {
+      if (author.id) authorMetrics.set(openAlexId(author.id), author);
+    }
+  }
+
+  const candidates = new Map<string, RecommendationCandidate>();
+  for (const [authorId, input] of authorInputs) {
+    const metrics = input.authorIds.map((id) => authorMetrics.get(openAlexId(id))).find(Boolean);
+    const totalWorks = metrics?.works_count ?? 0;
+    if (input.recentWorks < 1 || totalWorks < MATCH_SCORE_CONFIG.minimumWorks) continue;
+    candidates.set(authorId, {
+      id: openAlexId(input.authorIds[0]),
+      name: metrics?.display_name ?? input.authorName,
+      institution: {
+        id: input.institution.id,
+        name: input.institution.name,
+        lat: input.institution.lat,
+        lng: input.institution.lng,
+      } satisfies Institution,
+      topics: Array.from(new Set(input.topics)).slice(0, 5),
+      matchScore: 0,
+      matchReasons: [],
+      distanceKm: null,
+      recentWorks: input.recentWorks,
+      totalWorks,
+      citedByCount: metrics?.cited_by_count ?? 0,
+      interestHits: input.interestHits,
+      interestProfile,
+    });
+  }
+
+  return {
+    candidates: Array.from(candidates.values()),
+    worksFetched: works.length,
+    authors: authorInputs.size,
+    afterFilters: candidates.size,
+    payloadBytes: Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
+  };
+}
+
+function getDerivedRecommendations(
+  query: string,
+  selectedInstitutions: IndexedInstitution[],
+  currentYear: number,
+  interestProfile: { presetSlug: string | null; customInterest: string | null },
+): Promise<DerivedRecommendations> {
+  const cacheKey = `${query}|${selectedInstitutions.map((institution) => institution.id).join(',')}|${currentYear}|${interestProfile.presetSlug ?? ''}|${interestProfile.customInterest ?? ''}`;
+  const existing = inFlight.get(cacheKey);
+  if (existing) return existing;
+  const cached = unstable_cache(
+    () => deriveRecommendations(query, selectedInstitutions, currentYear, interestProfile),
+    ['openalex-derived-recommendations', cacheKey],
+    { revalidate: 86400 },
+  );
+  const promise = cached().finally(() => inFlight.delete(cacheKey));
+  inFlight.set(cacheKey, promise);
+  return promise;
 }
 
 async function resolvePlace(place: string): Promise<ResolvedLocation | null> {
@@ -91,6 +289,24 @@ async function resolvePlace(place: string): Promise<ResolvedLocation | null> {
   };
 }
 
+async function resolveCoordinateLabel(latitude: number, longitude: number): Promise<string> {
+  const url = new URL('https://nominatim.openstreetmap.org/reverse');
+  url.searchParams.set('lat', String(latitude));
+  url.searchParams.set('lon', String(longitude));
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('zoom', '10');
+  const response = await fetch(url, {
+    headers: { 'User-Agent': 'Scholarly research recommendations' },
+    next: { revalidate: 86400 },
+  });
+  if (!response.ok) return 'Current area';
+  const data = await response.json();
+  const address = data.address ?? {};
+  const city = address.city ?? address.town ?? address.village ?? address.municipality;
+  const region = address.state_code?.toUpperCase() ?? address.state;
+  return city && region ? `${city}, ${region}` : city ?? 'Current area';
+}
+
 export async function POST(request: NextRequest) {
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -114,7 +330,7 @@ export async function POST(request: NextRequest) {
     userLocation = {
       ...decoded,
       geohash: body.geohash,
-      label: 'Current area',
+      label: await resolveCoordinateLabel(decoded.latitude, decoded.longitude),
       source: 'city',
     };
   } else if (body.place?.trim()) {
@@ -155,97 +371,42 @@ export async function POST(request: NextRequest) {
   const customInterest = profile?.custom_interest ?? null;
   const query = customInterest || presetSlug?.replaceAll('-', ' ') || 'research';
   const currentYear = new Date().getUTCFullYear();
-  const openAlexUrl = new URL(OPENALEX_URL);
-  openAlexUrl.searchParams.set('search', query);
-  openAlexUrl.searchParams.set('per-page', '50');
-  openAlexUrl.searchParams.set('filter', `from_publication_date:${currentYear - 5}-01-01`);
-  if (process.env.OPENALEX_API_KEY) openAlexUrl.searchParams.set('api_key', process.env.OPENALEX_API_KEY);
 
-  const openAlexResponse = await fetch(openAlexUrl, { next: { revalidate: 86400 } });
-  if (!openAlexResponse.ok) return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
+  const institutions = await getInstitutionIndex();
+  const selectedInstitutions = institutions
+    .map((institution) => ({
+      institution,
+      distanceKm: distanceInKilometers(userLocation, { latitude: institution.lat, longitude: institution.lng }),
+    }))
+    .filter(({ distanceKm }) => distanceKm <= radiusKm)
+    .sort((first, second) => first.institution.works_count === second.institution.works_count
+      ? first.distanceKm - second.distanceKm
+      : second.institution.works_count - first.institution.works_count)
+    .slice(0, MAX_INSTITUTIONS)
+    .map(({ institution }) => institution);
 
-  const works = await openAlexResponse.json() as { results?: OpenAlexWork[] };
-  const keywords = interestKeywords({ presetSlug, customInterest });
-  const candidateInputs = new Map<string, {
-    authorId: string;
-    authorName: string;
-    authorWorks: number;
-    authorCitations: number;
-    institution: OpenAlexInstitutionReference;
-    topics: string[];
-    recentWorks: number;
-    interestHits: number;
-  }>();
-
-  for (const work of works.results ?? []) {
-    for (const authorship of work.authorships ?? []) {
-      for (const institution of authorship.institutions ?? []) {
-        const authorId = authorship.author?.id;
-        const id = authorId ?? institution.id ?? work.id;
-        if (!id) continue;
-
-        const workText = `${work.display_name ?? ''} ${(work.topics ?? []).map((topic) => topic.display_name ?? '').join(' ')}`.toLowerCase();
-        const interestHits = keywords.filter((keyword) => workText.includes(keyword.toLowerCase())).length;
-        const recentWork = work.publication_year && work.publication_year >= currentYear - 5 ? 1 : 0;
-        const existing = candidateInputs.get(id);
-        if (existing) {
-          existing.recentWorks += recentWork;
-          existing.interestHits += interestHits;
-          existing.topics.push(...(work.topics ?? []).map((topic) => topic.display_name).filter((topic): topic is string => Boolean(topic)));
-          continue;
-        }
-
-        candidateInputs.set(id, {
-          authorId: authorId ?? id,
-          authorName: authorship.author?.display_name ?? 'Researcher',
-          authorWorks: authorship.author?.works_count ?? 0,
-          authorCitations: authorship.author?.cited_by_count ?? 0,
-          institution,
-          topics: (work.topics ?? []).map((topic) => topic.display_name).filter((topic): topic is string => Boolean(topic)).slice(0, 5),
-          recentWorks: recentWork,
-          interestHits,
-        });
-      }
+  if (selectedInstitutions.length === 0) {
+    const response = {
+      location: { geohash: storedGeohash, label: userLocation.label, source: userLocation.source },
+      radiusKm,
+      candidateCount: 0,
+      recommendations: [],
+    };
+    if (request.nextUrl.searchParams.get('debug') === '1') {
+      return NextResponse.json({ ...response, report: { institutionsInRadius: 0, worksFetched: 0, authors: 0, afterFilters: 0, payloadBytes: 0 } });
     }
+    return NextResponse.json(response);
   }
 
-  const candidates = new Map<string, RecommendationCandidate>();
-  await Promise.all(Array.from(candidateInputs.entries()).map(async ([id, input]) => {
-    const authorMetrics = input.authorWorks >= MATCH_SCORE_CONFIG.minimumWorks
-      ? null
-      : await resolveAuthorMetrics(input.authorId);
-    const details = input.institution.geo?.latitude !== undefined && input.institution.geo?.longitude !== undefined
-      ? input.institution
-      : input.institution.id
-        ? await resolveInstitutionLocation(input.institution.id)
-        : null;
-    const latitude = details?.geo?.latitude;
-    const longitude = details?.geo?.longitude;
-    if (latitude === undefined || longitude === undefined) return;
-
-    candidates.set(id, {
-      id,
-      name: input.authorName,
-      institution: {
-        id: input.institution.id ?? id,
-        name: details?.display_name ?? input.institution.display_name ?? 'Institution',
-        lat: latitude,
-        lng: longitude,
-      } satisfies Institution,
-      topics: input.topics,
-      matchScore: 0,
-      matchReasons: [],
-      distanceKm: null,
-      recentWorks: input.recentWorks,
-      totalWorks: Math.max(input.authorWorks, authorMetrics?.works_count ?? 0),
-      citedByCount: Math.max(input.authorCitations, authorMetrics?.cited_by_count ?? 0),
-      interestHits: input.interestHits,
-      interestProfile: { presetSlug, customInterest },
-    });
-  }));
+  let derived: DerivedRecommendations;
+  try {
+    derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, { presetSlug, customInterest });
+  } catch {
+    return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
+  }
 
   const recommendations = rankRecommendations(
-    Array.from(candidates.values()),
+    derived.candidates,
     { presetSlug, customInterest },
     userLocation,
     distanceInKilometers,
@@ -263,12 +424,22 @@ export async function POST(request: NextRequest) {
 
   if (updateError) return NextResponse.json({ error: 'Unable to save location preference.' }, { status: 500 });
 
-  return NextResponse.json({
+  const response = {
     location: { geohash: storedGeohash, label: userLocation.label, source: userLocation.source },
     radiusKm,
-    candidateCount: candidates.size,
+    candidateCount: derived.candidates.length,
     recommendations,
-  });
+  };
+  if (request.nextUrl.searchParams.get('debug') === '1') {
+    return NextResponse.json({ ...response, report: {
+      institutionsInRadius: selectedInstitutions.length,
+      worksFetched: derived.worksFetched,
+      authors: derived.authors,
+      afterFilters: derived.afterFilters,
+      payloadBytes: derived.payloadBytes,
+    } });
+  }
+  return NextResponse.json(response);
 }
 
 export async function DELETE() {

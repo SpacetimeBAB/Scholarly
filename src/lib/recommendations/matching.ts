@@ -14,6 +14,19 @@ export const MATCH_SCORE_CONFIG = {
   impact: 0.1,
   proximity: 0.15,
   minimumWorks: 5,
+  maxInstitutionResults: 6,
+  minimumRecentWorksTop10: 2,
+};
+
+export const PRESET_TOPIC_HIERARCHY: Record<string, { fieldIds: string[]; subfieldIds: string[] }> = {
+  biomedicine: { fieldIds: ['27'], subfieldIds: [] },
+  'ai-ml': { fieldIds: ['17'], subfieldIds: ['1702'] },
+  'climate-science': { fieldIds: ['23'], subfieldIds: ['2306'] },
+  physics: { fieldIds: ['31'], subfieldIds: [] },
+  'computer-science': { fieldIds: ['17'], subfieldIds: [] },
+  neuroscience: { fieldIds: ['28'], subfieldIds: [] },
+  'social-sciences': { fieldIds: ['33'], subfieldIds: [] },
+  engineering: { fieldIds: ['22'], subfieldIds: [] },
 };
 
 const PRESET_KEYWORDS: Record<string, string[]> = {
@@ -36,6 +49,17 @@ export function keywordsForInterest(profile: InterestProfile): string[] {
 }
 
 export const interestKeywords = keywordsForInterest;
+
+export function topicFilterForInterest(profile: InterestProfile): string | null {
+  if (!profile.presetSlug) return null;
+  const hierarchy = PRESET_TOPIC_HIERARCHY[profile.presetSlug];
+  if (!hierarchy) return null;
+  const filters = [
+    ...hierarchy.fieldIds.map((id) => `primary_topic.field.id:${id}`),
+    ...hierarchy.subfieldIds.map((id) => `primary_topic.subfield.id:${id}`),
+  ];
+  return filters.join('|');
+}
 
 export function scoreCandidate(candidate: RecommendationCandidate, radiusKm: number): ResearcherSummary {
   const keywords = keywordsForInterest(candidate.interestProfile);
@@ -72,7 +96,7 @@ export function rankRecommendations(
   distanceInKilometers: (first: { latitude: number; longitude: number }, second: { latitude: number; longitude: number }) => number,
   radiusKm: number,
 ): Recommendation[] {
-  return candidates
+  const ranked = candidates
     .map((candidate) => ({
       ...candidate,
       distanceKm: distanceInKilometers(user, { latitude: candidate.institution.lat, longitude: candidate.institution.lng }),
@@ -83,4 +107,16 @@ export function rankRecommendations(
       && candidate.totalWorks >= MATCH_SCORE_CONFIG.minimumWorks)
     .map((candidate) => scoreCandidate(candidate, radiusKm))
     .sort((first, second) => second.matchScore - first.matchScore);
+
+  const confident = ranked.filter((candidate) => candidate.recentWorks >= MATCH_SCORE_CONFIG.minimumRecentWorksTop10);
+  const prioritized = confident.length >= 10
+    ? [...confident, ...ranked.filter((candidate) => candidate.recentWorks < MATCH_SCORE_CONFIG.minimumRecentWorksTop10)]
+    : ranked;
+  const institutionCounts = new Map<string, number>();
+  return prioritized.filter((candidate) => {
+    const count = institutionCounts.get(candidate.institution.id) ?? 0;
+    if (count >= MATCH_SCORE_CONFIG.maxInstitutionResults) return false;
+    institutionCounts.set(candidate.institution.id, count + 1);
+    return true;
+  });
 }
