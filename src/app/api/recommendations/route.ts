@@ -316,6 +316,8 @@ export async function POST(request: NextRequest) {
   const body = await request.json() as {
     geohash?: string;
     place?: string;
+    latitude?: number;
+    longitude?: number;
     radiusKm?: number;
     consent?: boolean;
   };
@@ -325,7 +327,17 @@ export async function POST(request: NextRequest) {
   const radiusKm = Math.min(Math.max(Number(body.radiusKm) || 50, 5), MAX_RADIUS_KM);
 
   let userLocation: ResolvedLocation | null = null;
-  if (body.geohash && body.geohash.length === 5) {
+  if (body.latitude !== undefined && body.longitude !== undefined
+    && Number.isFinite(body.latitude) && Number.isFinite(body.longitude)
+    && body.latitude >= -90 && body.latitude <= 90 && body.longitude >= -180 && body.longitude <= 180) {
+    userLocation = {
+      latitude: body.latitude,
+      longitude: body.longitude,
+      geohash: encodeGeohash(body.latitude, body.longitude, 5),
+      label: await resolveCoordinateLabel(body.latitude, body.longitude),
+      source: 'city',
+    };
+  } else if (body.geohash && body.geohash.length === 5) {
     const decoded = decodeGeohash(body.geohash);
     userLocation = {
       ...decoded,

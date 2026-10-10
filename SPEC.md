@@ -86,3 +86,7 @@ Ship SQL as a migration file and tell the owner exactly where to run it.
 
 ## 9. Out of scope this phase
 Cold-email helper, researcher accounts, messaging, embeddings, native mobile app, custom map styling.
+
+§6 addition: City/ZIP entry uses a reusable native <dialog> Modal (blurred ::backdrop, Escape and outside-click close, focus returns to trigger, inline errors). No window.prompt/alert/confirm anywhere.
+§6 addition: Results are ONE list: show 6, then an inline "Show more" (+12) inside the left pane. Never an overlay (it would hide the map). The map shows all pins.
+§6 addition: Server-state caching uses @tanstack/react-query (named dependency #2 this phase; maplibre-gl is #1). Provider in the dashboard layout; memory-only; cleared on sign-out; refetchOnWindowFocus off.

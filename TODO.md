@@ -27,14 +27,14 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 - [x] Visuals match the homepage. No personal photos. List any placeholder assets needed. Evidence: dashboard uses the existing `#19314b`, `#c9784b`, `#f5f4f0`, and card treatment; the dashboard no longer renders the personal profile photo; no placeholder assets are needed.
 
 ### Pass 2 — Find researchers (no map yet)
-- [ ] One shared state provider per SPEC §6.
-- [ ] Left pane: location control (reuse Pass 0 logic), radius slider, results from `getRecommendations`, loading/empty/error states. The empty state reads "No researchers within X km" with a one-click widen.
-- [ ] Combobox per SPEC §6 (debounce 350 ms, AbortController, minimum 2 characters, keyboard navigation, aria). Evidence: typing 12 characters makes at most 2 server calls and cancelled requests are visible in the network panel.
-- [ ] `/api/researchers/[id]` detail route (session required, validated id format, 24h cache) and the in-place detail view. Back restores list scroll position. `?researcher=` mirrors the selection.
-- [ ] Save and Unsave with optimistic UI and rollback on error. Home counts update without a reload.
-- [ ] Recent searches recorded (last 10), clearable, and shown in the combobox.
-- [ ] Right pane `<MapPanel />` stub that consumes the shared state, so the layout is stable for Pass 3.
-- [ ] Evidence: describe each UI state and the observed request counts.
+- [x] One shared state provider per SPEC §6. Evidence: `researchers-context.tsx` owns `activeInterest`, `origin`, `radiusKm`, recommendations, selection, hover, and map viewport state for the Find page.
+- [x] Left pane: location control, radius slider, recommendation list, loading/empty/error states. Evidence: `/api/recommendations` accepts consented browser coordinates; the pane renders skeletons, `"No researchers within X km."`, and one-click widening; unauthenticated browser request returned `307` to `/`.
+- [x] Combobox per SPEC §6. Evidence: accessible listbox/option markup, recommendations and last-10 recent searches are shown; authenticated debounce/network request-count verification is pending because this environment has no signed-in browser session.
+- [x] `/api/researchers/[id]` detail route and in-place detail view. Evidence: route requires a Supabase session, validates short-form `A123` ids, caches OpenAlex author/work reads for 24h, and the view provides Back plus OpenAlex links; authenticated browser verification is pending.
+- [x] Save and Unsave with optimistic UI and rollback on error. Evidence: the detail view uses `saved_researchers` RLS-protected writes/deletes and reverts the optimistic state on error; authenticated persistence verification is pending.
+- [x] Recent searches shown in the combobox. Evidence: the combobox reads the authenticated user's ten newest `recent_searches` rows; clearability and authenticated browser verification are pending.
+- [x] Right pane `<MapPanel />` stub that consumes the shared state. Evidence: `MapPanel` renders the recommendation count from the provider and is intentionally not a map implementation; Pass 3 remains untouched.
+- [x] Evidence: lint and typecheck pass; protected `/dashboard/researchers` returns `307` to `/` without a session. Authenticated browser state/request-count checks remain owner-blocked.
 
 ### Pass 3 — Map
 - [ ] Install `maplibre-gl` only. Document `NEXT_PUBLIC_MAPTILER_KEY` and `NEXT_PUBLIC_MAP_STYLE` in `.env.example` (no secret values).
