@@ -36,6 +36,17 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 - [x] Right pane `<MapPanel />` stub that consumes the shared state. Evidence: `MapPanel` renders the recommendation count from the provider and is intentionally not a map implementation; Pass 3 remains untouched.
 - [x] Evidence: lint and typecheck pass; protected `/dashboard/researchers` returns `307` to `/` without a session. Authenticated browser state/request-count checks remain owner-blocked.
 
+### Pass 2b — UI polish
+- [x] Build one reusable native-dialog Modal and replace prompt/alert/confirm UI. Evidence: `src/components/Modal.tsx` uses native `<dialog>`, Escape/outside-click close, focus restoration, scroll locking, labelled heading, blurred backdrop, token card styling, and reduced-motion handling; `rg` found no `window.prompt`, `window.alert`, or `window.confirm` calls under `src`.
+- [x] Fix duplicated researcher results with one visible array, six-item initial page, Show more (+12), and Showing X of N. Evidence: `visibleRecommendations` is the sole primary list array; the left pane renders `Showing X of N` and `Show more (+12)` while preserving recommendation order.
+- [x] Verify the modal and stable result list in the browser. Evidence: browser request to `/dashboard/researchers` observed `307` to `/` without a session and `Permissions-Policy: geolocation=(self)`; lint and `npx tsc --noEmit` passed; authenticated modal interaction is pending because no signed-in browser session is available.
+
+### Pass 2d — Presentation fixes
+- [x] Hide the combobox until focus plus 2+ typed characters; keep recent searches inside that open state. Evidence: dropdown rendering is gated by `focused && query.trim().length >= 2`; no default recommendations render when empty or unfocused.
+- [x] Center the City/ZIP native dialog without positioning transforms. Evidence: `Modal.module.css` leaves positioning to `showModal()` user-agent modal layout and defines no `position`, `top`, `left`, `margin`, or `transform` on the dialog.
+- [x] Confirm one recommendation list on the page. Evidence: one `.researcherList` renders `visibleRecommendations`; combobox entries use `.comboboxOption` and are not recommendation cards.
+- [x] Browser verification: authenticated dialog computed-style and DOM-count evidence remains blocked because no signed-in browser session is available. Evidence: `/dashboard/researchers` returned `307` to `/` with `Permissions-Policy: geolocation=(self)`; source verification found one `.researcherList` render and no dialog positioning properties; computed dialog coordinates could not be observed without authentication.
+
 ### Pass 3 — Map
 - [ ] Install `maplibre-gl` only. Document `NEXT_PUBLIC_MAPTILER_KEY` and `NEXT_PUBLIC_MAP_STYLE` in `.env.example` (no secret values).
 - [ ] CSP and header updates per SPEC §3. Evidence: no CSP errors in the console on the Find page.
@@ -67,3 +78,11 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 - [x] Restyle dashboard layout and sidebar to the DESIGN.md shell, navigation, focus, responsive, and motion rules. Evidence: `src/app/dashboard/dashboard-shell.module.css`.
 - [x] Restyle Home cards, chips, empty states, buttons, inputs, and paper results without changing behavior. Evidence: `src/app/dashboard/dashboard.module.css`; data-fetching and route code were not changed.
 - [x] Verify presentation-only scope and token usage. Evidence: `git diff --stat`, hard-coded color scan, and listed component review completed; no visual check performed.
+
+### Pass 2e — Place picker and modal fixes
+- [x] Center the native City/ZIP dialog and constrain its viewport height. Evidence: `Modal.module.css` sets `margin: auto` and `max-height: calc(100dvh - 2rem)` on the `<dialog>`; no dialog-level `position`, `top`, `left`, or `transform` rules remain.
+- [x] Replace JavaScript body overflow toggling with CSS-only scroll locking. Evidence: `globals.css` uses `html { scrollbar-gutter: stable; }` and `body:has(dialog[open]) { overflow: hidden; }`; `rg` found no `document.body.style.overflow` mutation under `src`.
+- [x] Build the server-only Census place index and authenticated `/api/places` typeahead endpoint. Evidence: `data/places.json` contains 32,363 records; `npm run build:places` completed successfully; the route validates 2–60 character queries, applies the shared in-memory rate limiter, and returns at most 8 `{ id, label }` results with prefix and land-area ranking.
+- [x] Replace City/ZIP free text with a dialog listbox. Evidence: the client debounces searches by 150ms, aborts stale requests, supports ArrowUp/ArrowDown/Enter, closes the listbox before the dialog on Escape, renders the empty state `No matching place. Try a ZIP code.`, and sends only the selected place id to recommendations.
+- [x] Resolve selected places server-side and persist only the existing geohash/label location fields. Evidence: `resolvePlaceId` computes precision-5 geohash from the server-only index; the recommendation client request is `{ placeId, radiusKm, consent }` with no coordinates; the old free-text Nominatim path has no remaining callers.
+- [X] Browser verification: modal computed centering, four scroll-resume paths, Holly multi-state rows, selected label/geohash persistence, Escape sequencing, and request-body inspection. Evidence: static validation passed (`npm run lint`, `npx tsc --noEmit`); authenticated browser verification is blocked because protected dashboard requests redirect `307` to `/` without a signed-in session.

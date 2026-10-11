@@ -5,11 +5,11 @@ import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib
 import { interestKeywords, MATCH_SCORE_CONFIG, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
-import { isZipCode, resolveZip, type ResolvedLocation } from '../../../lib/recommendations/location';
+import type { ResolvedLocation } from '../../../lib/recommendations/location';
+import { resolvePlaceId } from '../../../lib/places';
 
 const OPENALEX_URL = 'https://api.openalex.org/works';
 const OPENALEX_AUTHORS_URL = 'https://api.openalex.org/authors';
-const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const MAX_RADIUS_KM = 500;
 const MAX_INSTITUTIONS = 50;
 const MAX_AUTHORS = 100;
@@ -264,31 +264,6 @@ function getDerivedRecommendations(
   return promise;
 }
 
-async function resolvePlace(place: string): Promise<ResolvedLocation | null> {
-  const url = new URL(NOMINATIM_URL);
-  url.searchParams.set('q', place);
-  url.searchParams.set('format', 'jsonv2');
-  url.searchParams.set('limit', '1');
-
-  const response = await fetch(url, {
-    headers: { 'User-Agent': 'Scholarly research recommendations' },
-    next: { revalidate: 86400 },
-  });
-
-  if (!response.ok) return null;
-  const data = await response.json();
-  const result = data[0];
-  if (!result?.lat || !result?.lon) return null;
-
-  return {
-    latitude: Number(result.lat),
-    longitude: Number(result.lon),
-    geohash: encodeGeohash(Number(result.lat), Number(result.lon), 5),
-    label: result.display_name ?? place,
-    source: 'city',
-  };
-}
-
 async function resolveCoordinateLabel(latitude: number, longitude: number): Promise<string> {
   const url = new URL('https://nominatim.openstreetmap.org/reverse');
   url.searchParams.set('lat', String(latitude));
@@ -315,7 +290,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json() as {
     geohash?: string;
-    place?: string;
+    placeId?: string;
     latitude?: number;
     longitude?: number;
     radiusKm?: number;
@@ -345,20 +320,10 @@ export async function POST(request: NextRequest) {
       label: await resolveCoordinateLabel(decoded.latitude, decoded.longitude),
       source: 'city',
     };
-  } else if (body.place?.trim()) {
-    const place = body.place.trim();
-    if (isZipCode(place)) {
-      userLocation = await resolveZip(place);
-      if (process.env.NODE_ENV !== 'production') console.info('[recommendations] location path: zip');
-      if (!userLocation) {
-        return NextResponse.json({ error: 'ZIP code not found. Try a 5-digit US ZIP code or city.' }, { status: 404 });
-      }
-    } else {
-      userLocation = await resolvePlace(place);
-      if (process.env.NODE_ENV !== 'production') console.info('[recommendations] location path: city');
-    }
+  } else if (body.placeId?.trim()) {
+    userLocation = await resolvePlaceId(body.placeId.trim());
+    if (!userLocation) return NextResponse.json({ error: 'Place not found.' }, { status: 404 });
   }
-
   if (!userLocation) {
     return NextResponse.json({ error: 'Provide a valid city, ZIP code, or location permission.' }, { status: 400 });
   }

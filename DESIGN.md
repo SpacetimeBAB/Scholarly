@@ -15,3 +15,5 @@ Inputs: white, 1px --line border, 6px radius, 44px tall. Focus: 2px --teal-ink r
 Buttons: primary as specified above. Secondary: white, 1px --line border, navy text. No teal fills on hover.
 States: success text --teal-ink, error text --error; loading uses skeleton blocks (navy at 6%), not spinners alone; empty states are one sentence plus one action.
 Motion: 150ms ease on hover and focus only; honor prefers-reduced-motion.
+
+Stay creative and modern with industry standards but always build off of these design choices

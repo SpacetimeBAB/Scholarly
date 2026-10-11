@@ -7,7 +7,7 @@ export type ResolvedLocation = {
   longitude: number;
   geohash: string;
   label: string;
-  source: 'zip' | 'city';
+  source: 'zip' | 'city' | 'place';
 };
 
 type ZipRecord = { latitude: number; longitude: number };

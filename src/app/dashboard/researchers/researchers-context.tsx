@@ -54,7 +54,7 @@ const ResearchersContext = createContext<{
   setRadius: (radius: number) => void;
   setSelected: (id: string | null) => void;
   setHovered: (id: string | null) => void;
-  searchLocation: (place: string) => Promise<void>;
+  searchLocation: (placeId: string) => Promise<boolean>;
   useCurrentLocation: () => Promise<void>;
   removeLocation: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -98,12 +98,16 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
 
   useEffect(() => { if (state.origin) void refresh(); }, [state.origin?.geohash]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const searchLocation = useCallback(async (place: string) => {
+  const searchLocation = useCallback(async (placeId: string) => {
     dispatch({ type: 'loading', value: true });
-    const response = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ place: place.trim(), radiusKm: state.radiusKm, consent: true }) });
+    const response = await fetch('/api/recommendations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ placeId, radiusKm: state.radiusKm, consent: true }) });
     const data = await response.json() as { recommendations?: ResearcherSummary[]; location?: Location; error?: string };
-    if (!response.ok) dispatch({ type: 'error', value: data.error ?? 'Unable to find that place.' });
-    else dispatch({ type: 'recommendations', value: data.recommendations ?? [], origin: data.location });
+    if (!response.ok) {
+      dispatch({ type: 'error', value: data.error ?? 'Unable to find that place.' });
+      return false;
+    }
+    dispatch({ type: 'recommendations', value: data.recommendations ?? [], origin: data.location });
+    return true;
   }, [state.radiusKm]);
 
   const useCurrentLocation = useCallback(async () => {

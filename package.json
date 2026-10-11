@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:institutions": "node scripts/build-institutions.mjs",
+    "build:places": "node scripts/build-places.mjs",
     "start": "next start",
     "lint": "eslint"
   },

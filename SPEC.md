@@ -70,6 +70,11 @@ Routes (keep the existing auth and onboarding gate): `/dashboard` (Home), `/dash
 - **Shared client state in ONE provider:** `activeInterest, origin, radiusKm, recommendations, selectedResearcherId, hoveredResearcherId, mapViewport`. List and map read the same state, and selecting from either does the same thing. The URL mirrors the selection (`?researcher=A123`) without page navigation. Use a state library already in package.json, otherwise Context + useReducer.
 - **Combobox:** shows recommendations and recent searches when focused or empty. Typing searches (debounce 350 ms, AbortController cancels stale requests, minimum 2 characters). Selecting an unlisted researcher adds a temporary result and moves the map to it.
 - **Detail view (in place):** name, institution, research areas, metrics, recent and most-cited publications with links, Save/Unsave, link to OpenAlex. No new page.
+§6 addition: City/ZIP entry uses a reusable native <dialog> Modal (blurred ::backdrop, Escape and outside-click close, focus returns to trigger, inline errors). No window.prompt/alert/confirm anywhere.
+§6 addition: Results are ONE list: show 6, then an inline "Show more" (+12) inside the left pane. Never an overlay (it would hide the map). The map shows all pins.
+§6 addition: Server-state caching uses @tanstack/react-query (named dependency #2 this phase; maplibre-gl is #1). Provider in the dashboard layout; memory-only; cleared on sign-out; refetchOnWindowFocus off.
+§6 addition: The combobox never shows suggestions while empty. It appears only on typing (min 2 characters) and shows matching results and recent searches. Recommendations live only in the left-pane results list.
+§6 addition: Place entry is a typeahead listbox over a local, server-only index built from the US Census Gazetteer Places file. Rows always show "City, ST". Never auto-select or auto-submit; the user must pick a row. The server resolves the chosen place id to coordinates itself and stores only geohash(5) + label. Modal scroll lock is CSS-only (body:has(dialog[open])).
 
 ## 7. Database (inspect the existing schema first; extend, don't duplicate)
 - `profiles`: add `location_geohash text`, `location_label text`, `location_consent_at timestamptz` if missing.
@@ -87,6 +92,4 @@ Ship SQL as a migration file and tell the owner exactly where to run it.
 ## 9. Out of scope this phase
 Cold-email helper, researcher accounts, messaging, embeddings, native mobile app, custom map styling.
 
-§6 addition: City/ZIP entry uses a reusable native <dialog> Modal (blurred ::backdrop, Escape and outside-click close, focus returns to trigger, inline errors). No window.prompt/alert/confirm anywhere.
-§6 addition: Results are ONE list: show 6, then an inline "Show more" (+12) inside the left pane. Never an overlay (it would hide the map). The map shows all pins.
-§6 addition: Server-state caching uses @tanstack/react-query (named dependency #2 this phase; maplibre-gl is #1). Provider in the dashboard layout; memory-only; cleared on sign-out; refetchOnWindowFocus off.
+

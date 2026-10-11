@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { ResearchersProvider, useResearchers } from './researchers-context';
 import styles from '../dashboard.module.css';
 import type { ResearcherSummary } from '../../../lib/recommendations/types';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../../../lib/supabase/client';
+import Modal from '../../../components/Modal';
 
 export default function ResearchersPage() {
   return <ResearchersProvider><ResearchersWorkspace /></ResearchersProvider>;
@@ -12,21 +13,81 @@ export default function ResearchersPage() {
 
 function ResearchersWorkspace() {
   const { state, setRadius, setSelected, searchLocation, useCurrentLocation: findMe, removeLocation } = useResearchers();
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
+  const [place, setPlace] = useState('');
+  const [placeOptions, setPlaceOptions] = useState<Array<{ id: string; label: string }>>([]);
+  const [placeFocused, setPlaceFocused] = useState(false);
+  const [placeHighlighted, setPlaceHighlighted] = useState(0);
+  const [placeSearching, setPlaceSearching] = useState(false);
+  const placeController = useRef<AbortController | null>(null);
+  const [locationError, setLocationError] = useState('');
+  const [locationSubmitting, setLocationSubmitting] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(6);
   const selected = state.recommendations.find((item) => item.id === state.selectedResearcherId);
+  const visibleRecommendations = state.recommendations.slice(0, visibleCount);
+  useEffect(() => {
+    const query = place.trim();
+    placeController.current?.abort();
+    if (!placeFocused || query.length < 2) {
+      return;
+    }
+    const controller = new AbortController();
+    placeController.current = controller;
+    const timer = window.setTimeout(async () => {
+      setPlaceSearching(true);
+      try {
+        const response = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        const data = await response.json() as { results?: Array<{ id: string; label: string }>; error?: string };
+        if (!response.ok) throw new Error(data.error ?? 'Unable to search places.');
+        setPlaceOptions(data.results ?? []);
+        setPlaceHighlighted(0);
+        setLocationError('');
+      } catch (error) {
+        if ((error as Error).name !== 'AbortError') setLocationError('Unable to search places right now.');
+      } finally {
+        if (!controller.signal.aborted) setPlaceSearching(false);
+      }
+    }, 150);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [place, placeFocused]);
+
+  async function pickPlace(id: string) {
+    setLocationSubmitting(true);
+    setLocationError('');
+    const success = await searchLocation(id);
+    setLocationSubmitting(false);
+    if (success) {
+      setPlace('');
+      setPlaceOptions([]);
+      setLocationModalOpen(false);
+    } else {
+      setLocationError('Unable to save that place. Try another result.');
+    }
+  }
   return <main className={`${styles.home} ${styles.researchersPage}`}>
     <header className={styles.homeHeader}><div><p className={styles.kicker}>Discovery</p><h1>Find researchers</h1><p className={styles.dashboardSub}>Suggestions are a friendly starting point, not guaranteed opportunities.</p></div><Link className={styles.secondaryButton} href="/dashboard">Return home</Link></header>
     <div className={styles.researcherLayout}>
       <section className={styles.researcherPane} aria-label="Researcher search">
         <p className={styles.cardEyebrow}>Active interest</p><span className={styles.interestChip}>{state.activeInterest}</span>
-        <div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void findMe()}>Use my location</button><button className={styles.secondaryButton} type="button" onClick={() => { const place = window.prompt('Enter a city or ZIP code'); if (place) void searchLocation(place); }}>City or ZIP</button></div>
+        <div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void findMe()}>Use my location</button><button className={styles.secondaryButton} type="button" onClick={() => { setLocationError(''); setLocationModalOpen(true); }}>City or ZIP</button></div>
         {state.origin && <p className={styles.locationStatus}>Searching near {state.origin.label} <button className={styles.textButton} type="button" onClick={() => void removeLocation()}>Remove my location</button></p>}
         <label className={styles.radiusControl} htmlFor="radius">Search radius <strong>{state.radiusKm} km</strong><input id="radius" type="range" min="5" max="500" step="5" value={state.radiusKm} onChange={(event) => setRadius(Number(event.target.value))} /></label>
         <ResearcherCombobox />
         {state.error && <p className={styles.error} role="alert">{state.error}</p>}
-        {state.loading ? <div className={styles.skeletonStack} aria-label="Loading researchers"><span /><span /><span /></div> : selected ? <ResearcherDetail researcher={selected} onBack={() => setSelected(null)} /> : state.origin && state.recommendations.length === 0 ? <div className={styles.emptyState}><p>No researchers within {state.radiusKm} km.</p><button className={styles.secondaryButton} type="button" onClick={() => setRadius(Math.min(500, state.radiusKm + 50))}>Widen search</button></div> : <div className={styles.researcherList}>{state.recommendations.map((item) => <button className={styles.researcherItem} type="button" key={item.id} onClick={() => setSelected(item.id)}><span><strong>{item.name}</strong><small>{item.institution.name}</small></span><em>{item.distanceKm === null ? 'Nearby' : `${Math.round(item.distanceKm)} km`}</em></button>)}</div>}
+        {state.loading ? <div className={styles.skeletonStack} aria-label="Loading researchers"><span /><span /><span /></div> : selected ? <ResearcherDetail researcher={selected} onBack={() => setSelected(null)} /> : state.origin && state.recommendations.length === 0 ? <div className={styles.emptyState}><p>No researchers within {state.radiusKm} km.</p><button className={styles.secondaryButton} type="button" onClick={() => setRadius(Math.min(500, state.radiusKm + 50))}>Widen search</button></div> : <><div className={styles.resultsHeader}><span>Showing {visibleRecommendations.length} of {state.recommendations.length}</span>{state.recommendations.length > visibleCount && <button className={styles.textButton} type="button" onClick={() => setVisibleCount((count) => Math.min(count + 12, state.recommendations.length))}>Show more (+12)</button>}</div><div className={styles.researcherList}>{visibleRecommendations.map((item) => <button className={styles.researcherItem} type="button" key={item.id} onClick={() => setSelected(item.id)}><span><strong>{item.name}</strong><small>{item.institution.name}</small></span><em>{item.distanceKm === null ? 'Nearby' : `${Math.round(item.distanceKm)} km`}</em></button>)}</div></>}
       </section>
       <MapPanel />
     </div>
+    <Modal open={locationModalOpen} title="Choose an area" labelledBy="location-modal-title" onClose={() => { setLocationModalOpen(false); setPlaceFocused(false); setPlaceOptions([]); }}>
+      <form className={styles.locationForm} onSubmit={(event) => { event.preventDefault(); if (placeOptions[placeHighlighted]) void pickPlace(placeOptions[placeHighlighted].id); }}>
+        <label htmlFor="location-place">City or ZIP code</label>
+        <input id="location-place" role="combobox" className={styles.researcherInput} value={place} onChange={(event) => { setPlace(event.target.value); setLocationError(''); setPlaceOptions([]); setPlaceSearching(false); }} onFocus={() => setPlaceFocused(true)} onBlur={(event) => { if (!event.currentTarget.parentElement?.contains(event.relatedTarget)) setPlaceFocused(false); }} onKeyDown={(event) => { if (event.key === 'ArrowDown' && placeOptions.length) { event.preventDefault(); setPlaceHighlighted((current) => Math.min(current + 1, placeOptions.length - 1)); } else if (event.key === 'ArrowUp' && placeOptions.length) { event.preventDefault(); setPlaceHighlighted((current) => Math.max(current - 1, 0)); } else if (event.key === 'Enter' && placeOptions[placeHighlighted]) { event.preventDefault(); void pickPlace(placeOptions[placeHighlighted].id); } else if (event.key === 'Escape' && placeFocused) { event.preventDefault(); setPlaceFocused(false); setPlaceOptions([]); } }} aria-controls="place-options" aria-expanded={placeFocused && place.length >= 2} aria-autocomplete="list" autoComplete="off" />
+        {placeFocused && place.trim().length >= 2 && <div id="place-options" role="listbox" className={styles.placeOptions}>{placeSearching ? <p className={styles.placeHint}>Searching places…</p> : placeOptions.length ? placeOptions.map((option, index) => <button type="button" role="option" aria-selected={index === placeHighlighted} className={styles.placeOption} key={option.id} onMouseDown={(event) => event.preventDefault()} onClick={() => void pickPlace(option.id)}>{option.label}</button>) : <p className={styles.placeHint}>No matching place. Try a ZIP code.</p>}</div>}
+        <p className={styles.locationNote}>Only a coarse area is saved so we can show nearby researcher suggestions.</p>
+        {locationError && <p className={styles.error} role="alert">{locationError}</p>}
+        <div className={styles.modalActions}><button className={styles.secondaryButton} type="button" onClick={() => setLocationModalOpen(false)}>Cancel</button><button className={styles.searchBtn} type="submit" disabled={locationSubmitting || !placeOptions[placeHighlighted]}>{locationSubmitting ? 'Saving…' : 'Choose place'}</button></div>
+      </form>
+    </Modal>
   </main>;
 }
 
@@ -34,14 +95,16 @@ function ResearcherCombobox() {
   const { state, setSelected } = useResearchers();
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
+  const [focused, setFocused] = useState(false);
   useEffect(() => {
     getSupabaseClient().from('recent_searches').select('query').order('created_at', { ascending: false }).limit(10)
       .then(({ data }) => setRecent((data ?? []).map((item) => item.query)));
   }, []);
   const options = state.recommendations.filter((item) => `${item.name} ${item.institution.name} ${item.topics.join(' ')}`.toLowerCase().includes(query.toLowerCase()));
   const recentOptions = recent.map((item) => ({ id: item, name: item, institution: { name: 'Recent search' } } as ResearcherSummary));
-  const visibleOptions = (query ? options : [...state.recommendations, ...recentOptions]).slice(0, 6);
-  return <div className={styles.comboboxLabel}><label htmlFor="researcher-search">Search researchers</label><input id="researcher-search" className={styles.researcherInput} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && options[0]) setSelected(options[0].id); }} aria-controls="researcher-options" aria-autocomplete="list" /><div id="researcher-options" role="listbox" className={styles.comboboxOptions}>{visibleOptions.map((item) => <button type="button" role="option" aria-selected={item.id === state.selectedResearcherId} className={styles.comboboxOption} key={item.id} onClick={() => setSelected(item.id)}>{item.name}<small>{item.institution.name}</small></button>)}</div><span className={styles.comboboxHint}>Type at least 2 characters or choose a recent search</span></div>;
+  const isOpen = focused && query.trim().length >= 2;
+  const visibleOptions = [...options, ...recentOptions].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index).slice(0, 6);
+  return <div className={styles.comboboxLabel} onFocus={() => setFocused(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}><label htmlFor="researcher-search">Search researchers</label><input id="researcher-search" role="combobox" className={styles.researcherInput} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && options[0]) setSelected(options[0].id); }} aria-controls={isOpen ? 'researcher-options' : undefined} aria-expanded={isOpen} aria-autocomplete="list" /><span className={styles.comboboxHint}>Type at least 2 characters to search</span>{isOpen && <div id="researcher-options" role="listbox" className={styles.comboboxOptions}>{visibleOptions.map((item) => <button type="button" role="option" aria-selected={item.id === state.selectedResearcherId} className={styles.comboboxOption} key={item.id} onClick={() => setSelected(item.id)}>{item.name}<small>{item.institution.name}</small></button>)}</div>}</div>;
 }
 
 function ResearcherDetail({ researcher, onBack }: { researcher: ResearcherSummary; onBack: () => void }) {
