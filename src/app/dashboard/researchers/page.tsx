@@ -6,6 +6,8 @@ import type { ResearcherSummary } from '../../../lib/recommendations/types';
 import { useEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../../../lib/supabase/client';
 import Modal from '../../../components/Modal';
+import { useQueryClient } from '@tanstack/react-query';
+import { useDashboardSummary, useResearcherDetail, type DashboardSummary } from '../dashboard-data';
 
 export default function ResearchersPage() {
   return <ResearchersProvider><ResearchersWorkspace /></ResearchersProvider>;
@@ -94,12 +96,9 @@ function ResearchersWorkspace() {
 function ResearcherCombobox() {
   const { state, setSelected } = useResearchers();
   const [query, setQuery] = useState('');
-  const [recent, setRecent] = useState<string[]>([]);
   const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    getSupabaseClient().from('recent_searches').select('query').order('created_at', { ascending: false }).limit(10)
-      .then(({ data }) => setRecent((data ?? []).map((item) => item.query)));
-  }, []);
+  const { data: summary } = useDashboardSummary();
+  const recent = summary?.recentSearches.map((item) => item.query) ?? [];
   const options = state.recommendations.filter((item) => `${item.name} ${item.institution.name} ${item.topics.join(' ')}`.toLowerCase().includes(query.toLowerCase()));
   const recentOptions = recent.map((item) => ({ id: item, name: item, institution: { name: 'Recent search' } } as ResearcherSummary));
   const isOpen = focused && query.trim().length >= 2;
@@ -108,18 +107,29 @@ function ResearcherCombobox() {
 }
 
 function ResearcherDetail({ researcher, onBack }: { researcher: ResearcherSummary; onBack: () => void }) {
-  const [saved, setSaved] = useState(false);
+  const queryClient = useQueryClient();
+  const { data: detail } = useResearcherDetail(researcher.id);
+  const savedResearchers = useDashboardSummary().data?.savedResearchers ?? [];
+  const saved = savedResearchers.some((item) => item.researcher_id === researcher.id);
   async function toggleSaved() {
     const supabase = getSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
-    setSaved((value) => !value);
     const result = saved
       ? await supabase.from('saved_researchers').delete().eq('user_id', user.id).eq('researcher_id', researcher.id)
       : await supabase.from('saved_researchers').insert({ user_id: user.id, researcher_id: researcher.id, name: researcher.name, institution_name: researcher.institution.name });
-    if (result.error) setSaved((value) => !value);
+    if (result.error) return;
+    queryClient.setQueryData<DashboardSummary | undefined>(['dashboard-summary'], (summary) => {
+      if (!summary) return summary;
+      return {
+        ...summary,
+        savedResearchers: saved
+          ? summary.savedResearchers.filter((item) => item.researcher_id !== researcher.id)
+          : [{ researcher_id: researcher.id, name: researcher.name, institution_name: researcher.institution.name }, ...summary.savedResearchers],
+      };
+    });
   }
-  return <article className={styles.detailCard}><button className={styles.backButton} type="button" onClick={onBack}>Back to results</button><p className={styles.cardEyebrow}>Researcher suggestion</p><h2>{researcher.name}</h2><p className={styles.detailInstitution}>{researcher.institution.name}</p><div className={styles.searchTrail}>{researcher.topics.slice(0, 5).map((topic) => <span key={topic}>{topic}</span>)}</div><p className={styles.detailMetric}>{researcher.recentWorks} recent matching works · {Math.round(researcher.matchScore * 100)}% match</p><div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void toggleSaved()}>{saved ? 'Unsave researcher' : 'Save researcher'}</button><a className={styles.textLink} href={`https://openalex.org/${researcher.id}`} target="_blank" rel="noopener noreferrer">Open in OpenAlex</a></div></article>;
+  return <article className={styles.detailCard}><button className={styles.backButton} type="button" onClick={onBack}>Back to results</button><p className={styles.cardEyebrow}>Researcher suggestion</p><h2>{researcher.name}</h2><p className={styles.detailInstitution}>{researcher.institution.name}</p><div className={styles.searchTrail}>{researcher.topics.slice(0, 5).map((topic) => <span key={topic}>{topic}</span>)}</div><p className={styles.detailMetric}>{researcher.recentWorks} recent matching works · {Math.round(researcher.matchScore * 100)}% match</p>{detail && <p className={styles.muted}>{detail.worksCount} works · {detail.citedByCount} citations · h-index {detail.hIndex ?? 'n/a'}</p>}<div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void toggleSaved()}>{saved ? 'Unsave researcher' : 'Save researcher'}</button><a className={styles.textLink} href={`https://openalex.org/${researcher.id}`} target="_blank" rel="noopener noreferrer">Open in OpenAlex</a></div></article>;
 }
 
 function MapPanel() {

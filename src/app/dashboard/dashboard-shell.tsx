@@ -38,7 +38,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </nav>
         <div className={styles.sidebarFooter}>
           <Link className={styles.secondaryLink} href="/about">About Scholarly</Link>
-          <button className={styles.signOut} type="button" onClick={() => void signOut}>Sign out</button>
+          <button className={styles.signOut} type="button" onClick={() => void signOut()}>Sign out</button>
         </div>
       </aside>
       <div className={styles.content}>{children}</div>
