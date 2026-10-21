@@ -17,6 +17,7 @@ type State = {
   radiusKm: number;
   recommendations: ResearcherSummary[];
   selectedResearcherId: string | null;
+  selectedInstitutionId: string | null;
   hoveredResearcherId: string | null;
   mapViewport: { latitude: number; longitude: number } | null;
   loading: boolean;
@@ -27,6 +28,9 @@ const ResearchersContext = createContext<{
   state: State;
   setRadius: (radius: number) => void;
   setSelected: (id: string | null) => void;
+  setInstitution: (id: string | null) => void;
+  searchArea: (geohash: string) => void;
+  backToSavedArea: () => void;
   setHovered: (id: string | null) => void;
   searchLocation: (placeId: string) => Promise<boolean>;
   useCurrentLocation: () => Promise<void>;
@@ -36,14 +40,39 @@ const ResearchersContext = createContext<{
 
 export function ResearchersProvider({ children }: { children: React.ReactNode }) {
   const profileQuery = useDashboardProfile();
-  const recommendationsQuery = useRecommendations(profileQuery.data);
   const queryClient = useQueryClient();
   const [radiusOverride, setRadiusOverride] = useState<number | null>(null);
-  const [selectedResearcherId, setSelectedResearcherId] = useState<string | null>(null);
+  const [selectedResearcherId, setSelectedResearcherId] = useState<string | null>(() => (
+    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('researcher')
+  ));
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState<string | null>(null);
+  const [temporaryOrigin, setTemporaryOrigin] = useState<Location | null>(null);
   const [hoveredResearcherId, setHoveredResearcherId] = useState<string | null>(null);
   const radiusTimer = useRef<number | null>(null);
 
   const radiusKm = radiusOverride ?? profileQuery.data?.radius_km ?? 50;
+  const effectiveProfile = useMemo(() => profileQuery.data && temporaryOrigin
+    ? { ...profileQuery.data, location_geohash: temporaryOrigin.geohash, location_label: temporaryOrigin.label }
+    : profileQuery.data, [profileQuery.data, temporaryOrigin]);
+  const recommendationsQuery = useRecommendations(effectiveProfile);
+
+  const setSelected = useCallback((id: string | null) => {
+    setSelectedResearcherId(id);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set('researcher', id);
+    else url.searchParams.delete('researcher');
+    window.history.replaceState({}, '', url);
+  }, []);
+
+  const searchArea = useCallback((geohash: string) => {
+    setTemporaryOrigin({ geohash, label: 'this map area', source: 'session' });
+    setSelectedInstitutionId(null);
+  }, []);
+
+  const backToSavedArea = useCallback(() => {
+    setTemporaryOrigin(null);
+    setSelectedInstitutionId(null);
+  }, []);
 
   const setRadius = useCallback((radius: number) => {
     setRadiusOverride(radius);
@@ -106,8 +135,8 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
 
   const state = useMemo<State>(() => ({
     activeInterest: profileQuery.data?.interestLabel ?? 'Choose an interest',
-    origin: profileQuery.data?.location_geohash && profileQuery.data.location_label
-      ? { geohash: profileQuery.data.location_geohash, label: profileQuery.data.location_label, source: 'saved' }
+    origin: effectiveProfile?.location_geohash && effectiveProfile.location_label
+      ? temporaryOrigin ?? { geohash: effectiveProfile.location_geohash, label: effectiveProfile.location_label, source: 'saved' }
       : null,
     radiusKm,
     recommendations: recommendationsQuery.data?.recommendations ?? [],
@@ -116,18 +145,22 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
     mapViewport: null,
     loading: profileQuery.isLoading || recommendationsQuery.isFetching,
     error: profileQuery.error?.message ?? recommendationsQuery.error?.message ?? '',
-  }), [profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, selectedResearcherId, hoveredResearcherId]);
+    selectedInstitutionId,
+  }), [effectiveProfile, profileQuery.data?.interestLabel, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin]);
 
   const value = useMemo(() => ({
     state,
     setRadius,
-    setSelected: setSelectedResearcherId,
+    setSelected,
+    setInstitution: setSelectedInstitutionId,
+    searchArea,
+    backToSavedArea,
     setHovered: setHoveredResearcherId,
     searchLocation,
     useCurrentLocation,
     removeLocation,
     refresh,
-  }), [state, setRadius, searchLocation, useCurrentLocation, removeLocation, refresh]);
+  }), [state, setRadius, setSelected, searchArea, backToSavedArea, searchLocation, useCurrentLocation, removeLocation, refresh]);
   return <ResearchersContext.Provider value={value}>{children}</ResearchersContext.Provider>;
 }
 

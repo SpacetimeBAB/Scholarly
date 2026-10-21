@@ -12,6 +12,10 @@
 
 # testing
 /coverage
+/.auth/
+.env.test.local
+/test-results/
+/public/maplibre/
 
 # next.js
 /.next/

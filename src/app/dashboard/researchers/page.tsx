@@ -8,13 +8,19 @@ import { getSupabaseClient } from '../../../../lib/supabase/client';
 import Modal from '../../../components/Modal';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDashboardSummary, useResearcherDetail, type DashboardSummary } from '../dashboard-data';
+import dynamic from 'next/dynamic';
+
+const MapPanel = dynamic(() => import('./map-panel'), {
+  ssr: false,
+  loading: () => <aside className={styles.mapPanel} aria-label="Map preview"><p className={styles.cardEyebrow}>Map preview</p><p className={styles.muted}>Loading map…</p></aside>,
+});
 
 export default function ResearchersPage() {
   return <ResearchersProvider><ResearchersWorkspace /></ResearchersProvider>;
 }
 
 function ResearchersWorkspace() {
-  const { state, setRadius, setSelected, searchLocation, useCurrentLocation: findMe, removeLocation } = useResearchers();
+  const { state, setRadius, setSelected, setInstitution, searchLocation, useCurrentLocation: findMe, removeLocation } = useResearchers();
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [place, setPlace] = useState('');
   const [placeOptions, setPlaceOptions] = useState<Array<{ id: string; label: string }>>([]);
@@ -26,7 +32,11 @@ function ResearchersWorkspace() {
   const [locationSubmitting, setLocationSubmitting] = useState(false);
   const [visibleCount, setVisibleCount] = useState(6);
   const selected = state.recommendations.find((item) => item.id === state.selectedResearcherId);
-  const visibleRecommendations = state.recommendations.slice(0, visibleCount);
+  const institutionRecommendations = state.selectedInstitutionId
+    ? state.recommendations.filter((item) => item.institution.id === state.selectedInstitutionId)
+    : state.recommendations;
+  const visibleRecommendations = institutionRecommendations.slice(0, visibleCount);
+  const [mobileTab, setMobileTab] = useState<'list' | 'map'>('list');
   useEffect(() => {
     const query = place.trim();
     placeController.current?.abort();
@@ -76,9 +86,13 @@ function ResearchersWorkspace() {
         <label className={styles.radiusControl} htmlFor="radius">Search radius <strong>{state.radiusKm} km</strong><input id="radius" type="range" min="5" max="500" step="5" value={state.radiusKm} onChange={(event) => setRadius(Number(event.target.value))} /></label>
         <ResearcherCombobox />
         {state.error && <p className={styles.error} role="alert">{state.error}</p>}
-        {state.loading ? <div className={styles.skeletonStack} aria-label="Loading researchers"><span /><span /><span /></div> : selected ? <ResearcherDetail researcher={selected} onBack={() => setSelected(null)} /> : state.origin && state.recommendations.length === 0 ? <div className={styles.emptyState}><p>No researchers within {state.radiusKm} km.</p><button className={styles.secondaryButton} type="button" onClick={() => setRadius(Math.min(500, state.radiusKm + 50))}>Widen search</button></div> : <><div className={styles.resultsHeader}><span>Showing {visibleRecommendations.length} of {state.recommendations.length}</span>{state.recommendations.length > visibleCount && <button className={styles.textButton} type="button" onClick={() => setVisibleCount((count) => Math.min(count + 12, state.recommendations.length))}>Show more (+12)</button>}</div><div className={styles.researcherList}>{visibleRecommendations.map((item) => <button className={styles.researcherItem} type="button" key={item.id} onClick={() => setSelected(item.id)}><span><strong>{item.name}</strong><small>{item.institution.name}</small></span><em>{item.distanceKm === null ? 'Nearby' : `${Math.round(item.distanceKm)} km`}</em></button>)}</div></>}
+        {state.loading ? <div className={styles.skeletonStack} aria-label="Loading researchers"><span /><span /><span /></div> : selected ? <ResearcherDetail researcher={selected} onBack={() => setSelected(null)} /> : state.origin && state.recommendations.length === 0 ? <div className={styles.emptyState}><p>No researchers within {state.radiusKm} km.</p><button className={styles.secondaryButton} type="button" onClick={() => setRadius(Math.min(500, state.radiusKm + 50))}>Widen search</button></div> : <><div className={styles.resultsHeader}><span>Showing {visibleRecommendations.length} of {institutionRecommendations.length}</span>{state.selectedInstitutionId && <button className={styles.textButton} type="button" onClick={() => setInstitution(null)}>Show all institutions</button>}{institutionRecommendations.length > visibleCount && <button className={styles.textButton} type="button" onClick={() => setVisibleCount((count) => Math.min(count + 12, institutionRecommendations.length))}>Show more (+12)</button>}</div><div className={styles.researcherList}>{visibleRecommendations.map((item) => <button className={styles.researcherItem} type="button" key={item.id} onClick={() => { setInstitution(item.institution.id); setSelected(item.id); }}><span><strong>{item.name}</strong><small>{item.institution.name}</small></span><em>{item.distanceKm === null ? 'Nearby' : `${Math.round(item.distanceKm)} km`}</em></button>)}</div></>}
       </section>
-      <MapPanel />
+      <div className={styles.mobileTabs} role="tablist" aria-label="Find researchers view">
+        <button className={mobileTab === 'list' ? styles.mobileTabActive : styles.mobileTab} type="button" role="tab" aria-selected={mobileTab === 'list'} onClick={() => setMobileTab('list')}>List</button>
+        <button className={mobileTab === 'map' ? styles.mobileTabActive : styles.mobileTab} type="button" role="tab" aria-selected={mobileTab === 'map'} onClick={() => setMobileTab('map')}>Map</button>
+      </div>
+      <div className={`${styles.mapWrap} ${mobileTab === 'list' ? styles.mapHiddenMobile : ''}`}><MapPanel recommendations={visibleRecommendations} visible={mobileTab === 'map'} /></div>
     </div>
     <Modal open={locationModalOpen} title="Choose an area" labelledBy="location-modal-title" onClose={() => { setLocationModalOpen(false); setPlaceFocused(false); setPlaceOptions([]); }}>
       <form className={styles.locationForm} onSubmit={(event) => { event.preventDefault(); if (placeOptions[placeHighlighted]) void pickPlace(placeOptions[placeHighlighted].id); }}>
@@ -130,9 +144,4 @@ function ResearcherDetail({ researcher, onBack }: { researcher: ResearcherSummar
     });
   }
   return <article className={styles.detailCard}><button className={styles.backButton} type="button" onClick={onBack}>Back to results</button><p className={styles.cardEyebrow}>Researcher suggestion</p><h2>{researcher.name}</h2><p className={styles.detailInstitution}>{researcher.institution.name}</p><div className={styles.searchTrail}>{researcher.topics.slice(0, 5).map((topic) => <span key={topic}>{topic}</span>)}</div><p className={styles.detailMetric}>{researcher.recentWorks} recent matching works · {Math.round(researcher.matchScore * 100)}% match</p>{detail && <p className={styles.muted}>{detail.worksCount} works · {detail.citedByCount} citations · h-index {detail.hIndex ?? 'n/a'}</p>}<div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void toggleSaved()}>{saved ? 'Unsave researcher' : 'Save researcher'}</button><a className={styles.textLink} href={`https://openalex.org/${researcher.id}`} target="_blank" rel="noopener noreferrer">Open in OpenAlex</a></div></article>;
-}
-
-function MapPanel() {
-  const { state } = useResearchers();
-  return <aside className={styles.mapStub} aria-label="Map preview"><p className={styles.cardEyebrow}>Map preview</p><h2>Places near you</h2><p className={styles.muted}>{state.recommendations.length ? `${state.recommendations.length} researcher suggestions ready for the map.` : 'Set a location to prepare your map.'}</p></aside>;
 }

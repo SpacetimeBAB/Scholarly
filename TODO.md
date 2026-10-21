@@ -48,11 +48,17 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 - [x] Browser verification: authenticated dialog computed-style and DOM-count evidence remains blocked because no signed-in browser session is available. Evidence: `/dashboard/researchers` returned `307` to `/` with `Permissions-Policy: geolocation=(self)`; source verification found one `.researcherList` render and no dialog positioning properties; computed dialog coordinates could not be observed without authentication.
 
 ### Pass 3 — Map
-- [ ] Install `maplibre-gl` only. Document `NEXT_PUBLIC_MAPTILER_KEY` and `NEXT_PUBLIC_MAP_STYLE` in `.env.example` (no secret values).
-- [ ] CSP and header updates per SPEC §3. Evidence: no CSP errors in the console on the Find page.
-- [ ] Map per SPEC §8: style returns 200, institution layer, user marker and radius circle, two-way selection sync, institution-pin filter, "Search this area", reduced-motion handling, failure state, cleanup.
-- [ ] Mobile List/Map tabs below 900px.
-- [ ] Evidence: pin count equals the institutions in the list; click-sync works in both directions; the network panel shows only the app's own API and api.maptiler.com; console is clean; navigating away and back 5 times creates no duplicate maps.
+- [x] Install `maplibre-gl` only. Document `NEXT_PUBLIC_MAPTILER_KEY` and `NEXT_PUBLIC_MAP_STYLE` in `.env.example` (no secret values). Evidence: `package.json` adds only `maplibre-gl`; `.env.example` contains both empty variables; MapLibre CSS is imported from the root layout.
+- [ ] CSP and header updates per SPEC §3. Evidence: `curl -I http://localhost:3000/` returned `Permissions-Policy: camera=(), microphone=(), geolocation=(self)` and `Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://api.maptiler.com; style-src 'self' 'unsafe-inline' https://api.maptiler.com; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' https://hehsrcwtyyjciekyvxxa.supabase.co https://api.maptiler.com; worker-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`; console verification is pending a signed-in Find page.
+- [ ] Map per SPEC §8: style returns 200, institution layer, user marker and radius circle, two-way selection sync, institution-pin filter, "Search this area", reduced-motion handling, failure state, cleanup. Implementation evidence: `map-panel.tsx` uses one aggregated institution GeoJSON source with circle/symbol layers, `setData`, shared institution selection, session-only geohash search-area state, and no map-state recommendation fetches.
+- [ ] Mobile List/Map tabs below 900px. Implementation evidence: `researchers/page.tsx` adds List/Map tabs and `map-panel.tsx` calls `map.resize()` when the Map tab is shown.
+- [ ] Evidence: pin count equals the institutions in the list; click-sync works in both directions; the network panel shows only the app's own API and api.maptiler.com; console is clean; navigating away and back 5 times creates no duplicate maps. Attempt 1 failed the smoke assertion because it compared unique institutions to researcher rows (`Expected: 6, Received: 2`); attempt 2 reached the map and then timed out hovering the canvas because the approximate-area DOM marker intercepted pointer events. No third attempt was made.
+
+### Pass 3a — MapLibre worker
+- [x] Confirm the installed MapLibre version and configure the same-origin worker. Evidence: installed version is `6.14.0`; `setWorkerUrl` is an exported function; `src/app/dashboard/researchers/map-panel.tsx` sets `/maplibre/maplibre-gl-worker.mjs` before map creation.
+- [x] Copy the worker and its imported chunks during install. Evidence: `scripts/copy-maplibre-worker.mjs` recursively follows relative worker imports; `postinstall` runs it; `public/maplibre/` is ignored and regenerated.
+- [x] Update the worker CSP and SPEC. Evidence: `worker-src 'self'` is configured in `next.config.ts`; SPEC §3 and §8 document the same-origin worker.
+- [x] Browser verification: worker request returned `200` with a JavaScript content type; the MapLibre canvas rendered; the console/page-error assertions reported no errors; and five Home → Find → Home cycles each had exactly one canvas. Evidence: `npm run test:e2e` completed `2 passed (19.2s)` on the second and final attempt.
 
 ### Pass 4 — Hardening and efficiency review (bounded)
 - [ ] Review ONLY files changed in Phase 7 (`git diff phase7-start --name-only`) against SPEC §3. Fix violations and report each check as pass or fail.
@@ -72,6 +78,13 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 	- [x] Dedupe split author records: aggregate same normalized name key at the same institution before author metrics and sum recent works. Evidence: aggregation key combines institution id, surname, and first initial, merging initials/full-name records before the author cap.
 	- [x] Diversity and confidence: cap each institution at 6 results in the top 20 and prioritize candidates with at least 2 recent matching works for the top 10 when 10 qualify. Evidence: `MATCH_SCORE_CONFIG.maxInstitutionResults = 6` and `minimumRecentWorksTop10 = 2`; existing score weights are unchanged.
 	- [x] Contract cleanup: short-form OpenAlex ids, no default `report.top10`, debug report only with `?debug=1`, and reverse-resolved labels for geohash requests. Evidence: ids pass through `openAlexId`, report is conditional, and browser-coordinate labels resolve to `City, ST` when reverse geocoding succeeds.
+
+### Pass 2f — E2E session
+- [x] Install `@playwright/test` and Chromium only. Evidence: `package.json` adds `@playwright/test`; `npx playwright install chromium` completed.
+- [x] Create the real-login auth setup and protect its credentials/session files. Evidence: `tests/auth.setup.ts` uses only `TEST_USER_EMAIL` and `TEST_USER_PASSWORD` from `.env.test.local`, saves `.auth/user.json`, and never logs credentials; `.env.test.local` and `.auth/` are ignored.
+- [x] Add the authenticated smoke spec. Evidence: `tests/smoke.spec.ts` reuses the saved session and checks dashboard loading, saved-location recommendations, Home → Find recommendation request count, and console/page errors.
+- [x] Add `npm run test:e2e` with `http://localhost:3000` as the base URL. Evidence: Playwright config uses the required base URL and assumes an existing dev server.
+- [ ] Run the authenticated suite once and record the real result. Evidence: attempts 1 and 2 both stopped before login with `Error reading storage state from .auth/user.json: ENOENT: no such file or directory`; the setup project was incorrectly inheriting the smoke project's storage state. The setup configuration is corrected, but no third attempt was made per the two-attempt limit.
 
 ### Pass 1b — Restyle
 - [x] Define DESIGN.md tokens once and add the shared noise background at the dashboard layout root. Evidence: tokens and `.noise-background` live in `src/app/globals.css`; the dashboard shell applies the class once.

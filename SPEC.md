@@ -15,13 +15,14 @@ One integrated product: a student sets an active research interest and a coarse 
 7. **Quality.** Be creative where it serves students, but keep it maintainable and accessible: keyboard navigation, focus states, aria labels, `prefers-reduced-motion`, color contrast.
 8. **Long-run decisions.** When two designs work, pick the one with fewer moving parts and one source of truth. Keep tunables in one config module. No speculative abstractions. Flag any decision with a long-term cost under "Assumptions".
 9. **End of session.** Update TODO.md, then give a summary of at most ~250 words with these headings: Changed / Why / How it works / Verified (evidence) / Assumptions / Still open / Assets needed.
+10. If you need to test something directly on the webpage use the login found in .env.test.local and everything should already be set up.
 
 ## 3. Security and privacy rules (non-negotiable)
 - All OpenAlex calls are server-side only. The OpenAlex key never reaches the client. The only public env vars in this phase are `NEXT_PUBLIC_MAPTILER_KEY` (restricted by origin in the MapTiler dashboard) and optional `NEXT_PUBLIC_MAP_STYLE`.
 - **Location:** ask consent first, with one plain sentence explaining why. Store only `location_geohash` (precision 5), `location_label` (e.g. "Miami, FL"), and `location_consent_at`. Never store or log raw coordinates or a raw ZIP. Provide a visible "Remove my location" action that nulls all three. "Search this area" (map center) is session-only and never persisted.
 - **Every new table has RLS:** users read and write only their own rows. Verify by attempting a cross-user read.
 - **API routes:** require a Supabase session wherever data is personal. Validate and sanitize all input (type, length, range: radius 5–500 km, limit ≤ 50, query ≤ 100 chars). Return minimal fields and generic error messages. Reuse the existing rate-limit helper from the earlier security work.
-- **Headers:** `Permissions-Policy: geolocation=(self)`. The CSP must allow the map and nothing more: `connect-src`, `img-src`, and style/glyph/sprite loads from `https://api.maptiler.com`, plus `worker-src blob:` and `img-src data: blob:`.
+- **Headers:** `Permissions-Policy: geolocation=(self)`. The CSP must allow the map and nothing more: `connect-src`, `img-src`, and style/glyph/sprite loads from `https://api.maptiler.com`, plus `worker-src 'self'` for the same-origin MapLibre worker and `img-src data: blob:`.
 - Data comes from OpenAlex only. Never scrape faculty pages or expose emails or phone numbers. Label results as suggestions, not guaranteed opportunities.
 - Keep map attribution visible (MapTiler and OpenStreetMap).
 
@@ -84,6 +85,7 @@ Ship SQL as a migration file and tell the owner exactly where to run it.
 
 ## 8. Map (Pass 3)
 - `maplibre-gl` is the only new dependency this phase, loaded with `next/dynamic` and `ssr: false`. Style URL: `https://api.maptiler.com/maps/${style}/style.json?key=${key}`, default style `streets-v2`. Verify it returns 200; otherwise fall back and report.
+- Copy `maplibre-gl`'s worker and its relative imports to `public/maplibre/` during `postinstall`; configure it with `setWorkerUrl('/maplibre/maplibre-gl-worker.mjs')` before creating the map.
 - One GeoJSON source of institutions. Features aggregate researchers by institution and show a count. Use layers, not DOM markers. Update with `setData`. Never recreate the map on state change, and call `map.remove()` on unmount.
 - User marker plus radius circle (compute the polygon manually, no new dependency). Selected pin highlighted. `flyTo` on selection, with duration 0 under `prefers-reduced-motion`.
 - Click a pin to filter the list to that institution. Click a list item to select it and fly to it. A "Search this area" button re-centers the search origin to the map center (session only).
@@ -91,5 +93,4 @@ Ship SQL as a migration file and tell the owner exactly where to run it.
 
 ## 9. Out of scope this phase
 Cold-email helper, researcher accounts, messaging, embeddings, native mobile app, custom map styling.
-
 
