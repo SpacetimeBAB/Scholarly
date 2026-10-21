@@ -90,6 +90,10 @@ Ship SQL as a migration file and tell the owner exactly where to run it.
 - User marker plus radius circle (compute the polygon manually, no new dependency). Selected pin highlighted. `flyTo` on selection, with duration 0 under `prefers-reduced-motion`.
 - Click a pin to filter the list to that institution. Click a list item to select it and fly to it. A "Search this area" button re-centers the search origin to the map center (session only).
 - Failure states: missing key, or style or tile failure, shows a message in the panel while the list keeps working.
+§8 addition (map controls): ONE toolbar at the map's top-left holds all map actions: "Search this area" (only visible after the map center has moved noticeably from the current origin), "Back to my area" (only visible when a saved location exists and the origin or view differs from home), and an institution-filter chip ("Showing: <name> ✕") when a pin filter is active. The same chip component also renders in the list header. Filter state lives in the shared provider (single source of truth).
+§8 addition (right-click search): right-click on the map opens a small menu with "Search from here". It converts the clicked point to a precision-5 geohash on the client; the origin becomes that geohash's cell center. Session only, never persisted, never send or log raw coordinates. While the origin is session-only the location label reads "Custom spot (not saved)". Map rotation and pitch are disabled.
+§8 addition (home): "Back to my area" resets origin to the saved location, clears the institution filter and selection, and calls fitBounds on the radius circle (padding 48px; duration 0 under prefers-reduced-motion).
+§8 addition (labels): each institution pin shows its name as a text label (symbol layer, collision-hidden, larger counts win). Reuse the font stack already used by the style's own labels.
 
 ## 9. Out of scope this phase
 Cold-email helper, researcher accounts, messaging, embeddings, native mobile app, custom map styling.

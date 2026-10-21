@@ -16,7 +16,8 @@ const INSTITUTION_SOURCE = 'institutions';
 const CIRCLE_FILL = 'your-area-circle-fill';
 const CIRCLE_LINE = 'your-area-circle-line';
 const INSTITUTION_CIRCLES = 'institution-circles';
-const INSTITUTION_LABELS = 'institution-count-labels';
+const INSTITUTION_LABELS = 'institution-name-labels';
+const MAP_COLORS = { navy: '#19314B', tealInk: '#1F7A72', surface: '#FFFFFF', teal: '#3CAEA3' };
 
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
 
@@ -62,6 +63,14 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
   const [message, setMessage] = useState('');
   const [styleWarning, setStyleWarning] = useState('');
   const [mapMoved, setMapMoved] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ left: number; top: number } | null>(null);
+  const [hintVisible, setHintVisible] = useState(true);
+  const [mapHomeFit, setMapHomeFit] = useState(false);
+  const initialFitRef = useRef(false);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -102,18 +111,32 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         style: styleUrl(selectedStyle),
         center: initialCenter ? [initialCenter.longitude, initialCenter.latitude] : DEFAULT_CENTER,
         zoom: initialCenter ? 8 : 3,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchZoomRotate: true,
       });
       map = createdMap;
       mapRef.current = createdMap;
+      createdMap.touchZoomRotate.disableRotation();
       createdMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       createdMap.on('error', () => {
         if (!cancelled) setMessage('Map tiles could not be loaded. The list is still available.');
       });
       createdMap.on('moveend', () => {
-        const origin = state.origin ? decodeGeohash(state.origin.geohash) : null;
+        const currentState = stateRef.current;
+        const origin = currentState.origin ? decodeGeohash(currentState.origin.geohash) : null;
         if (!origin) return;
         const center = createdMap.getCenter();
-        setMapMoved(Math.abs(center.lat - origin.latitude) > 0.12 || Math.abs(center.lng - origin.longitude) > 0.12);
+        const distanceKm = Math.hypot(
+          (center.lat - origin.latitude) * 111.32,
+          (center.lng - origin.longitude) * 111.32 * Math.cos(origin.latitude * Math.PI / 180),
+        );
+        setMapMoved(distanceKm > currentState.radiusKm * 0.25);
+        setContextMenu(null);
+      });
+      createdMap.on('contextmenu', (event) => {
+        event.preventDefault();
+        setContextMenu({ left: event.point.x, top: event.point.y });
       });
       createdMap.once('load', () => {
         if (cancelled) return;
@@ -122,16 +145,28 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         createdMap.addLayer({ id: CIRCLE_FILL, type: 'fill', source: CIRCLE_SOURCE, paint: { 'fill-color': '#3CAEA3', 'fill-opacity': 0.16 } });
         createdMap.addLayer({ id: CIRCLE_LINE, type: 'line', source: CIRCLE_SOURCE, paint: { 'line-color': '#1F7A72', 'line-width': 2 } });
         createdMap.addLayer({ id: INSTITUTION_CIRCLES, type: 'circle', source: INSTITUTION_SOURCE, paint: {
-          'circle-color': ['case', ['==', ['get', 'institutionId'], state.selectedInstitutionId], '#1F7A72', '#19314B'],
+          'circle-color': ['case', ['==', ['get', 'institutionId'], state.selectedInstitutionId], MAP_COLORS.tealInk, MAP_COLORS.navy],
           'circle-radius': 10,
-          'circle-stroke-color': '#FFFFFF',
+          'circle-stroke-color': MAP_COLORS.surface,
           'circle-stroke-width': 2,
         } });
+        const labelLayer = createdMap.getStyle().layers.find((layer) => layer.type === 'symbol' && 'text-font' in (layer.layout ?? {}));
+        const textFont = labelLayer && labelLayer.layout && 'text-font' in labelLayer.layout
+          ? (labelLayer.layout as Record<string, unknown>)['text-font'] as string[]
+          : undefined;
         createdMap.addLayer({ id: INSTITUTION_LABELS, type: 'symbol', source: INSTITUTION_SOURCE, layout: {
-          'text-field': ['to-string', ['get', 'count']],
+          'text-field': ['get', 'name'],
           'text-size': 11,
-          'text-allow-overlap': true,
-        }, paint: { 'text-color': '#FFFFFF' } });
+          ...(textFont ? { 'text-font': textFont } : {}),
+          'text-offset': [0, 1.4],
+          'text-anchor': 'top',
+          'text-allow-overlap': false,
+          'symbol-sort-key': ['-', ['get', 'count']],
+        }, paint: {
+          'text-color': MAP_COLORS.navy,
+          'text-halo-color': MAP_COLORS.surface,
+          'text-halo-width': 1.5,
+        } });
         createdMap.on('click', INSTITUTION_CIRCLES, (event) => {
           const feature = event.features?.[0];
           if (feature?.properties?.institutionId) setInstitution(String(feature.properties.institutionId));
@@ -139,6 +174,14 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         createdMap.on('mouseenter', INSTITUTION_CIRCLES, () => { createdMap.getCanvas().style.cursor = 'pointer'; });
         createdMap.on('mouseleave', INSTITUTION_CIRCLES, () => { createdMap.getCanvas().style.cursor = ''; });
         updateMap();
+        if (state.origin) {
+          const center = decodeGeohash(state.origin.geohash);
+          createdMap.fitBounds(circleBounds(center.latitude, center.longitude, state.radiusKm), {
+            padding: 48,
+            duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
+          });
+          initialFitRef.current = true;
+        }
       });
     }
 
@@ -160,10 +203,6 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         .setLngLat([center.longitude, center.latitude])
         .setPopup(new maplibregl.Popup({ closeButton: false }).setText('Your area (approx.)'))
         .addTo(currentMap);
-      currentMap.fitBounds(circleBounds(center.latitude, center.longitude, state.radiusKm), {
-        padding: 32,
-        duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
-      });
     }
 
     void loadStyle();
@@ -185,7 +224,7 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
     const institutionSource = map.getSource(INSTITUTION_SOURCE) as maplibregl.GeoJSONSource | undefined;
     if (!circleSource || !institutionSource) return;
     if (map.getLayer(INSTITUTION_CIRCLES)) {
-      map.setPaintProperty(INSTITUTION_CIRCLES, 'circle-color', ['case', ['==', ['get', 'institutionId'], state.selectedInstitutionId ?? ''], '#1F7A72', '#19314B']);
+      map.setPaintProperty(INSTITUTION_CIRCLES, 'circle-color', ['case', ['==', ['get', 'institutionId'], state.selectedInstitutionId ?? ''], MAP_COLORS.tealInk, MAP_COLORS.navy]);
     }
     institutionSource.setData(institutionFeatures(recommendations));
     if (state.origin) {
@@ -199,7 +238,25 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
     } else {
       circleSource.setData({ type: 'FeatureCollection', features: [] });
     }
+    if (state.origin?.source === 'saved' && !initialFitRef.current) {
+      const center = decodeGeohash(state.origin.geohash);
+      map.fitBounds(circleBounds(center.latitude, center.longitude, state.radiusKm), {
+        padding: 48,
+        duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
+      });
+      initialFitRef.current = true;
+    }
   }, [recommendations, state.origin, state.radiusKm, state.selectedInstitutionId]);
+
+  useEffect(() => {
+    if (!mapHomeFit || !state.savedOrigin || !mapRef.current) return;
+    const center = decodeGeohash(state.savedOrigin.geohash);
+    mapRef.current.fitBounds(circleBounds(center.latitude, center.longitude, state.radiusKm), {
+      padding: 48,
+      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
+    });
+    setMapHomeFit(false);
+  }, [mapHomeFit, state.savedOrigin, state.radiusKm]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -216,25 +273,62 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
     if (visible) mapRef.current?.resize();
   }, [visible]);
 
+  useEffect(() => {
+    if (!contextMenu) return;
+    const closeMenu = (event: KeyboardEvent | MouseEvent) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
+      if (event instanceof MouseEvent && (event.target as HTMLElement).closest('[role="menu"]')) return;
+      setContextMenu(null);
+    };
+    document.addEventListener('keydown', closeMenu);
+    document.addEventListener('click', closeMenu);
+    return () => {
+      document.removeEventListener('keydown', closeMenu);
+      document.removeEventListener('click', closeMenu);
+    };
+  }, [contextMenu]);
+
   function searchCurrentArea() {
     const map = mapRef.current;
     if (!map) return;
     const center = map.getCenter();
     searchArea(encodeGeohash(center.lat, center.lng, 5));
     setMapMoved(false);
+    setHintVisible(false);
   }
 
+  function searchFromContextMenu() {
+    const map = mapRef.current;
+    if (!map || !contextMenu) return;
+    const point = map.unproject([contextMenu.left, contextMenu.top]);
+    searchArea(encodeGeohash(point.lat, point.lng, 5));
+    setContextMenu(null);
+    setHintVisible(false);
+  }
+
+  const filterInstitution = state.selectedInstitutionId
+    ? state.recommendations.find((item) => item.institution.id === state.selectedInstitutionId)?.institution.name
+    : null;
   const institutionCount = new Set(recommendations.map((item) => item.institution.id)).size;
   return <aside className={styles.mapPanel} aria-label="Map preview" data-institution-count={institutionCount} data-selected-institution={state.selectedInstitutionId ?? ''}>
     <div className={styles.mapHeader}>
       <div><p className={styles.cardEyebrow}>Map preview</p><h2>Places near you</h2></div>
-      <div className={styles.mapActions}>
-        {state.origin?.source === 'session' && <button className={styles.textButton} type="button" onClick={backToSavedArea}>Back to my area</button>}
-        {mapMoved && <button className={styles.secondaryButton} type="button" onClick={searchCurrentArea}>Search this area</button>}
-      </div>
       {styleWarning && <p className={styles.mapWarning}>{styleWarning}</p>}
     </div>
     {message && <p className={styles.mapMessage} role="status">{message}</p>}
-    <div ref={containerRef} className={styles.mapCanvas} aria-label="Map showing your approximate area" />
+    <div className={styles.mapStage}>
+      <div ref={containerRef} className={styles.mapCanvas} aria-label="Map showing your approximate area" />
+      <div className={styles.mapToolbar} role="toolbar" aria-label="Map controls">
+        {mapMoved && <button className={styles.searchBtn} type="button" onClick={searchCurrentArea}>Search this area</button>}
+        {state.savedOrigin && (state.origin?.geohash !== state.savedOrigin.geohash || mapMoved) && <button className={styles.secondaryButton} type="button" onClick={() => { backToSavedArea(); setMapHomeFit(true); }}>Back to my area</button>}
+        {filterInstitution && <InstitutionFilterChip name={filterInstitution} onClear={() => setInstitution(null)} />}
+      </div>
+      {hintVisible && <p className={styles.mapHint}>Tip: right-click the map to search from a spot</p>}
+      {contextMenu && <div className={styles.contextMenu} role="menu" style={{ left: contextMenu.left, top: contextMenu.top }}><button type="button" role="menuitem" onClick={searchFromContextMenu}>Search from here</button></div>}
+    </div>
   </aside>;
+}
+
+export function InstitutionFilterChip({ name, onClear }: { name: string; onClear: () => void }) {
+  return <span className={styles.institutionChip}>Showing: {name}<button type="button" aria-label={`Clear institution filter for ${name}`} onClick={onClear}>×</button></span>;
 }

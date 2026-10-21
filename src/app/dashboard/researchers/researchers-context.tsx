@@ -18,6 +18,7 @@ type State = {
   recommendations: ResearcherSummary[];
   selectedResearcherId: string | null;
   selectedInstitutionId: string | null;
+  savedOrigin: Location | null;
   hoveredResearcherId: string | null;
   mapViewport: { latitude: number; longitude: number } | null;
   loading: boolean;
@@ -65,14 +66,15 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
   }, []);
 
   const searchArea = useCallback((geohash: string) => {
-    setTemporaryOrigin({ geohash, label: 'this map area', source: 'session' });
+    setTemporaryOrigin({ geohash, label: 'Custom spot (not saved)', source: 'session' });
     setSelectedInstitutionId(null);
   }, []);
 
   const backToSavedArea = useCallback(() => {
     setTemporaryOrigin(null);
     setSelectedInstitutionId(null);
-  }, []);
+    setSelected(null);
+  }, [setSelected]);
 
   const setRadius = useCallback((radius: number) => {
     setRadiusOverride(radius);
@@ -146,7 +148,10 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
     loading: profileQuery.isLoading || recommendationsQuery.isFetching,
     error: profileQuery.error?.message ?? recommendationsQuery.error?.message ?? '',
     selectedInstitutionId,
-  }), [effectiveProfile, profileQuery.data?.interestLabel, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin]);
+    savedOrigin: profileQuery.data?.location_geohash && profileQuery.data.location_label
+      ? { geohash: profileQuery.data.location_geohash, label: profileQuery.data.location_label, source: 'saved' }
+      : null,
+  }), [effectiveProfile, profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin]);
 
   const value = useMemo(() => ({
     state,

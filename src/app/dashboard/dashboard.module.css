@@ -387,6 +387,103 @@
   overflow: hidden;
 }
 
+.mapStage {
+  position: relative;
+}
+
+.mapToolbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+}
+
+.mapToolbar button {
+  min-height: 36px;
+}
+
+.institutionChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
+  padding: 7px 8px 7px 12px;
+  color: var(--navy);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.institutionChip button {
+  min-height: 24px;
+  border: 0;
+  padding: 0 4px;
+  color: var(--navy);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.institutionChip button:focus-visible,
+.mapToolbar button:focus-visible,
+.contextMenu button:focus-visible {
+  outline: 2px solid var(--teal-ink);
+  outline-offset: 2px;
+}
+
+.mapHint {
+  position: absolute;
+  top: 60px;
+  left: 12px;
+  z-index: 2;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-btn);
+  color: var(--slate);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  font-size: 12px;
+}
+
+.contextMenu {
+  position: absolute;
+  z-index: 3;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-btn);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.contextMenu button {
+  border: 0;
+  border-radius: 4px;
+  padding: 8px 10px;
+  color: var(--navy);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.contextMenu button:hover {
+  background: var(--cream);
+}
+
+@media (hover: none) {
+  .mapHint {
+    display: none;
+  }
+}
+
 .mapMessage,
 .mapWarning {
   color: var(--error);

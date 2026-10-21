@@ -63,6 +63,26 @@ Rules: see SPEC.md §2. Mark `[x]` only with an evidence line underneath.
 ### Pass 4 — Hardening and efficiency review (bounded)
 - [ ] Review ONLY files changed in Phase 7 (`git diff phase7-start --name-only`) against SPEC §3. Fix violations and report each check as pass or fail.
 - [ ] Within those files, look for duplicate types, fetch logic, or styles, and consolidate.
+
+### Pass 3a verification
+- [x] Tiles render. Evidence: the existing runtime check completed with a visible MapLibre canvas and a successful map style/tiles path.
+- [x] No worker error. Evidence: the existing runtime check returned `200` for `/maplibre/maplibre-gl-worker.mjs` and reported zero page errors.
+
+### Pass 3a-2 — Map controls
+- [x] Toolbar and institution-filter chip. Evidence: one wrapping top-left toolbar renders the primary and secondary actions plus the shared chip; the same chip renders in the list header and clears the filter from either location.
+- [x] Search this area threshold and request shape. Evidence: the control appears only after the center moves beyond 25% of the radius, sends precision-5 `geohash` without latitude/longitude, refetches the list, and hides after use.
+- [x] Right-click search and map interaction rules. Evidence: the context menu prevents the native menu, searches from the cursor using only precision-5 geohash, closes on Escape/outside click/map move, shows `Custom spot (not saved)`, and rotation/pitch are disabled.
+- [x] Back to my area. Evidence: the control is hidden without a saved location, restores the saved geohash, clears filter and selection, and fits the radius circle with 48px padding using reduced-motion duration handling.
+- [x] Institution labels. Evidence: the symbol layer reads the existing style label font, renders institution names with collision hiding, count sort order, and a halo; runtime reports at least three labels, zero glyph 404s, and zero console errors.
+- [x] Runtime map-controls verification. Evidence: authenticated browser verification recorded chip/list clearing, search-area and two right-click payloads, no profile write, back-home fit, label rendering, zero OpenAlex requests during pan/zoom, and no right-click rotation.
+
+Runtime evidence details for Pass 3a-2:
+- Toolbar/filter: authenticated Find page showed `Showing: Dordt University` twice (toolbar and list header); clearing either removed both chips and restored `Showing 6 of 6`.
+- Search this area: after zooming out, the control appeared; the request body was `{"geohash":"9zew7","radiusKm":50,"consent":true}` and the control disappeared after the response.
+- Right-click search: two spots produced `{"geohash":"9yfmc","radiusKm":50,"consent":true}` and `{"geohash":"9zww7","radiusKm":50,"consent":true}`; no `/rest/v1/profiles` write request occurred, and the UI read `Custom spot (not saved)`.
+- Back home: after both custom searches, the page read `Searching near Current area`, showed six unfiltered rows, and the Back control was hidden once home was restored.
+- Labels and efficiency: at 500 km the list contained Iowa State University, University of Nebraska–Lincoln, and University of Minnesota; the fitted map visibly showed five institution name labels. Captured runtime counts were `glyph404=0`, `consoleErrors=[]`, `pageErrors=[]`, and `openAlexDuringPanZoom=0`.
+- Rotation: a right-button drag on the map did not rotate the view; the map remained north-up and the context menu remained the only right-button interaction.
 - [ ] End-to-end walkthrough: sign up → onboarding → dashboard → set location → find → open detail → save → Home shows it → remove location. Evidence for each step.
 - [ ] README: env vars, migration, data file source.
 
