@@ -16,13 +16,14 @@ One integrated product: a student sets an active research interest and a coarse 
 8. **Long-run decisions.** When two designs work, pick the one with fewer moving parts and one source of truth. Keep tunables in one config module. No speculative abstractions. Flag any decision with a long-term cost under "Assumptions".
 9. **End of session.** Update TODO.md, then give a summary of at most ~250 words with these headings: Changed / Why / How it works / Verified (evidence) / Assumptions / Still open / Assets needed.
 10. If you need to test something directly on the webpage use the login found in .env.test.local and everything should already be set up.
+11. Stop rules. Maximum 4 attempts per failing check; then record the exact observed error under that item as BLOCKED and move on. Never re-run checks that already passed. Items that need the owner's browser or Supabase dashboard: do not try to self-verify; state what the owner should check. Don't start watch or loop processes or relaunch the dev server repeatedly. Never delete or rewrite TODO.md; tick boxes with a targeted edit only. If you notice yourself repeating similar steps without progress, stop and report.
 
 ## 3. Security and privacy rules (non-negotiable)
 - All OpenAlex calls are server-side only. The OpenAlex key never reaches the client. The only public env vars in this phase are `NEXT_PUBLIC_MAPTILER_KEY` (restricted by origin in the MapTiler dashboard) and optional `NEXT_PUBLIC_MAP_STYLE`.
 - **Location:** ask consent first, with one plain sentence explaining why. Store only `location_geohash` (precision 5), `location_label` (e.g. "Miami, FL"), and `location_consent_at`. Never store or log raw coordinates or a raw ZIP. Provide a visible "Remove my location" action that nulls all three. "Search this area" (map center) is session-only and never persisted.
 - **Every new table has RLS:** users read and write only their own rows. Verify by attempting a cross-user read.
 - **API routes:** require a Supabase session wherever data is personal. Validate and sanitize all input (type, length, range: radius 5–500 km, limit ≤ 50, query ≤ 100 chars). Return minimal fields and generic error messages. Reuse the existing rate-limit helper from the earlier security work.
-- **Headers:** `Permissions-Policy: geolocation=(self)`. The CSP must allow the map and nothing more: `connect-src`, `img-src`, and style/glyph/sprite loads from `https://api.maptiler.com`, plus `worker-src 'self'` for the same-origin MapLibre worker and `img-src data: blob:`.
+- **Headers:** `Permissions-Policy: geolocation=(self)`. The CSP must allow the map and nothing more: `connect-src`, `img-src`, and style/glyph/sprite loads from `https://api.maptiler.com`, plus `worker-src 'self' blob:` for the same-origin `/maplibre/` MapLibre worker and any blob worker fallback, and `img-src data: blob:`. `script-src 'unsafe-eval'` is development-only.
 - Data comes from OpenAlex only. Never scrape faculty pages or expose emails or phone numbers. Label results as suggestions, not guaranteed opportunities.
 - Keep map attribution visible (MapTiler and OpenStreetMap).
 
@@ -94,7 +95,7 @@ Ship SQL as a migration file and tell the owner exactly where to run it.
 §8 addition (right-click search): right-click on the map opens a small menu with "Search from here". It converts the clicked point to a precision-5 geohash on the client; the origin becomes that geohash's cell center. Session only, never persisted, never send or log raw coordinates. While the origin is session-only the location label reads "Custom spot (not saved)". Map rotation and pitch are disabled.
 §8 addition (home): "Back to my area" resets origin to the saved location, clears the institution filter and selection, and calls fitBounds on the radius circle (padding 48px; duration 0 under prefers-reduced-motion).
 §8 addition (labels): each institution pin shows its name as a text label (symbol layer, collision-hidden, larger counts win). Reuse the font stack already used by the style's own labels.
+§8 addition (pins and testing): pin count = distinct institutions across ALL recommendations, not only the visible list rows. The user/search-area marker element has pointer-events:none. The only test hook is `window.__map`, set only when NODE_ENV !== 'production' and removed on unmount. When the Map tab (below 900px) becomes visible, call map.resize() and then apply the current selection/camera, since a hidden map cannot animate correctly.
 
 ## 9. Out of scope this phase
 Cold-email helper, researcher accounts, messaging, embeddings, native mobile app, custom map styling.
-
