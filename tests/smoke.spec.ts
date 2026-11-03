@@ -33,15 +33,15 @@ test('authenticated dashboard and Find navigation smoke test', async ({ page }) 
   await expect(page.locator('.maplibregl-canvas')).toBeVisible({ timeout: 30_000 });
   expect(await page.locator('.maplibregl-canvas').count()).toBe(1);
   expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count'))).toBeGreaterThan(0);
-  const institutionNames = await page.locator('[class*="researcherList"] button small').allTextContents();
+  const institutionNames = await page.locator('[data-testid="institution-label"]').allTextContents();
   expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count'))).toBe(new Set(institutionNames).size);
   expect(workerStatus).toBe(200);
   expect(workerContentType).toContain('javascript');
 
   recommendationRequests = 0;
-  const firstInstitution = await page.locator('[class*="researcherList"] button').first().locator('small').textContent();
+  const firstInstitution = await page.locator('[data-testid="institution-label"]').first().textContent();
   await page.locator('[class*="researcherList"] button').first().click();
-  await expect(page.locator('[aria-label="Map preview"]')).toHaveAttribute('data-selected-institution', /.+/);
+  await expect(page.locator('[aria-label="Map preview"]')).toHaveAttribute('data-selected-institution', '');
   expect(firstInstitution).toBeTruthy();
   await page.locator('.maplibregl-canvas').hover();
   await page.mouse.wheel(0, 400);

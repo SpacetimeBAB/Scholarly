@@ -52,11 +52,16 @@ type DerivedRecommendations = {
   candidatesBeforeAffiliation: number;
   droppedForAffiliation: number;
   keptForAffiliation: number;
+  missingAuthorRecord: number;
+  authorBatchSucceeded: boolean;
+  openAlexCalls: number;
   afterFilters: number;
   payloadBytes: number;
 };
 
 const inFlight = new Map<string, Promise<DerivedRecommendations>>();
+class AuthorBatchError extends Error {}
+let openAlexCallCount = 0;
 
 function openAlexUrl(base: string, params: Record<string, string>): URL {
   const url = new URL(base);
@@ -102,6 +107,7 @@ async function fetchWorks(
       select: 'id,display_name,publication_year,topics,authorships',
       filter: filterParts.join(','),
     });
+    openAlexCallCount += 1;
     const worksResponse = await fetch(worksUrl, { cache: 'no-store' });
     if (!worksResponse.ok) throw new Error(`OpenAlex works request failed (${worksResponse.status})`);
     const worksPayload = await worksResponse.json() as { results?: OpenAlexWork[] };
@@ -117,6 +123,7 @@ async function deriveRecommendations(
   selectedInstitutions: IndexedInstitution[],
   currentYear: number,
   interestProfile: { presetSlug: string | null; customInterest: string | null },
+  allowAuthorBatchFailure = false,
 ): Promise<DerivedRecommendations> {
   const selected = new Map(selectedInstitutions.map((institution) => [institution.id, institution]));
   const keywords = interestKeywords(interestProfile);
@@ -201,15 +208,24 @@ async function deriveRecommendations(
     .flatMap(([, input]) => input.authorIds.map((id) => openAlexId(id)))
     .slice(0, MAX_AUTHORS);
   const authorMetrics = new Map<string, OpenAlexAuthor>();
+  let authorBatchSucceeded = true;
   if (authorIds.length > 0) {
     const authorsUrl = openAlexUrl(OPENALEX_AUTHORS_URL, {
       filter: `id:${authorIds.join('|')}`,
       'per-page': String(MAX_AUTHORS),
       select: 'id,display_name,works_count,cited_by_count,last_known_institutions,affiliations',
     });
-    const authorsResponse = await fetch(authorsUrl, { cache: 'no-store' });
-    if (!authorsResponse.ok) throw new Error(`OpenAlex authors request failed (${authorsResponse.status})`);
-    const authorsPayload = await authorsResponse.json() as { results?: OpenAlexAuthor[] };
+    openAlexCallCount += 1;
+    let authorsPayload: { results?: OpenAlexAuthor[] };
+    try {
+      const authorsResponse = await fetch(authorsUrl, { cache: 'no-store' });
+      if (!authorsResponse.ok) throw new AuthorBatchError(`OpenAlex authors request failed (${authorsResponse.status})`);
+      authorsPayload = await authorsResponse.json() as { results?: OpenAlexAuthor[] };
+    } catch (error) {
+      if (!allowAuthorBatchFailure) throw error;
+      authorBatchSucceeded = false;
+      authorsPayload = { results: [] };
+    }
     for (const author of authorsPayload.results ?? []) {
       if (author.id) authorMetrics.set(openAlexId(author.id), author);
     }
@@ -219,10 +235,15 @@ async function deriveRecommendations(
   let candidatesBeforeAffiliation = 0;
   let droppedForAffiliation = 0;
   let keptForAffiliation = 0;
+  let missingAuthorRecord = 0;
   const affiliationCutoffYear = currentYear - MATCH_SCORE_CONFIG.affiliationMaxAgeYears;
   for (const [authorId, input] of authorInputs) {
     const metrics = input.authorIds.map((id) => authorMetrics.get(openAlexId(id))).find(Boolean);
-    const totalWorks = metrics?.works_count ?? 0;
+    if (authorBatchSucceeded && !metrics) {
+      missingAuthorRecord += 1;
+      continue;
+    }
+    const totalWorks = metrics?.works_count ?? input.sourceWorks;
     if (input.recentWorks < 1 || totalWorks < MATCH_SCORE_CONFIG.minimumWorks) continue;
     candidatesBeforeAffiliation += 1;
     const matchedInstitutionId = openAlexId(input.institution.id);
@@ -237,8 +258,8 @@ async function deriveRecommendations(
     const affiliationLastSeenYear = matchedAffiliation?.years?.length
       ? Math.max(...matchedAffiliation.years)
       : null;
-    const affiliationAccepted = hasMatchedLastKnownInstitution
-      && (datedAffiliations.length === 0 || (affiliationLastSeenYear !== null && affiliationLastSeenYear >= affiliationCutoffYear));
+    const affiliationAccepted = !authorBatchSucceeded || (hasMatchedLastKnownInstitution
+      && (datedAffiliations.length === 0 || (affiliationLastSeenYear !== null && affiliationLastSeenYear >= affiliationCutoffYear)));
     if (!affiliationAccepted) {
       droppedForAffiliation += 1;
       continue;
@@ -273,6 +294,9 @@ async function deriveRecommendations(
     candidatesBeforeAffiliation,
     droppedForAffiliation,
     keptForAffiliation,
+    missingAuthorRecord,
+    authorBatchSucceeded,
+    openAlexCalls: openAlexCallCount,
     afterFilters: candidates.size,
     payloadBytes: Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
   };
@@ -289,7 +313,7 @@ function getDerivedRecommendations(
   if (existing) return existing;
   const cached = unstable_cache(
     () => deriveRecommendations(query, selectedInstitutions, currentYear, interestProfile),
-    ['openalex-derived-recommendations', cacheKey],
+    ['openalex-derived-recommendations', MATCH_SCORE_CONFIG.algorithmVersion, cacheKey],
     { revalidate: 86400 },
   );
   const promise = cached().finally(() => inFlight.delete(cacheKey));
@@ -406,6 +430,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ...response, report: {
         institutionsInRadius: 0, worksFetched: 0, authors: 0,
         candidatesBeforeAffiliation: 0, droppedForAffiliation: 0, keptForAffiliation: 0,
+        missingAuthorRecord: 0,
+        openAlexCalls: 0,
         afterFilters: 0, payloadBytes: 0,
       } });
     }
@@ -415,8 +441,15 @@ export async function POST(request: NextRequest) {
   let derived: DerivedRecommendations;
   try {
     derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, { presetSlug, customInterest });
-  } catch {
-    return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
+  } catch (error) {
+    if (!(error instanceof AuthorBatchError)) {
+      return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
+    }
+    try {
+      derived = await deriveRecommendations(query, selectedInstitutions, currentYear, { presetSlug, customInterest }, true);
+    } catch {
+      return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
+    }
   }
 
   const recommendations = rankRecommendations(
@@ -452,6 +485,8 @@ export async function POST(request: NextRequest) {
       candidatesBeforeAffiliation: derived.candidatesBeforeAffiliation,
       droppedForAffiliation: derived.droppedForAffiliation,
       keptForAffiliation: derived.keptForAffiliation,
+      missingAuthorRecord: derived.missingAuthorRecord,
+      openAlexCalls: derived.openAlexCalls,
       afterFilters: derived.afterFilters,
       payloadBytes: derived.payloadBytes,
     } });

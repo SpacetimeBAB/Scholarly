@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
 import styles from './dashboard.module.css';
 
 const DEBOUNCE_DELAY = 600;
@@ -39,6 +40,7 @@ export default function PaperSearch() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const controller = useRef<AbortController | null>(null);
   const requestId = useRef(0);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const supabase = getSupabaseClient();
@@ -67,13 +69,17 @@ export default function PaperSearch() {
       if (currentRequest === requestId.current) setResults(data.results ?? []);
       const supabase = getSupabaseClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (user) void supabase.from('recent_searches').insert({ user_id: user.id, query: value.slice(0, 100) });
+      if (user) {
+        const { error: recentSearchError } = await supabase.from('recent_searches').insert({ user_id: user.id, query: value.slice(0, 100) });
+        if (recentSearchError) setError('Unable to save this search.');
+        else await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      }
     } catch (caught) {
       if ((caught as Error).name !== 'AbortError') setError('Unable to search papers right now.');
     } finally {
       if (currentRequest === requestId.current) setLoading(false);
     }
-  }, []);
+  }, [queryClient]);
 
   function updateQuery(value: string) {
     setQuery(value);

@@ -67,6 +67,10 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
   const [hintVisible, setHintVisible] = useState(true);
   const [mapHomeFit, setMapHomeFit] = useState(false);
   const initialFitRef = useRef(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHintVisible(false), 10_000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const stateRef = useRef(state);
   const recommendationsRef = useRef(recommendations);
   useEffect(() => {
@@ -126,6 +130,7 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         if (!cancelled) setMessage('Map tiles could not be loaded. The list is still available.');
       });
       createdMap.on('moveend', () => {
+        setHintVisible(false);
         const currentState = stateRef.current;
         const origin = currentState.origin ? decodeGeohash(currentState.origin.geohash) : null;
         if (!origin) return;
@@ -138,9 +143,11 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         setContextMenu(null);
       });
       createdMap.on('contextmenu', (event) => {
+        setHintVisible(false);
         event.preventDefault();
         setContextMenu({ left: event.point.x, top: event.point.y });
       });
+      createdMap.on('click', () => setHintVisible(false));
       createdMap.once('load', () => {
         if (cancelled) return;
         createdMap.addSource(CIRCLE_SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });

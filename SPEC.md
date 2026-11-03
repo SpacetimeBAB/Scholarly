@@ -6,7 +6,7 @@ Authoritative design contract for Passes 0–4. If code and this file disagree, 
 One integrated product: a student sets an active research interest and a coarse location, discovers nearby researchers on a list and a map, opens full detail in place, saves them, and sees it all reflected on the dashboard home. Optimize for: integration (one shared state, one set of types, one cache), no redundancy, efficiency, and being friendly to high-school students (plain language, clear empty and error states, privacy that feels safe, not scary).
 
 ## 2. Working agreements (every pass)
-1. **Start** by reading this file and TODO.md. Work only on the current pass's unchecked items, in order. Do not start the next pass.
+1. **Start** by reading this file and TODO.md. Work only on the current pass's unchecked items, in order. Do not start the next pass. Also make sure to ALWAYS be creative, you got this.
 2. **Don't stop to ask** about anything this spec decides. If a decision is missing, choose the simplest reversible option and record it under "Assumptions". If you are truly blocked on an item, finish every unblocked item first, then list the blocked ones at the end. Never end a session with unchecked items unmentioned.
 3. **Verify at runtime.** lint/build/typecheck do not count as verification. Run each acceptance check and report observed values (counts, status codes, header lines, console errors). Mark an item `[x]` only with an evidence line under it.
 4. **Credit efficiency.** Targeted edits only. Never regenerate whole files for small changes. Do not scan or audit the whole repo. Before adding any helper, component, or type, grep the relevant directories for an existing one and reuse or extend it. No new dependency unless this spec names it.
@@ -64,7 +64,8 @@ Map OpenAlex fields to these types in ONE server module. Verify real field names
 - Cache OpenAlex responses for 24h server-side and dedupe identical in-flight requests. The Home preview and the Find page share the same cached call.
 - DESIGN.md is the style authority. Follow it exactly; if it doesn’t cover something, extend it using its tokens and note the addition
 §5 addition (current affiliation): a researcher is a candidate for an institution only if OpenAlex's author record shows it as current: the institution is in the author's last_known_institutions AND, where dated affiliations exist, its most recent year >= currentYear - AFFILIATION_MAX_AGE_YEARS (config, default 2). Authors failing this are dropped BEFORE scoring, not down-ranked. ResearcherSummary gains `affiliationLastSeenYear: number | null`. UI copy never claims current employment: show "Last seen at <institution> · <year> (from publication records)". The author check is ONE batched OpenAlex call (up to 50 ids, select only needed fields), cached 24h like the rest; total OpenAlex calls per fresh recommendation fetch stay <= 4.
-§5 addition (cache + fail-closed): the derived recommendation cache key includes ALGO_VERSION (one constant in the config object); bump it whenever matching or filtering logic changes. If the authors batch succeeded, any candidate with no author record in the response is dropped (fail closed) and counted as missingAuthorRecord in the debug report. If the batch call itself fails, return unfiltered results but do not cache them. Institution match compares ids in short form, and also accepts a match through the author's institution entry lineage when present.
+§5 addition (cache hygiene): the derived recommendation cache key includes ALGO_VERSION (one constant in the config object); bump it whenever matching or filtering logic changes. If the author batch succeeded, any candidate missing from its response is dropped (fail closed) and counted as missingAuthorRecord in the debug report. If the batch call fails, return unfiltered results but do not cache them.
+
 
 
 ## 6. Architecture
@@ -80,8 +81,9 @@ Routes (keep the existing auth and onboarding gate): `/dashboard` (Home), `/dash
 §6 addition: Server-state caching uses @tanstack/react-query (named dependency #2 this phase; maplibre-gl is #1). Provider in the dashboard layout; memory-only; cleared on sign-out; refetchOnWindowFocus off.
 §6 addition: The combobox never shows suggestions while empty. It appears only on typing (min 2 characters) and shows matching results and recent searches. Recommendations live only in the left-pane results list.
 §6 addition: Place entry is a typeahead listbox over a local, server-only index built from the US Census Gazetteer Places file. Rows always show "City, ST". Never auto-select or auto-submit; the user must pick a row. The server resolves the chosen place id to coordinates itself and stores only geohash(5) + label. Modal scroll lock is CSS-only (body:has(dialog[open])).
-§6 addition (selection vs filter): opening or closing a researcher's detail NEVER sets or leaves an institution filter. The institution filter is set only by clicking a map pin, and cleared only by the chip, Back to my area, or a new search. Selecting a researcher only highlights its pin (derived, not stored as a filter). Back from detail restores the list exactly as it was: same filter state, same "show more" count, same scroll.
-§6 addition (last seen): "Last found at ..." appears ONLY in the detail view, never on list rows.
+§6 addition (selection vs filter): opening or closing a researcher's detail NEVER sets or leaves an institution filter. The filter is set only by clicking a map pin, and cleared only by the chip, Back to my area, or a new search. Selecting a researcher only highlights its pin (derived, not stored as a filter). Back from detail restores the list exactly as it was: same filter, same "show more" count, same scroll.
+§6 addition (last seen): "Last seen at ..." appears ONLY in the detail view, never on list rows.
+
 
 ## 7. Database (inspect the existing schema first; extend, don't duplicate)
 - `profiles`: add `location_geohash text`, `location_label text`, `location_consent_at timestamptz` if missing.
@@ -101,6 +103,6 @@ Ship SQL as a migration file and tell the owner exactly where to run it.
 §8 addition (home): "Back to my area" resets origin to the saved location, clears the institution filter and selection, and calls fitBounds on the radius circle (padding 48px; duration 0 under prefers-reduced-motion).
 §8 addition (labels): each institution pin shows its name as a text label (symbol layer, collision-hidden, larger counts win). Reuse the font stack already used by the style's own labels.
 §8 addition (pins and testing): pin count = distinct institutions across ALL recommendations, not only the visible list rows. The user/search-area marker element has pointer-events:none. The only test hook is `window.__map`, set only when NODE_ENV !== 'production' and removed on unmount. When the Map tab (below 900px) becomes visible, call map.resize() and then apply the current selection/camera, since a hidden map cannot animate correctly.
-
+§8 addition (tip): the right-click tip lives inside the toolbar's normal layout flow (it can never overlap the filter chip or any control). It disappears after 10 seconds or on the first map interaction (movestart, click, contextmenu), whichever comes first. In-memory only.
 ## 9. Out of scope this phase
 Cold-email helper, researcher accounts, messaging, embeddings, native mobile app, custom map styling.
