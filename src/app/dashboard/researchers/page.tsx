@@ -21,7 +21,9 @@ export default function ResearchersPage() {
 }
 
 function ResearchersWorkspace() {
-  const { state, setRadius, setSelected, setInstitution, setHovered, searchLocation, useCurrentLocation: findMe, removeLocation } = useResearchers();
+  const { state, setRadius, setSelected, setInstitution, setHovered, searchLocation, useCurrentLocation: findMe, removeLocation, setSearchTopic } = useResearchers();
+  const { data: summary } = useDashboardSummary();
+  const [topicInput, setTopicInput] = useState('');
   const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [place, setPlace] = useState('');
   const [placeOptions, setPlaceOptions] = useState<Array<{ id: string; label: string }>>([]);
@@ -80,11 +82,31 @@ function ResearchersWorkspace() {
       setLocationError('Unable to save that place. Try another result.');
     }
   }
+  async function submitTopic(topic: string) {
+    const normalized = topic.trim().replace(/\s+/g, ' ');
+    if (normalized.length < 2 || normalized.length > 100) return;
+    await setSearchTopic(normalized);
+    const supabase = getSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from('recent_searches').upsert(
+        { user_id: user.id, kind: 'topic', query: normalized, created_at: new Date().toISOString() },
+        { onConflict: 'user_id,kind,query' },
+      );
+    }
+    setTopicInput('');
+  }
   return <main className={`${styles.home} ${styles.researchersPage}`}>
     <header className={styles.homeHeader}><div><p className={styles.kicker}>Discovery</p><h1>Find researchers</h1><p className={styles.dashboardSub}>Suggestions are a friendly starting point, not guaranteed opportunities.</p></div><Link className={styles.secondaryButton} href="/dashboard">Return home</Link></header>
     <div className={styles.researcherLayout}>
       <section className={styles.researcherPane} aria-label="Researcher search">
         <p className={styles.cardEyebrow}>Active interest</p><span className={styles.interestChip}>{state.activeInterest}</span>
+        <form className={styles.topicSearch} onSubmit={(event) => { event.preventDefault(); void submitTopic(topicInput); }}>
+          <label htmlFor="topic-search">Try another topic</label>
+          <input id="topic-search" value={topicInput} onChange={(event) => setTopicInput(event.target.value)} minLength={2} maxLength={100} placeholder="e.g. dark energy" />
+        </form>
+        {state.searchTopic && <span className={styles.interestChip}>Exploring: {state.searchTopic}<button type="button" aria-label="Clear topic" onClick={() => void setSearchTopic(null)}>×</button></span>}
+        {!state.searchTopic && summary?.recentSearches.filter((item) => item.kind === 'topic').slice(0, 5).map((item) => <button className={styles.recentChip} type="button" key={item.id} onClick={() => void submitTopic(item.query)}>{item.query}</button>)}
         <div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void findMe()}>Use my location</button><button className={styles.secondaryButton} type="button" onClick={() => { setLocationError(''); setLocationModalOpen(true); }}>City or ZIP</button></div>
         {state.origin && <p className={styles.locationStatus}>Searching near {state.origin.label} <button className={styles.textButton} type="button" onClick={() => void removeLocation()}>Remove my location</button></p>}
         <label className={styles.radiusControl} htmlFor="radius">Search radius <strong>{state.radiusKm} km</strong><input id="radius" type="range" min="5" max="500" step="5" value={state.radiusKm} onChange={(event) => setRadius(Number(event.target.value))} /></label>

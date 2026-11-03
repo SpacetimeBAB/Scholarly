@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { createSupabaseServerClient } from '../../../../lib/supabase/server-client';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
-import { interestKeywords, MATCH_SCORE_CONFIG, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
+import { interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
 import type { ResolvedLocation } from '../../../lib/recommendations/location';
@@ -35,6 +35,7 @@ type OpenAlexWork = {
     }>;
   }>;
 };
+type ResolvedTopic = { id: string; name: string; relevanceScore: number };
 
 type OpenAlexAuthor = {
   id?: string;
@@ -57,11 +58,13 @@ type DerivedRecommendations = {
   openAlexCalls: number;
   afterFilters: number;
   payloadBytes: number;
+  resolvedTopics: Array<{ id: string; name: string }>;
 };
 
 const inFlight = new Map<string, Promise<DerivedRecommendations>>();
 class AuthorBatchError extends Error {}
 let openAlexCallCount = 0;
+let topicResolutionCallCount = 0;
 
 function openAlexUrl(base: string, params: Record<string, string>): URL {
   const url = new URL(base);
@@ -89,7 +92,7 @@ async function fetchWorks(
   query: string,
   selectedInstitutions: IndexedInstitution[],
   currentYear: number,
-  interestProfile: { presetSlug: string | null; customInterest: string | null },
+  interestProfile: { presetSlug: string | null; customInterest: string | null; resolvedTopicIds?: string[] },
 ): Promise<{ results?: OpenAlexWork[] }> {
   const institutionIds = selectedInstitutions.map((institution) => institution.id);
   const topicFilter = topicFilterForInterest(interestProfile);
@@ -122,9 +125,10 @@ async function deriveRecommendations(
   query: string,
   selectedInstitutions: IndexedInstitution[],
   currentYear: number,
-  interestProfile: { presetSlug: string | null; customInterest: string | null },
+  interestProfile: { presetSlug: string | null; customInterest: string | null; resolvedTopicIds?: string[] },
   allowAuthorBatchFailure = false,
 ): Promise<DerivedRecommendations> {
+  const callsBefore = openAlexCallCount;
   const selected = new Map(selectedInstitutions.map((institution) => [institution.id, institution]));
   const keywords = interestKeywords(interestProfile);
   const worksPayload = await fetchWorks(query, selectedInstitutions, currentYear, interestProfile);
@@ -144,6 +148,7 @@ async function deriveRecommendations(
     const workText = `${work.display_name ?? ''} ${(work.topics ?? []).map((topic) => topic.display_name ?? '').join(' ')}`.toLowerCase();
     const topicFilter = topicFilterForInterest(interestProfile);
     const topicMatches = (work.topics ?? []).some((topic) => {
+      if (interestProfile.resolvedTopicIds?.length) return interestProfile.resolvedTopicIds.includes(topic.id?.split('/').at(-1) ?? '');
       const fieldId = topic.field?.id?.split('/').at(-1);
       const subfieldId = topic.subfield?.id?.split('/').at(-1);
       return Boolean(
@@ -151,9 +156,10 @@ async function deriveRecommendations(
         || (subfieldId && topicFilter?.includes(`subfield.id:${subfieldId}`)),
       );
     });
+    const titlePhraseHit = Boolean(interestProfile.customInterest && work.display_name?.toLowerCase().includes(interestProfile.customInterest.toLowerCase()));
     const interestHits = topicFilter
-      ? (topicMatches ? 1 : 0)
-      : keywords.filter((keyword) => workText.includes(keyword.toLowerCase())).length;
+      ? (topicMatches ? 1 : 0) + (titlePhraseHit ? MATCH_SCORE_CONFIG.titlePhraseBoost : 0)
+      : keywords.filter((keyword) => workText.includes(keyword.toLowerCase())).length + (titlePhraseHit ? MATCH_SCORE_CONFIG.titlePhraseBoost : 0);
     for (const authorship of work.authorships ?? []) {
       const authorId = authorship.author?.id;
       const institution = institutionForAuthor(authorship.institutions ?? [], selected);
@@ -296,19 +302,45 @@ async function deriveRecommendations(
     keptForAffiliation,
     missingAuthorRecord,
     authorBatchSucceeded,
-    openAlexCalls: openAlexCallCount,
+    openAlexCalls: openAlexCallCount - callsBefore,
     afterFilters: candidates.size,
     payloadBytes: Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
+    resolvedTopics: [],
   };
+}
+
+async function resolveTopics(topic: string): Promise<ResolvedTopic[]> {
+  const normalized = normalizeTopic(topic);
+  if (!normalized) return [];
+  const cached = unstable_cache(async () => {
+    topicResolutionCallCount += 1;
+    const url = openAlexUrl('https://api.openalex.org/topics', {
+      search: normalized,
+      'per-page': String(MATCH_SCORE_CONFIG.maxResolvedTopics),
+      select: 'id,display_name,relevance_score',
+    });
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`OpenAlex topics request failed (${response.status})`);
+    const payload = await response.json() as { results?: Array<{ id?: string; display_name?: string; relevance_score?: number }> };
+    const results = (payload.results ?? []).filter((item): item is { id: string; display_name: string; relevance_score: number } => (
+      Boolean(item.id && item.display_name && Number.isFinite(item.relevance_score))
+    ));
+    const topScore = results[0]?.relevance_score ?? 0;
+    return results
+      .filter((item) => item.relevance_score >= topScore * MATCH_SCORE_CONFIG.topicResolutionMinRelevance)
+      .slice(0, MATCH_SCORE_CONFIG.maxResolvedTopics)
+      .map((item) => ({ id: item.id.split('/').at(-1) ?? item.id, name: item.display_name, relevanceScore: item.relevance_score }));
+  }, ['openalex-topic-resolution', normalized], { revalidate: 604800 });
+  return cached();
 }
 
 function getDerivedRecommendations(
   query: string,
   selectedInstitutions: IndexedInstitution[],
   currentYear: number,
-  interestProfile: { presetSlug: string | null; customInterest: string | null },
+  interestProfile: { presetSlug: string | null; customInterest: string | null; resolvedTopicIds?: string[] },
 ): Promise<DerivedRecommendations> {
-  const cacheKey = `${query}|${selectedInstitutions.map((institution) => institution.id).join(',')}|${currentYear}|${interestProfile.presetSlug ?? ''}|${interestProfile.customInterest ?? ''}`;
+  const cacheKey = `${MATCH_SCORE_CONFIG.algorithmVersion}|${query}|${selectedInstitutions.map((institution) => institution.id).join(',')}|${currentYear}|${interestProfile.presetSlug ?? ''}|${interestProfile.customInterest ?? ''}|${interestProfile.resolvedTopicIds?.join(',') ?? ''}`;
   const existing = inFlight.get(cacheKey);
   if (existing) return existing;
   const cached = unstable_cache(
@@ -352,6 +384,7 @@ export async function POST(request: NextRequest) {
     longitude?: number;
     radiusKm?: number;
     consent?: boolean;
+    topic?: string;
   };
   if (body.consent !== true) {
     return NextResponse.json({ error: 'Location consent is required.' }, { status: 400 });
@@ -402,9 +435,27 @@ export async function POST(request: NextRequest) {
     presetSlug = interest?.slug ?? null;
   }
 
-  const customInterest = profile?.custom_interest ?? null;
+  const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
+  const requestedTopic = rawTopic ? normalizeTopic(rawTopic) : '';
+  if (body.topic !== undefined && (rawTopic.length < 2 || rawTopic.length > 100 || requestedTopic.length < 2)) {
+    return NextResponse.json({ error: 'Topic must be between 2 and 100 characters.' }, { status: 400 });
+  }
+  const customInterest = (requestedTopic || profile?.custom_interest) ?? null;
   const query = customInterest || presetSlug?.replaceAll('-', ' ') || 'research';
   const currentYear = new Date().getUTCFullYear();
+  let resolvedTopics: ResolvedTopic[] = [];
+  if (requestedTopic) {
+    try {
+      resolvedTopics = await resolveTopics(requestedTopic);
+    } catch {
+      resolvedTopics = [];
+    }
+  }
+  const interestProfile = {
+    presetSlug: requestedTopic ? null : presetSlug,
+    customInterest,
+    ...(resolvedTopics.length ? { resolvedTopicIds: resolvedTopics.map((topic) => topic.id) } : {}),
+  };
 
   const institutions = await getInstitutionIndex();
   const selectedInstitutions = institutions
@@ -432,6 +483,7 @@ export async function POST(request: NextRequest) {
         candidatesBeforeAffiliation: 0, droppedForAffiliation: 0, keptForAffiliation: 0,
         missingAuthorRecord: 0,
         openAlexCalls: 0,
+        topicResolutionCalls: 0,
         afterFilters: 0, payloadBytes: 0,
       } });
     }
@@ -440,13 +492,13 @@ export async function POST(request: NextRequest) {
 
   let derived: DerivedRecommendations;
   try {
-    derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, { presetSlug, customInterest });
+    derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, interestProfile);
   } catch (error) {
     if (!(error instanceof AuthorBatchError)) {
       return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
     }
     try {
-      derived = await deriveRecommendations(query, selectedInstitutions, currentYear, { presetSlug, customInterest }, true);
+      derived = await deriveRecommendations(query, selectedInstitutions, currentYear, interestProfile, true);
     } catch {
       return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
     }
@@ -454,13 +506,13 @@ export async function POST(request: NextRequest) {
 
   const recommendations = rankRecommendations(
     derived.candidates,
-    { presetSlug, customInterest },
+    interestProfile,
     userLocation,
     distanceInKilometers,
     radiusKm,
   ).slice(0, 20);
 
-  const { error: updateError } = await supabase
+  const { error: updateError } = requestedTopic ? { error: null } : await supabase
     .from('profiles')
     .update({
       location_geohash: storedGeohash,
@@ -487,6 +539,8 @@ export async function POST(request: NextRequest) {
       keptForAffiliation: derived.keptForAffiliation,
       missingAuthorRecord: derived.missingAuthorRecord,
       openAlexCalls: derived.openAlexCalls,
+      topicResolutionCalls: topicResolutionCallCount,
+      resolvedTopics: resolvedTopics.map(({ id, name, relevanceScore }) => ({ id, name, relevanceScore })),
       afterFilters: derived.afterFilters,
       payloadBytes: derived.payloadBytes,
     } });

@@ -9,10 +9,12 @@ import {
   type DashboardProfile,
 } from '../dashboard-data';
 import type { ResearcherSummary } from '../../../lib/recommendations/types';
+import { normalizeTopic } from '../../../lib/recommendations/matching';
 
 type Location = { geohash: string; label: string; source: string };
 type State = {
   activeInterest: string;
+  searchTopic: string | null;
   origin: Location | null;
   radiusKm: number;
   recommendations: ResearcherSummary[];
@@ -37,6 +39,7 @@ const ResearchersContext = createContext<{
   useCurrentLocation: () => Promise<void>;
   removeLocation: () => Promise<void>;
   refresh: () => Promise<void>;
+  setSearchTopic: (topic: string | null) => Promise<void>;
 } | null>(null);
 
 export function ResearchersProvider({ children }: { children: React.ReactNode }) {
@@ -49,13 +52,29 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<string | null>(null);
   const [temporaryOrigin, setTemporaryOrigin] = useState<Location | null>(null);
   const [hoveredResearcherId, setHoveredResearcherId] = useState<string | null>(null);
+  const [searchTopic, setSearchTopicState] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const topic = new URLSearchParams(window.location.search).get('topic');
+    const normalized = topic ? normalizeTopic(topic) : '';
+    return normalized.length >= 2 ? normalized : null;
+  });
   const radiusTimer = useRef<number | null>(null);
 
   const radiusKm = radiusOverride ?? profileQuery.data?.radius_km ?? 50;
   const effectiveProfile = useMemo(() => profileQuery.data && temporaryOrigin
     ? { ...profileQuery.data, location_geohash: temporaryOrigin.geohash, location_label: temporaryOrigin.label }
     : profileQuery.data, [profileQuery.data, temporaryOrigin]);
-  const recommendationsQuery = useRecommendations(effectiveProfile);
+  const recommendationsQuery = useRecommendations(effectiveProfile, searchTopic);
+
+  const setSearchTopic = useCallback(async (topic: string | null) => {
+    const normalized = topic ? normalizeTopic(topic) : null;
+    setSearchTopicState(normalized && normalized.length >= 2 ? normalized : null);
+    const url = new URL(window.location.href);
+    if (normalized && normalized.length >= 2) url.searchParams.set('topic', normalized);
+    else url.searchParams.delete('topic');
+    window.history.replaceState({}, '', url);
+    queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+  }, [queryClient]);
 
   const setSelected = useCallback((id: string | null) => {
     setSelectedResearcherId(id);
@@ -137,6 +156,7 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
 
   const state = useMemo<State>(() => ({
     activeInterest: profileQuery.data?.interestLabel ?? 'Choose an interest',
+    searchTopic,
     origin: effectiveProfile?.location_geohash && effectiveProfile.location_label
       ? temporaryOrigin ?? { geohash: effectiveProfile.location_geohash, label: effectiveProfile.location_label, source: 'saved' }
       : null,
@@ -151,7 +171,7 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
     savedOrigin: profileQuery.data?.location_geohash && profileQuery.data.location_label
       ? { geohash: profileQuery.data.location_geohash, label: profileQuery.data.location_label, source: 'saved' }
       : null,
-  }), [effectiveProfile, profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin]);
+  }), [effectiveProfile, profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin, searchTopic]);
 
   const value = useMemo(() => ({
     state,
@@ -165,7 +185,8 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
     useCurrentLocation,
     removeLocation,
     refresh,
-  }), [state, setRadius, setSelected, searchArea, backToSavedArea, searchLocation, useCurrentLocation, removeLocation, refresh]);
+    setSearchTopic,
+  }), [state, setRadius, setSelected, searchArea, backToSavedArea, searchLocation, useCurrentLocation, removeLocation, refresh, setSearchTopic]);
   return <ResearchersContext.Provider value={value}>{children}</ResearchersContext.Provider>;
 }
 

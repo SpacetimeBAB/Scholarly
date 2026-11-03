@@ -32,7 +32,7 @@ type SavedPaper = {
 const escapeHtml = (value = '') => value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character] ?? character));
 
 export default function PaperSearch() {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('q')?.trim().slice(0, 100) ?? '');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [saved, setSaved] = useState<Map<string, SavedPaper>>(new Map());
   const [loading, setLoading] = useState(false);
@@ -70,7 +70,7 @@ export default function PaperSearch() {
       const supabase = getSupabaseClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { error: recentSearchError } = await supabase.from('recent_searches').insert({ user_id: user.id, query: value.slice(0, 100) });
+        const { error: recentSearchError } = await supabase.from('recent_searches').upsert({ user_id: user.id, kind: 'paper', query: value.slice(0, 100), created_at: new Date().toISOString() }, { onConflict: 'user_id,kind,query' });
         if (recentSearchError) setError('Unable to save this search.');
         else await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
       }
@@ -81,6 +81,14 @@ export default function PaperSearch() {
     }
   }, [queryClient]);
 
+  useEffect(() => {
+    const initialQuery = new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+    if (initialQuery.length >= 2 && initialQuery.length <= 100) {
+      timer.current = setTimeout(() => void search(initialQuery), DEBOUNCE_DELAY);
+    }
+    return () => { if (timer.current) clearTimeout(timer.current); };
+  }, [search]);
+
   function updateQuery(value: string) {
     setQuery(value);
     if (timer.current) clearTimeout(timer.current);
@@ -88,6 +96,7 @@ export default function PaperSearch() {
       setResults([]);
       return;
     }
+
     timer.current = setTimeout(() => void search(value.trim()), DEBOUNCE_DELAY);
   }
 

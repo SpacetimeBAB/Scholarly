@@ -23,7 +23,7 @@ export type DashboardProfile = {
 export type DashboardSummary = {
   savedPapers: Array<{ id: string; title: string; url: string }>;
   savedResearchers: Array<{ researcher_id: string; name: string; institution_name: string }>;
-  recentSearches: Array<{ id: number; query: string }>;
+  recentSearches: Array<{ id: number; query: string; kind: 'paper' | 'topic' | 'researcher' }>;
 };
 
 type RecommendationsResponse = {
@@ -70,12 +70,18 @@ async function fetchSummary(): Promise<DashboardSummary> {
   const [{ data: papers }, { data: researchers }, { data: searches }] = await Promise.all([
     supabase.from('saved_papers').select('id, title, url').eq('user_id', user.id).order('created_at', { ascending: false }),
     supabase.from('saved_researchers').select('researcher_id, name, institution_name').eq('user_id', user.id).order('saved_at', { ascending: false }),
-    supabase.from('recent_searches').select('id, query').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10),
+    supabase.from('recent_searches').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10),
   ]);
   return {
     savedPapers: papers ?? [],
     savedResearchers: researchers ?? [],
-    recentSearches: searches ?? [],
+    recentSearches: (searches ?? []).map((search) => ({
+      id: search.id,
+      query: search.query,
+      kind: ('kind' in search
+        ? (search as { kind?: 'paper' | 'topic' | 'researcher' }).kind
+        : undefined) ?? 'paper',
+    })),
   };
 }
 
@@ -83,19 +89,20 @@ async function fetchRecommendations(
   _interest: string,
   geohash: string,
   radiusKm: number,
+  topic?: string | null,
 ): Promise<RecommendationsResponse> {
   const response = await fetch('/api/recommendations', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ geohash, radiusKm, consent: true }),
+    body: JSON.stringify({ geohash, radiusKm, consent: true, ...(topic ? { topic } : {}) }),
   });
   const data = await response.json() as RecommendationsResponse;
   if (!response.ok) throw new Error(data.error ?? 'Unable to load researchers.');
   return data;
 }
 
-export function recommendationsKey(interest: string, geohash: string | null, radiusKm: number) {
-  return ['recs', interest, geohash, radiusKm] as const;
+export function recommendationsKey(interest: string, geohash: string | null, radiusKm: number, topic: string | null = null) {
+  return ['recs', interest, topic, geohash, radiusKm] as const;
 }
 
 export function useDashboardProfile() {
@@ -106,11 +113,11 @@ export function useDashboardSummary() {
   return useQuery({ queryKey: ['dashboard-summary'], queryFn: fetchSummary });
 }
 
-export function useRecommendations(profile: DashboardProfile | null | undefined) {
+export function useRecommendations(profile: DashboardProfile | null | undefined, topic: string | null = null) {
   const geohash = profile?.location_geohash ?? null;
   return useQuery({
-    queryKey: recommendationsKey(profile?.interestLabel ?? '', geohash, profile?.radius_km ?? 50),
-    queryFn: () => fetchRecommendations(profile?.interestLabel ?? '', geohash as string, profile?.radius_km ?? 50),
+    queryKey: recommendationsKey(profile?.interestLabel ?? '', geohash, profile?.radius_km ?? 50, topic),
+    queryFn: () => fetchRecommendations(profile?.interestLabel ?? '', geohash as string, profile?.radius_km ?? 50, topic),
     enabled: Boolean(profile && geohash),
     placeholderData: (previous) => previous,
   });

@@ -159,9 +159,9 @@ type SavedResearcher = {
 };
 
 type RecentSearch = {
-  Row: { id: number; user_id: string; query: string; created_at: string };
-  Insert: { id?: number; user_id: string; query: string; created_at?: string };
-  Update: { id?: number; user_id?: string; query?: string; created_at?: string };
+  Row: { id: number; user_id: string; query: string; kind: 'paper' | 'topic' | 'researcher'; created_at: string };
+  Insert: { id?: number; user_id: string; query: string; kind: 'paper' | 'topic' | 'researcher'; created_at?: string };
+  Update: { id?: number; user_id?: string; query?: string; kind?: 'paper' | 'topic' | 'researcher'; created_at?: string };
   Relationships: [];
 };
 

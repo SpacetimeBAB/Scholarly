@@ -3,13 +3,14 @@ import type { ResearcherCandidate, ResearcherSummary } from './types';
 export type InterestProfile = {
   presetSlug?: string | null;
   customInterest?: string | null;
+  resolvedTopicIds?: string[];
 };
 
 export type RecommendationCandidate = ResearcherCandidate & { interestProfile: InterestProfile };
 export type Recommendation = ResearcherSummary;
 
 export const MATCH_SCORE_CONFIG = {
-  algorithmVersion: 'pass-5b',
+  algorithmVersion: 'pass-5c',
   interest: 0.55,
   recency: 0.2,
   impact: 0.1,
@@ -18,6 +19,9 @@ export const MATCH_SCORE_CONFIG = {
   maxInstitutionResults: 6,
   minimumRecentWorksTop10: 2,
   affiliationMaxAgeYears: 2,
+  titlePhraseBoost: 0.25,
+  topicResolutionMinRelevance: 0.5,
+  maxResolvedTopics: 3,
 };
 
 export const PRESET_TOPIC_HIERARCHY: Record<string, { fieldIds: string[]; subfieldIds: string[] }> = {
@@ -53,6 +57,7 @@ export function keywordsForInterest(profile: InterestProfile): string[] {
 export const interestKeywords = keywordsForInterest;
 
 export function topicFilterForInterest(profile: InterestProfile): string | null {
+  if (profile.resolvedTopicIds?.length) return profile.resolvedTopicIds.map((id) => `primary_topic.id:${id}`).join('|');
   if (!profile.presetSlug) return null;
   const hierarchy = PRESET_TOPIC_HIERARCHY[profile.presetSlug];
   if (!hierarchy) return null;
@@ -61,6 +66,10 @@ export function topicFilterForInterest(profile: InterestProfile): string | null 
     ...hierarchy.subfieldIds.map((id) => `primary_topic.subfield.id:${id}`),
   ];
   return filters.join('|');
+}
+
+export function normalizeTopic(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
 }
 
 export function scoreCandidate(candidate: RecommendationCandidate, radiusKm: number): ResearcherSummary {
@@ -74,6 +83,9 @@ export function scoreCandidate(candidate: RecommendationCandidate, radiusKm: num
     + MATCH_SCORE_CONFIG.impact * impactScore
     + MATCH_SCORE_CONFIG.proximity * proximityScore;
   const matchReasons = [
+    candidate.interestProfile.customInterest && candidate.interestHits > 0
+      ? `${candidate.interestProfile.customInterest} topic match`
+      : '',
     candidate.interestHits > 0 ? `${candidate.interestHits} matching interest keyword${candidate.interestHits === 1 ? '' : 's'}` : '',
     candidate.recentWorks > 0 ? `${candidate.recentWorks} recent matching work${candidate.recentWorks === 1 ? '' : 's'}` : '',
     candidate.distanceKm !== null ? `${Math.round(candidate.distanceKm)} km away` : '',
