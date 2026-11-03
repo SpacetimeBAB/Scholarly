@@ -41,12 +41,17 @@ type OpenAlexAuthor = {
   display_name?: string;
   works_count?: number;
   cited_by_count?: number;
+  last_known_institutions?: Array<{ id?: string }>;
+  affiliations?: Array<{ institution?: { id?: string }; years?: number[] }>;
 };
 
 type DerivedRecommendations = {
   candidates: RecommendationCandidate[];
   worksFetched: number;
   authors: number;
+  candidatesBeforeAffiliation: number;
+  droppedForAffiliation: number;
+  keptForAffiliation: number;
   afterFilters: number;
   payloadBytes: number;
 };
@@ -200,7 +205,7 @@ async function deriveRecommendations(
     const authorsUrl = openAlexUrl(OPENALEX_AUTHORS_URL, {
       filter: `id:${authorIds.join('|')}`,
       'per-page': String(MAX_AUTHORS),
-      select: 'id,display_name,works_count,cited_by_count',
+      select: 'id,display_name,works_count,cited_by_count,last_known_institutions,affiliations',
     });
     const authorsResponse = await fetch(authorsUrl, { cache: 'no-store' });
     if (!authorsResponse.ok) throw new Error(`OpenAlex authors request failed (${authorsResponse.status})`);
@@ -211,10 +216,34 @@ async function deriveRecommendations(
   }
 
   const candidates = new Map<string, RecommendationCandidate>();
+  let candidatesBeforeAffiliation = 0;
+  let droppedForAffiliation = 0;
+  let keptForAffiliation = 0;
+  const affiliationCutoffYear = currentYear - MATCH_SCORE_CONFIG.affiliationMaxAgeYears;
   for (const [authorId, input] of authorInputs) {
     const metrics = input.authorIds.map((id) => authorMetrics.get(openAlexId(id))).find(Boolean);
     const totalWorks = metrics?.works_count ?? 0;
     if (input.recentWorks < 1 || totalWorks < MATCH_SCORE_CONFIG.minimumWorks) continue;
+    candidatesBeforeAffiliation += 1;
+    const matchedInstitutionId = openAlexId(input.institution.id);
+    const hasMatchedLastKnownInstitution = (metrics?.last_known_institutions ?? [])
+      .some((institution) => openAlexId(institution.id ?? '') === matchedInstitutionId);
+    const matchedAffiliation = (metrics?.affiliations ?? []).find(
+      (affiliation) => openAlexId(affiliation.institution?.id ?? '') === matchedInstitutionId,
+    );
+    const datedAffiliations = (metrics?.affiliations ?? []).filter(
+      (affiliation) => (affiliation.years ?? []).length > 0,
+    );
+    const affiliationLastSeenYear = matchedAffiliation?.years?.length
+      ? Math.max(...matchedAffiliation.years)
+      : null;
+    const affiliationAccepted = hasMatchedLastKnownInstitution
+      && (datedAffiliations.length === 0 || (affiliationLastSeenYear !== null && affiliationLastSeenYear >= affiliationCutoffYear));
+    if (!affiliationAccepted) {
+      droppedForAffiliation += 1;
+      continue;
+    }
+    keptForAffiliation += 1;
     candidates.set(authorId, {
       id: openAlexId(input.authorIds[0]),
       name: metrics?.display_name ?? input.authorName,
@@ -229,6 +258,7 @@ async function deriveRecommendations(
       matchReasons: [],
       distanceKm: null,
       recentWorks: input.recentWorks,
+      affiliationLastSeenYear,
       totalWorks,
       citedByCount: metrics?.cited_by_count ?? 0,
       interestHits: input.interestHits,
@@ -240,6 +270,9 @@ async function deriveRecommendations(
     candidates: Array.from(candidates.values()),
     worksFetched: works.length,
     authors: authorInputs.size,
+    candidatesBeforeAffiliation,
+    droppedForAffiliation,
+    keptForAffiliation,
     afterFilters: candidates.size,
     payloadBytes: Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
   };
@@ -370,7 +403,11 @@ export async function POST(request: NextRequest) {
       recommendations: [],
     };
     if (request.nextUrl.searchParams.get('debug') === '1') {
-      return NextResponse.json({ ...response, report: { institutionsInRadius: 0, worksFetched: 0, authors: 0, afterFilters: 0, payloadBytes: 0 } });
+      return NextResponse.json({ ...response, report: {
+        institutionsInRadius: 0, worksFetched: 0, authors: 0,
+        candidatesBeforeAffiliation: 0, droppedForAffiliation: 0, keptForAffiliation: 0,
+        afterFilters: 0, payloadBytes: 0,
+      } });
     }
     return NextResponse.json(response);
   }
@@ -412,6 +449,9 @@ export async function POST(request: NextRequest) {
       institutionsInRadius: selectedInstitutions.length,
       worksFetched: derived.worksFetched,
       authors: derived.authors,
+      candidatesBeforeAffiliation: derived.candidatesBeforeAffiliation,
+      droppedForAffiliation: derived.droppedForAffiliation,
+      keptForAffiliation: derived.keptForAffiliation,
       afterFilters: derived.afterFilters,
       payloadBytes: derived.payloadBytes,
     } });

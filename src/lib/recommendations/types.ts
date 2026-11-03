@@ -17,6 +17,7 @@ export type ResearcherSummary = {
   matchReasons: string[];
   distanceKm: number | null;
   recentWorks: number;
+  affiliationLastSeenYear: number | null;
 };
 
 export type ResearcherCandidate = ResearcherSummary & {

@@ -16,6 +16,7 @@ export const MATCH_SCORE_CONFIG = {
   minimumWorks: 5,
   maxInstitutionResults: 6,
   minimumRecentWorksTop10: 2,
+  affiliationMaxAgeYears: 2,
 };
 
 export const PRESET_TOPIC_HIERARCHY: Record<string, { fieldIds: string[]; subfieldIds: string[] }> = {
@@ -86,6 +87,7 @@ export function scoreCandidate(candidate: RecommendationCandidate, radiusKm: num
     matchReasons,
     distanceKm: candidate.distanceKm,
     recentWorks: candidate.recentWorks,
+    affiliationLastSeenYear: candidate.affiliationLastSeenYear,
   };
 }
 

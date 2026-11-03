@@ -63,6 +63,9 @@ Map OpenAlex fields to these types in ONE server module. Verify real field names
 - Presets map to OpenAlex topics through one lookup table. Free-text interests use keyword search.
 - Cache OpenAlex responses for 24h server-side and dedupe identical in-flight requests. The Home preview and the Find page share the same cached call.
 - DESIGN.md is the style authority. Follow it exactly; if it doesn’t cover something, extend it using its tokens and note the addition
+§5 addition (current affiliation): a researcher is a candidate for an institution only if OpenAlex's author record shows it as current: the institution is in the author's last_known_institutions AND, where dated affiliations exist, its most recent year >= currentYear - AFFILIATION_MAX_AGE_YEARS (config, default 2). Authors failing this are dropped BEFORE scoring, not down-ranked. ResearcherSummary gains `affiliationLastSeenYear: number | null`. UI copy never claims current employment: show "Last seen at <institution> · <year> (from publication records)". The author check is ONE batched OpenAlex call (up to 50 ids, select only needed fields), cached 24h like the rest; total OpenAlex calls per fresh recommendation fetch stay <= 4.
+§5 addition (cache + fail-closed): the derived recommendation cache key includes ALGO_VERSION (one constant in the config object); bump it whenever matching or filtering logic changes. If the authors batch succeeded, any candidate with no author record in the response is dropped (fail closed) and counted as missingAuthorRecord in the debug report. If the batch call itself fails, return unfiltered results but do not cache them. Institution match compares ids in short form, and also accepts a match through the author's institution entry lineage when present.
+
 
 ## 6. Architecture
 Routes (keep the existing auth and onboarding gate): `/dashboard` (Home), `/dashboard/researchers`, `/dashboard/papers`, under a shared dashboard layout with a persistent left sidebar (collapses to a bottom bar below 768px).
@@ -77,6 +80,8 @@ Routes (keep the existing auth and onboarding gate): `/dashboard` (Home), `/dash
 §6 addition: Server-state caching uses @tanstack/react-query (named dependency #2 this phase; maplibre-gl is #1). Provider in the dashboard layout; memory-only; cleared on sign-out; refetchOnWindowFocus off.
 §6 addition: The combobox never shows suggestions while empty. It appears only on typing (min 2 characters) and shows matching results and recent searches. Recommendations live only in the left-pane results list.
 §6 addition: Place entry is a typeahead listbox over a local, server-only index built from the US Census Gazetteer Places file. Rows always show "City, ST". Never auto-select or auto-submit; the user must pick a row. The server resolves the chosen place id to coordinates itself and stores only geohash(5) + label. Modal scroll lock is CSS-only (body:has(dialog[open])).
+§6 addition (selection vs filter): opening or closing a researcher's detail NEVER sets or leaves an institution filter. The institution filter is set only by clicking a map pin, and cleared only by the chip, Back to my area, or a new search. Selecting a researcher only highlights its pin (derived, not stored as a filter). Back from detail restores the list exactly as it was: same filter state, same "show more" count, same scroll.
+§6 addition (last seen): "Last found at ..." appears ONLY in the detail view, never on list rows.
 
 ## 7. Database (inspect the existing schema first; extend, don't duplicate)
 - `profiles`: add `location_geohash text`, `location_label text`, `location_consent_at timestamptz` if missing.
