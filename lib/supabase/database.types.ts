@@ -106,6 +106,7 @@ type SavedPaper = {
     authors: string | null;
     publication_year: number | null;
     venue: string | null;
+    links: Record<string, string>;
     created_at: string;
   };
   Insert: {
@@ -117,6 +118,7 @@ type SavedPaper = {
     authors?: string | null;
     publication_year?: number | null;
     venue?: string | null;
+    links?: Record<string, string>;
     created_at?: string;
   };
   Update: {
@@ -128,6 +130,7 @@ type SavedPaper = {
     authors?: string | null;
     publication_year?: number | null;
     venue?: string | null;
+    links?: Record<string, string>;
     created_at?: string;
   };
   Relationships: [];

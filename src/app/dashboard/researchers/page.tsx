@@ -4,10 +4,11 @@ import { ResearchersProvider, useResearchers } from './researchers-context';
 import styles from '../dashboard.module.css';
 import type { ResearcherSummary } from '../../../lib/recommendations/types';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { getSupabaseClient } from '../../../../lib/supabase/client';
 import Modal from '../../../components/Modal';
 import { useQueryClient } from '@tanstack/react-query';
-import { useDashboardSummary, useResearcherDetail, type DashboardSummary } from '../dashboard-data';
+import { useDashboardSummary, useResearcherDetail, useSavedResearchers } from '../dashboard-data';
 import dynamic from 'next/dynamic';
 import { InstitutionFilterChip } from './map-panel';
 
@@ -17,11 +18,34 @@ const MapPanel = dynamic(() => import('./map-panel'), {
 });
 
 export default function ResearchersPage() {
-  return <ResearchersProvider><ResearchersWorkspace /></ResearchersProvider>;
+  const saved = useSearchParams().get('view') === 'saved';
+  return saved
+    ? <ResearchersProvider loadRecommendations={false}><SavedResearchersView /></ResearchersProvider>
+    : <ResearchersProvider><ResearchersWorkspace /></ResearchersProvider>;
+}
+
+function SavedResearchersView() {
+  const { data: researchers, isLoading, error } = useSavedResearchers();
+  const { state, setSelected } = useResearchers();
+  const queryClient = useQueryClient();
+  async function unsave(researcherId: string) {
+    const supabase = getSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { error: deleteError } = await supabase.from('saved_researchers').delete().eq('user_id', user.id).eq('researcher_id', researcherId);
+    if (deleteError) return;
+    queryClient.setQueryData(['saved-researchers'], (current: typeof researchers) => (current ?? []).filter((item) => item.researcher_id !== researcherId));
+    await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+    await queryClient.invalidateQueries({ queryKey: ['saved-researchers'] });
+  }
+  const selected = researchers?.find((item) => item.researcher_id === state.selectedResearcherId)?.researcher ?? null;
+  const mapped = (researchers ?? []).flatMap((item) => item.researcher ? [item.researcher] : []);
+  const degraded = researchers?.some((item) => item.degraded) ?? false;
+  return <main data-testid="saved-view" className={`${styles.home} ${styles.researchersPage}`}><header className={styles.homeHeader}><div><p className={styles.kicker}>Your library</p><h1>Saved researchers</h1><p className={styles.dashboardSub}>The researchers you chose to keep close.</p></div><Link className={styles.secondaryButton} href="/dashboard/researchers">Find researchers</Link></header><div className={styles.researcherLayout}><section className={styles.researcherPane}>{error && <p className={styles.error} role="alert">Unable to load saved researchers.</p>}{degraded && <p className={styles.muted} role="status">Some saved researcher details are temporarily unavailable.</p>}{isLoading ? <p className={styles.muted}>Loading saved researchers...</p> : !researchers?.length ? <div className={styles.emptyState}><p>No saved researchers yet.</p><Link className={styles.textLink} href="/dashboard/researchers">Find a researcher</Link></div> : selected ? <ResearcherDetail researcher={selected} onBack={() => setSelected(null)} /> : <div className={styles.researcherList}>{researchers.map((item) => <article data-testid="saved-researcher-row" className={styles.researcherItem} key={item.researcher_id}>{item.researcher ? <button className={styles.researcherItem} type="button" onClick={() => setSelected(item.researcher_id)}><span><strong>{item.researcher.name}</strong><small>{item.researcher.institution.name}</small></span></button> : <span><strong>{item.name}</strong><small>{item.institution_name} · Details unavailable</small></span>}<button className={styles.textButton} type="button" onClick={() => void unsave(item.researcher_id)}>Unsave</button></article>)}</div>}</section><div className={styles.mapWrap}><MapPanel recommendations={mapped} /></div></div></main>;
 }
 
 function ResearchersWorkspace() {
-  const { state, setRadius, setSelected, setInstitution, setHovered, searchLocation, useCurrentLocation: findMe, removeLocation, setSearchTopic } = useResearchers();
+  const { state, setRadius, setSelected, setInstitution, setHovered, searchLocation, useCurrentLocation: findMe, removeLocation, setSearchTopic, refresh } = useResearchers();
   const { data: summary } = useDashboardSummary();
   const [topicInput, setTopicInput] = useState('');
   const [locationModalOpen, setLocationModalOpen] = useState(false);
@@ -111,7 +135,7 @@ function ResearchersWorkspace() {
         {state.origin && <p className={styles.locationStatus}>Searching near {state.origin.label} <button className={styles.textButton} type="button" onClick={() => void removeLocation()}>Remove my location</button></p>}
         <label className={styles.radiusControl} htmlFor="radius">Search radius <strong>{state.radiusKm} km</strong><input id="radius" type="range" min="5" max="500" step="5" value={state.radiusKm} onChange={(event) => setRadius(Number(event.target.value))} /></label>
         <ResearcherCombobox />
-        {state.error && <p className={styles.error} role="alert">{state.error}</p>}
+        {state.error && <p className={styles.error} role="alert">{state.error}{state.error === 'Research data is busy right now. Try again in a moment.' && <button className={styles.textButton} type="button" onClick={() => void refresh()}>Retry</button>}</p>}
         {state.loading ? <div className={styles.skeletonStack} aria-label="Loading researchers"><span /><span /><span /></div> : selected ? <ResearcherDetail researcher={selected} onBack={() => setSelected(null)} /> : state.origin && state.recommendations.length === 0 ? <div className={styles.emptyState}><p>No researchers within {state.radiusKm} km.</p><button className={styles.secondaryButton} type="button" onClick={() => setRadius(Math.min(500, state.radiusKm + 50))}>Widen search</button></div> : <><div className={styles.resultsHeader}><span>Showing {visibleRecommendations.length} of {institutionRecommendations.length}</span>{state.selectedInstitutionId && state.recommendations.find((item) => item.institution.id === state.selectedInstitutionId) && <InstitutionFilterChip name={state.recommendations.find((item) => item.institution.id === state.selectedInstitutionId)!.institution.name} onClear={() => setInstitution(null)} />}{institutionRecommendations.length > visibleCount && <button className={styles.textButton} type="button" onClick={() => setVisibleCount((count) => Math.min(count + 12, institutionRecommendations.length))}>Show more (+12)</button>}</div><div className={styles.researcherList}>{visibleRecommendations.map((item) => <button data-researcher-id={item.id} className={styles.researcherItem} style={item.institution.id === hoveredInstitutionId ? { borderColor: 'var(--teal-ink)', backgroundColor: 'rgba(60, 174, 163, 0.12)' } : undefined} type="button" key={item.id} onMouseEnter={() => setHovered(item.id)} onMouseLeave={() => setHovered(null)} onFocus={() => setHovered(item.id)} onBlur={() => setHovered(null)} onClick={() => { setSelected(item.id); }}><span><strong>{item.name}</strong><small data-testid="institution-label">{item.institution.name}</small></span><em>{item.distanceKm === null ? 'Nearby' : `${Math.round(item.distanceKm)} km`}</em></button>)}</div></>}
       </section>
       <div className={styles.mobileTabs} role="tablist" aria-label="Find researchers view">
@@ -149,8 +173,9 @@ function ResearcherCombobox() {
 function ResearcherDetail({ researcher, onBack }: { researcher: ResearcherSummary; onBack: () => void }) {
   const queryClient = useQueryClient();
   const { data: detail } = useResearcherDetail(researcher.id);
-  const savedResearchers = useDashboardSummary().data?.savedResearchers ?? [];
+  const savedResearchers = useSavedResearchers().data ?? [];
   const saved = savedResearchers.some((item) => item.researcher_id === researcher.id);
+  const [saveError, setSaveError] = useState('');
   async function toggleSaved() {
     const supabase = getSupabaseClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -158,16 +183,13 @@ function ResearcherDetail({ researcher, onBack }: { researcher: ResearcherSummar
     const result = saved
       ? await supabase.from('saved_researchers').delete().eq('user_id', user.id).eq('researcher_id', researcher.id)
       : await supabase.from('saved_researchers').insert({ user_id: user.id, researcher_id: researcher.id, name: researcher.name, institution_name: researcher.institution.name });
-    if (result.error) return;
-    queryClient.setQueryData<DashboardSummary | undefined>(['dashboard-summary'], (summary) => {
-      if (!summary) return summary;
-      return {
-        ...summary,
-        savedResearchers: saved
-          ? summary.savedResearchers.filter((item) => item.researcher_id !== researcher.id)
-          : [{ researcher_id: researcher.id, name: researcher.name, institution_name: researcher.institution.name }, ...summary.savedResearchers],
-      };
-    });
+    if (result.error) {
+      setSaveError(result.error.code === 'SC200' ? 'You can save up to 200 items. Remove one before saving another.' : 'Unable to update this saved researcher.');
+      return;
+    }
+    setSaveError('');
+    await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+    await queryClient.invalidateQueries({ queryKey: ['saved-researchers'] });
   }
-  return <article className={styles.detailCard}><button className={styles.backButton} type="button" onClick={onBack}>Back to results</button><p className={styles.cardEyebrow}>Researcher suggestion</p><h2>{researcher.name}</h2><p className={styles.detailInstitution}>{researcher.institution.name}</p><p className={styles.muted}>Last seen at {researcher.institution.name} · {researcher.affiliationLastSeenYear ?? 'undated'}</p><p className={styles.muted}>This comes from publication records, not confirmed current employment.</p><div className={styles.searchTrail}>{researcher.topics.slice(0, 5).map((topic) => <span key={topic}>{topic}</span>)}</div><p className={styles.detailMetric}>{researcher.recentWorks} recent matching works · {Math.round(researcher.matchScore * 100)}% match</p>{detail && <p className={styles.muted}>{detail.worksCount} works · {detail.citedByCount} citations · h-index {detail.hIndex ?? 'n/a'}</p>}<div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void toggleSaved()}>{saved ? 'Unsave researcher' : 'Save researcher'}</button><a className={styles.textLink} href={`https://openalex.org/${researcher.id}`} target="_blank" rel="noopener noreferrer">Open in OpenAlex</a></div></article>;
+  return <article className={styles.detailCard}><button className={styles.backButton} type="button" onClick={onBack}>Back to results</button><p className={styles.cardEyebrow}>Researcher suggestion</p><h2>{researcher.name}</h2><p className={styles.detailInstitution}>{researcher.institution.name}</p><p className={styles.muted}>Last seen at {researcher.institution.name} · {researcher.affiliationLastSeenYear ?? 'undated'}</p><p className={styles.muted}>This comes from publication records, not confirmed current employment.</p><div className={styles.searchTrail}>{researcher.topics.slice(0, 5).map((topic) => <span key={topic}>{topic}</span>)}</div><p className={styles.detailMetric}>{researcher.recentWorks} recent matching works · {Math.round(researcher.matchScore * 100)}% match</p>{detail && <p className={styles.muted}>{detail.worksCount} works · {detail.citedByCount} citations · h-index {detail.hIndex ?? 'n/a'}</p>}<div className={styles.locationActions}><button className={styles.searchBtn} type="button" onClick={() => void toggleSaved()}>{saved ? 'Unsave researcher' : 'Save researcher'}</button><a className={styles.textLink} href={`https://openalex.org/${researcher.id}`} target="_blank" rel="noopener noreferrer">Open in OpenAlex</a></div>{saveError && <p className={styles.error} role="alert">{saveError}</p>}</article>;
 }

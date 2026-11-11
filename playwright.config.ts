@@ -36,5 +36,30 @@ export default defineConfig({
       dependencies: ['setup'],
       testMatch: /smoke\.spec\.ts/,
     },
+    {
+      name: 'saved',
+      dependencies: ['setup'],
+      testMatch: /saved\.spec\.ts/,
+    },
+    {
+      name: 'papers',
+      dependencies: ['setup'],
+      testMatch: /papers\.spec\.ts/,
+    },
+    {
+      name: 'security',
+      dependencies: ['setup'],
+      testMatch: /security\.spec\.ts/,
+    },
+    {
+      name: 'openalex-client',
+      dependencies: ['setup'],
+      testMatch: /openalex-client\.spec\.ts/,
+    },
+    {
+      name: 'location',
+      dependencies: ['setup'],
+      testMatch: /location\.spec\.ts/,
+    },
   ],
 });

@@ -1,19 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
-import { createSupabaseServerClient } from '../../../../lib/supabase/server-client';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
 import { interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
 import type { ResolvedLocation } from '../../../lib/recommendations/location';
 import { resolvePlaceId } from '../../../lib/places';
+import { nearestPlaceLabel } from '../../../lib/places';
+import { debugEnabled, fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
+import { isAllowedOrigin, isValidGeohash, requireApiUser } from '../../../lib/api/guard';
 
-const OPENALEX_URL = 'https://api.openalex.org/works';
-const OPENALEX_AUTHORS_URL = 'https://api.openalex.org/authors';
 const MAX_RADIUS_KM = 500;
 const MAX_INSTITUTIONS = 50;
 const MAX_AUTHORS = 100;
-const MAX_WORK_PAGES = 2;
 const MAX_AUTHORS_PER_WORK = 30;
 
 type OpenAlexWork = {
@@ -66,13 +65,6 @@ class AuthorBatchError extends Error {}
 let openAlexCallCount = 0;
 let topicResolutionCallCount = 0;
 
-function openAlexUrl(base: string, params: Record<string, string>): URL {
-  const url = new URL(base);
-  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
-  if (process.env.OPENALEX_API_KEY) url.searchParams.set('api_key', process.env.OPENALEX_API_KEY);
-  return url;
-}
-
 function institutionForAuthor(
   institutions: Array<{ id?: string; display_name?: string }>,
   selected: Map<string, IndexedInstitution>,
@@ -102,8 +94,8 @@ async function fetchWorks(
   ];
   if (topicFilter) filterParts.push(topicFilter);
   const works: OpenAlexWork[] = [];
-  for (let page = 1; page <= MAX_WORK_PAGES; page += 1) {
-    const worksUrl = openAlexUrl(OPENALEX_URL, {
+  const getPage = async (page: number) => {
+    const worksResponse = await fetchOpenAlex('works', 'works', {
       ...(topicFilter ? {} : { search: query }),
       'per-page': '100',
       page: String(page),
@@ -111,13 +103,12 @@ async function fetchWorks(
       filter: filterParts.join(','),
     });
     openAlexCallCount += 1;
-    const worksResponse = await fetch(worksUrl, { cache: 'no-store' });
-    if (!worksResponse.ok) throw new Error(`OpenAlex works request failed (${worksResponse.status})`);
     const worksPayload = await worksResponse.json() as { results?: OpenAlexWork[] };
-    const pageResults = worksPayload.results ?? [];
-    works.push(...pageResults);
-    if (pageResults.length < 100) break;
-  }
+    return worksPayload.results ?? [];
+  };
+  const firstPage = await getPage(1);
+  works.push(...firstPage);
+  if (firstPage.length === 100) works.push(...await getPage(2));
   return { results: works };
 }
 
@@ -216,19 +207,19 @@ async function deriveRecommendations(
   const authorMetrics = new Map<string, OpenAlexAuthor>();
   let authorBatchSucceeded = true;
   if (authorIds.length > 0) {
-    const authorsUrl = openAlexUrl(OPENALEX_AUTHORS_URL, {
+    const authorParams = {
       filter: `id:${authorIds.join('|')}`,
       'per-page': String(MAX_AUTHORS),
       select: 'id,display_name,works_count,cited_by_count,last_known_institutions,affiliations',
-    });
+    };
     openAlexCallCount += 1;
     let authorsPayload: { results?: OpenAlexAuthor[] };
     try {
-      const authorsResponse = await fetch(authorsUrl, { cache: 'no-store' });
-      if (!authorsResponse.ok) throw new AuthorBatchError(`OpenAlex authors request failed (${authorsResponse.status})`);
+      const authorsResponse = await fetchOpenAlex('authors', 'authors', authorParams);
       authorsPayload = await authorsResponse.json() as { results?: OpenAlexAuthor[] };
     } catch (error) {
-      if (!allowAuthorBatchFailure) throw error;
+      if (error instanceof OpenAlexError && (error.kind === 'rate_limited' || error.kind === 'unauthorized')) throw error;
+      if (!allowAuthorBatchFailure) throw new AuthorBatchError();
       authorBatchSucceeded = false;
       authorsPayload = { results: [] };
     }
@@ -314,13 +305,11 @@ async function resolveTopics(topic: string): Promise<ResolvedTopic[]> {
   if (!normalized) return [];
   const cached = unstable_cache(async () => {
     topicResolutionCallCount += 1;
-    const url = openAlexUrl('https://api.openalex.org/topics', {
+    const response = await fetchOpenAlex('topics', 'topics', {
       search: normalized,
       'per-page': String(MATCH_SCORE_CONFIG.maxResolvedTopics),
       select: 'id,display_name,relevance_score',
     });
-    const response = await fetch(url, { cache: 'no-store' });
-    if (!response.ok) throw new Error(`OpenAlex topics request failed (${response.status})`);
     const payload = await response.json() as { results?: Array<{ id?: string; display_name?: string; relevance_score?: number }> };
     const results = (payload.results ?? []).filter((item): item is { id: string; display_name: string; relevance_score: number } => (
       Boolean(item.id && item.display_name && Number.isFinite(item.relevance_score))
@@ -353,66 +342,52 @@ function getDerivedRecommendations(
   return promise;
 }
 
-async function resolveCoordinateLabel(latitude: number, longitude: number): Promise<string> {
-  const url = new URL('https://nominatim.openstreetmap.org/reverse');
-  url.searchParams.set('lat', String(latitude));
-  url.searchParams.set('lon', String(longitude));
-  url.searchParams.set('format', 'jsonv2');
-  url.searchParams.set('zoom', '10');
-  const response = await fetch(url, {
-    headers: { 'User-Agent': 'Scholarly research recommendations' },
-    next: { revalidate: 86400 },
-  });
-  if (!response.ok) return 'Current area';
-  const data = await response.json();
-  const address = data.address ?? {};
-  const city = address.city ?? address.town ?? address.village ?? address.municipality;
-  const region = address.state_code?.toUpperCase() ?? address.state;
-  return city && region ? `${city}, ${region}` : city ?? 'Current area';
-}
-
 export async function POST(request: NextRequest) {
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const body = await request.json() as {
+  const auth = await requireApiUser('recommendations');
+  if (auth.response) return auth.response;
+  const { supabase, user } = auth;
+  if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403 });
+  let body: {
     geohash?: string;
     placeId?: string;
     latitude?: number;
     longitude?: number;
     radiusKm?: number;
     consent?: boolean;
+    persist?: boolean;
     topic?: string;
   };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Malformed JSON.' }, { status: 400 });
+  }
   if (body.consent !== true) {
     return NextResponse.json({ error: 'Location consent is required.' }, { status: 400 });
   }
   const radiusKm = Math.min(Math.max(Number(body.radiusKm) || 50, 5), MAX_RADIUS_KM);
 
   let userLocation: ResolvedLocation | null = null;
-  if (body.latitude !== undefined && body.longitude !== undefined
+  if (isValidGeohash(body.geohash)) {
+    const decoded = decodeGeohash(body.geohash);
+    userLocation = { ...decoded, geohash: body.geohash.toLowerCase(), label: await nearestPlaceLabel(decoded.latitude, decoded.longitude), source: 'city' };
+  } else if (body.placeId !== undefined && (typeof body.placeId !== 'string' || body.placeId.length > 40)) {
+    return NextResponse.json({ error: 'Place id is invalid.' }, { status: 400 });
+  } else if (body.placeId?.trim()) {
+    userLocation = await resolvePlaceId(body.placeId.trim());
+    if (!userLocation) return NextResponse.json({ error: 'Place not found.' }, { status: 404 });
+  } else if (body.latitude !== undefined && body.longitude !== undefined
     && Number.isFinite(body.latitude) && Number.isFinite(body.longitude)
     && body.latitude >= -90 && body.latitude <= 90 && body.longitude >= -180 && body.longitude <= 180) {
     userLocation = {
       latitude: body.latitude,
       longitude: body.longitude,
       geohash: encodeGeohash(body.latitude, body.longitude, 5),
-      label: await resolveCoordinateLabel(body.latitude, body.longitude),
+      label: await nearestPlaceLabel(body.latitude, body.longitude),
       source: 'city',
     };
-  } else if (body.geohash && body.geohash.length === 5) {
-    const decoded = decodeGeohash(body.geohash);
-    userLocation = {
-      ...decoded,
-      geohash: body.geohash,
-      label: await resolveCoordinateLabel(decoded.latitude, decoded.longitude),
-      source: 'city',
-    };
-  } else if (body.placeId?.trim()) {
-    userLocation = await resolvePlaceId(body.placeId.trim());
-    if (!userLocation) return NextResponse.json({ error: 'Place not found.' }, { status: 404 });
+  } else if (body.geohash !== undefined) {
+    return NextResponse.json({ error: 'Geohash is invalid.' }, { status: 400 });
   }
   if (!userLocation) {
     return NextResponse.json({ error: 'Provide a valid city, ZIP code, or location permission.' }, { status: 400 });
@@ -421,19 +396,12 @@ export async function POST(request: NextRequest) {
   const storedGeohash = userLocation.geohash;
   const { data: profile } = await supabase
     .from('profiles')
-    .select('active_interest_id, custom_interest')
+    .select('custom_interest, active_interest_id, research_interests:active_interest_id(slug)')
     .eq('id', user.id)
     .single();
 
-  let presetSlug: string | null = null;
-  if (profile?.active_interest_id) {
-    const { data: interest } = await supabase
-      .from('research_interests')
-      .select('slug')
-      .eq('id', profile.active_interest_id)
-      .maybeSingle();
-    presetSlug = interest?.slug ?? null;
-  }
+  const joinedInterest = Array.isArray(profile?.research_interests) ? profile.research_interests[0] : profile?.research_interests;
+  const presetSlug: string | null = joinedInterest?.slug ?? null;
 
   const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
   const requestedTopic = rawTopic ? normalizeTopic(rawTopic) : '';
@@ -447,7 +415,13 @@ export async function POST(request: NextRequest) {
   if (requestedTopic) {
     try {
       resolvedTopics = await resolveTopics(requestedTopic);
-    } catch {
+    } catch (error) {
+      if (error instanceof OpenAlexError) {
+        return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, {
+          status: error.kind === 'rate_limited' ? 503 : 502,
+          ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
+        });
+      }
       resolvedTopics = [];
     }
   }
@@ -477,7 +451,7 @@ export async function POST(request: NextRequest) {
       candidateCount: 0,
       recommendations: [],
     };
-    if (request.nextUrl.searchParams.get('debug') === '1') {
+    if (debugEnabled(request.nextUrl.searchParams.get('debug'))) {
       return NextResponse.json({ ...response, report: {
         institutionsInRadius: 0, worksFetched: 0, authors: 0,
         candidatesBeforeAffiliation: 0, droppedForAffiliation: 0, keptForAffiliation: 0,
@@ -494,13 +468,19 @@ export async function POST(request: NextRequest) {
   try {
     derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, interestProfile);
   } catch (error) {
+    if (error instanceof OpenAlexError && error.kind === 'rate_limited') {
+      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } });
+    }
     if (!(error instanceof AuthorBatchError)) {
-      return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
+      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
     }
     try {
       derived = await deriveRecommendations(query, selectedInstitutions, currentYear, interestProfile, true);
-    } catch {
-      return NextResponse.json({ error: 'Research provider unavailable.' }, { status: 502 });
+    } catch (retryError) {
+      if (retryError instanceof OpenAlexError && retryError.kind === 'rate_limited') {
+        return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } });
+      }
+      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
     }
   }
 
@@ -512,14 +492,14 @@ export async function POST(request: NextRequest) {
     radiusKm,
   ).slice(0, 20);
 
-  const { error: updateError } = requestedTopic ? { error: null } : await supabase
+  const { error: updateError } = body.persist === true ? await supabase
     .from('profiles')
     .update({
       location_geohash: storedGeohash,
       location_label: userLocation.label,
       location_consent_at: new Date().toISOString(),
     })
-    .eq('id', user.id);
+    .eq('id', user.id) : { error: null };
 
   if (updateError) return NextResponse.json({ error: 'Unable to save location preference.' }, { status: 500 });
 
@@ -529,7 +509,7 @@ export async function POST(request: NextRequest) {
     candidateCount: derived.candidates.length,
     recommendations,
   };
-  if (request.nextUrl.searchParams.get('debug') === '1') {
+  if (debugEnabled(request.nextUrl.searchParams.get('debug'))) {
     return NextResponse.json({ ...response, report: {
       institutionsInRadius: selectedInstitutions.length,
       worksFetched: derived.worksFetched,
@@ -549,10 +529,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE() {
-  const supabase = await createSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireApiUser('recommendations-delete');
+  if (auth.response) return auth.response;
+  const { supabase, user } = auth;
 
   const { error } = await supabase
     .from('profiles')

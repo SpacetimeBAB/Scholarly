@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { interestKeywords } from '../../../lib/recommendations/matching';
+import { mapWork, type Work } from '../../../lib/papers/mapper';
+import { PAPERS_CONFIG, PAPERS_VERSION, rankPapers } from '../../../lib/papers/ranking';
+import { fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
+import { isValidPage, requireApiUser } from '../../../lib/api/guard';
+
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await requireApiUser('papers');
+    if (auth.response) return auth.response;
+    const { supabase, user } = auth;
+    const query = request.nextUrl.searchParams.get('search')?.trim() ?? '';
+    const pageParam = request.nextUrl.searchParams.get('page');
+    if (!isValidPage(pageParam)) return NextResponse.json({ error: 'Page is invalid.' }, { status: 400 });
+    const page = Math.max(1, Math.min(4, Number(pageParam ?? '1')));
+    if (query.length < 2 || query.length > 100) return NextResponse.json({ error: 'Search query is invalid.' }, { status: 400 });
+    const profileResult = await supabase.from('profiles').select('custom_interest, active_interest_id, research_interests:active_interest_id(label, slug)').eq('id', user.id).maybeSingle();
+    let interest = profileResult.data?.custom_interest ?? '';
+    const joinedInterest = Array.isArray(profileResult.data?.research_interests) ? profileResult.data.research_interests[0] : profileResult.data?.research_interests;
+    if (!interest) interest = joinedInterest?.label ?? '';
+    const response = await fetchOpenAlex('works', 'works', {
+      search: query,
+      'per-page': String(PAPERS_CONFIG.poolSize),
+      page: String(page),
+      select: 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index',
+    }, { next: { revalidate: 86400 } });
+    const data = await response.json() as { results?: Work[]; meta?: { count?: number } };
+    const keywords = interestKeywords({ customInterest: interest });
+    const papers = (data.results ?? []).map((work) => {
+      const text = JSON.stringify(work).toLowerCase();
+      const match = keywords.length ? Math.min(1, keywords.filter((keyword) => text.includes(keyword.toLowerCase())).length / keywords.length) : 0;
+      return mapWork(work, match);
+    });
+    return NextResponse.json({ version: PAPERS_VERSION, results: rankPapers(papers, true), page, hasMore: page * PAPERS_CONFIG.poolSize < (data.meta?.count ?? 0) });
+  } catch (error) {
+    if (error instanceof OpenAlexError) {
+      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, {
+        status: error.kind === 'rate_limited' ? 503 : 502,
+        ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
+      });
+    }
+    return NextResponse.json({ error: 'Unable to search papers.' }, { status: 500 });
+  }
+}

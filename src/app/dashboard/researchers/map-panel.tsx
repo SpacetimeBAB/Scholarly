@@ -111,7 +111,8 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         }
       }
       if (cancelled) return;
-      const initialCenter = state.origin ? decodeGeohash(state.origin.geohash) : null;
+      const initialOrigin = stateRef.current.origin;
+      const initialCenter = initialOrigin ? decodeGeohash(initialOrigin.geohash) : null;
       const createdMap = new maplibregl.Map({
         container: container as HTMLElement,
         style: styleUrl(selectedStyle),
@@ -190,9 +191,10 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         });
         createdMap.on('mouseleave', INSTITUTION_CIRCLES, () => { createdMap.getCanvas().style.cursor = ''; setHovered(null); });
         updateMap();
-        if (state.origin) {
-          const center = decodeGeohash(state.origin.geohash);
-          createdMap.fitBounds(circleBounds(center.latitude, center.longitude, state.radiusKm), {
+        const currentState = stateRef.current;
+        if (currentState.origin) {
+          const center = decodeGeohash(currentState.origin.geohash);
+          createdMap.fitBounds(circleBounds(center.latitude, center.longitude, currentState.radiusKm), {
             padding: 48,
             duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
           });
@@ -237,10 +239,41 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map) return;
+    const syncLocation = () => {
+      const circleSource = map.getSource(CIRCLE_SOURCE) as maplibregl.GeoJSONSource | undefined;
+      if (!circleSource) return;
+      if (!stateRef.current.origin) {
+        circleSource.setData({ type: 'FeatureCollection', features: [] });
+        markerRef.current?.remove();
+        markerRef.current = null;
+        return;
+      }
+      const center = decodeGeohash(stateRef.current.origin.geohash);
+      circleSource.setData({ type: 'FeatureCollection', features: [circlePolygon(center.latitude, center.longitude, stateRef.current.radiusKm)] });
+      markerRef.current?.remove();
+      markerRef.current = new maplibregl.Marker({ color: '#1F7A72' })
+        .setLngLat([center.longitude, center.latitude])
+        .setPopup(new maplibregl.Popup({ closeButton: false }).setText('Your area (approx.)'))
+        .addTo(map);
+      markerRef.current.getElement().style.pointerEvents = 'none';
+      if (stateRef.current.origin.source === 'saved') {
+        map.fitBounds(circleBounds(center.latitude, center.longitude, stateRef.current.radiusKm), {
+          padding: 48,
+          duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
+        });
+      }
+    };
+    if (!map.isStyleLoaded()) {
+      map.once('load', syncLocation);
+      return () => { map.off('load', syncLocation); };
+    }
     const circleSource = map.getSource(CIRCLE_SOURCE) as maplibregl.GeoJSONSource | undefined;
     const institutionSource = map.getSource(INSTITUTION_SOURCE) as maplibregl.GeoJSONSource | undefined;
-    if (!circleSource || !institutionSource) return;
+    if (!circleSource || !institutionSource) {
+      map.once('idle', syncLocation);
+      return () => { map.off('idle', syncLocation); };
+    }
     if (map.getLayer(INSTITUTION_CIRCLES)) {
       const hoveredInstitutionId = state.hoveredResearcherId
         ? state.recommendations.find((item) => item.id === state.hoveredResearcherId)?.institution.id
@@ -258,18 +291,7 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
       ]);
     }
     institutionSource.setData(institutionFeatures(recommendations));
-    if (state.origin) {
-      const center = decodeGeohash(state.origin.geohash);
-      circleSource.setData({ type: 'FeatureCollection', features: [circlePolygon(center.latitude, center.longitude, state.radiusKm)] });
-      markerRef.current?.remove();
-      markerRef.current = new maplibregl.Marker({ color: '#1F7A72' })
-        .setLngLat([center.longitude, center.latitude])
-        .setPopup(new maplibregl.Popup({ closeButton: false }).setText('Your area (approx.)'))
-        .addTo(map);
-      markerRef.current.getElement().style.pointerEvents = 'none';
-    } else {
-      circleSource.setData({ type: 'FeatureCollection', features: [] });
-    }
+    syncLocation();
     if (state.origin?.source === 'saved' && !initialFitRef.current) {
       const center = decodeGeohash(state.origin.geohash);
       map.fitBounds(circleBounds(center.latitude, center.longitude, state.radiusKm), {
@@ -352,7 +374,10 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
     ? state.recommendations.find((item) => item.institution.id === state.selectedInstitutionId)?.institution.name
     : null;
   const institutionCount = new Set(recommendations.map((item) => item.institution.id)).size;
-  return <aside className={styles.mapPanel} aria-label="Map preview" data-institution-count={institutionCount} data-selected-institution={state.selectedInstitutionId ?? ''}>
+  const testAttributes = process.env.NODE_ENV !== 'production'
+    ? { 'data-origin': state.origin?.geohash ?? '' }
+    : {};
+  return <aside className={styles.mapPanel} aria-label="Map preview" data-institution-count={institutionCount} data-selected-institution={state.selectedInstitutionId ?? ''} {...testAttributes}>
     <div className={styles.mapHeader}>
       <div><p className={styles.cardEyebrow}>Map preview</p><h2>Places near you</h2></div>
       {styleWarning && <p className={styles.mapWarning}>{styleWarning}</p>}

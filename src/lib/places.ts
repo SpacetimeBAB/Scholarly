@@ -70,3 +70,11 @@ export async function resolvePlaceId(id: string): Promise<ResolvedLocation | nul
     source: 'place',
   };
 }
+
+export async function nearestPlaceLabel(latitude: number, longitude: number): Promise<string> {
+  const places = await loadPlaces();
+  const nearest = places
+    .map((place) => ({ place, distance: distanceInKilometers({ latitude, longitude }, { latitude: place.latitude, longitude: place.longitude }) }))
+    .sort((first, second) => first.distance - second.distance)[0];
+  return nearest ? `${nearest.place.name}, ${nearest.place.state}` : 'Current area';
+}

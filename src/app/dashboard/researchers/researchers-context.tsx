@@ -42,7 +42,7 @@ const ResearchersContext = createContext<{
   setSearchTopic: (topic: string | null) => Promise<void>;
 } | null>(null);
 
-export function ResearchersProvider({ children }: { children: React.ReactNode }) {
+export function ResearchersProvider({ children, loadRecommendations = true }: { children: React.ReactNode; loadRecommendations?: boolean }) {
   const profileQuery = useDashboardProfile();
   const queryClient = useQueryClient();
   const [radiusOverride, setRadiusOverride] = useState<number | null>(null);
@@ -52,6 +52,8 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<string | null>(null);
   const [temporaryOrigin, setTemporaryOrigin] = useState<Location | null>(null);
   const [hoveredResearcherId, setHoveredResearcherId] = useState<string | null>(null);
+  const [requestError, setRequestError] = useState(false);
+  const lastLocationRequest = useRef<(() => Promise<unknown>) | null>(null);
   const [searchTopic, setSearchTopicState] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const topic = new URLSearchParams(window.location.search).get('topic');
@@ -64,7 +66,7 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
   const effectiveProfile = useMemo(() => profileQuery.data && temporaryOrigin
     ? { ...profileQuery.data, location_geohash: temporaryOrigin.geohash, location_label: temporaryOrigin.label }
     : profileQuery.data, [profileQuery.data, temporaryOrigin]);
-  const recommendationsQuery = useRecommendations(effectiveProfile, searchTopic);
+  const recommendationsQuery = useRecommendations(effectiveProfile, searchTopic, loadRecommendations);
 
   const setSearchTopic = useCallback(async (topic: string | null) => {
     const normalized = topic ? normalizeTopic(topic) : null;
@@ -112,24 +114,34 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
   }, [queryClient]);
 
   const postLocation = useCallback(async (body: Record<string, unknown>) => {
-    const response = await fetch('/api/recommendations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await response.json() as { recommendations?: ResearcherSummary[]; location?: Location; error?: string };
-    if (!response.ok) throw new Error(data.error ?? 'Unable to load researchers.');
-    if (data.location) {
-      updateLocation(data.location);
-      const profile = queryClient.getQueryData<DashboardProfile | null>(['profile']);
-      if (profile) queryClient.setQueryData(recommendationsKey(profile.interestLabel, data.location.geohash, profile.radius_km), data);
+    const request = async () => {
+      const response = await fetch('/api/recommendations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await response.json() as { recommendations?: ResearcherSummary[]; location?: Location; error?: string };
+      if (!response.ok) throw new Error(data.error ?? 'Unable to load researchers.');
+      if (data.location) {
+        updateLocation(data.location);
+        const profile = queryClient.getQueryData<DashboardProfile | null>(['profile']);
+        if (profile) queryClient.setQueryData(recommendationsKey(profile.interestLabel, data.location.geohash, profile.radius_km), data);
+      }
+      setRequestError(false);
+      return data;
+    };
+    lastLocationRequest.current = request;
+    try {
+      return await request();
+    } catch (error) {
+      setRequestError(true);
+      throw error;
     }
-    return data;
   }, [queryClient, updateLocation]);
 
   const searchLocation = useCallback(async (placeId: string) => {
     try {
-      await postLocation({ placeId, radiusKm, consent: true });
+      await postLocation({ placeId, radiusKm, consent: true, persist: true });
       return true;
     } catch (error) {
       queryClient.setQueryData(['researchers-error'], error instanceof Error ? error.message : 'Unable to find that place.');
@@ -140,7 +152,7 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
   const useCurrentLocation = useCallback(async () => {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { void postLocation({ latitude: coords.latitude, longitude: coords.longitude, radiusKm, consent: true }); },
+      ({ coords }) => { void postLocation({ latitude: coords.latitude, longitude: coords.longitude, radiusKm, consent: true, persist: true }).catch(() => undefined); },
       () => undefined,
     );
   }, [postLocation, radiusKm]);
@@ -151,6 +163,13 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
   }, [updateLocation]);
 
   const refresh = useCallback(async () => {
+    setRequestError(false);
+    if (lastLocationRequest.current) {
+      await lastLocationRequest.current().catch(() => {
+        setRequestError(true);
+      });
+      return;
+    }
     await recommendationsQuery.refetch();
   }, [recommendationsQuery]);
 
@@ -166,12 +185,12 @@ export function ResearchersProvider({ children }: { children: React.ReactNode })
     hoveredResearcherId,
     mapViewport: null,
     loading: profileQuery.isLoading || recommendationsQuery.isFetching,
-    error: profileQuery.error?.message ?? recommendationsQuery.error?.message ?? '',
+    error: profileQuery.error ? 'Unable to load your research profile.' : (recommendationsQuery.error || requestError) ? 'Research data is busy right now. Try again in a moment.' : '',
     selectedInstitutionId,
     savedOrigin: profileQuery.data?.location_geohash && profileQuery.data.location_label
       ? { geohash: profileQuery.data.location_geohash, label: profileQuery.data.location_label, source: 'saved' }
       : null,
-  }), [effectiveProfile, profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin, searchTopic]);
+  }), [effectiveProfile, profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, requestError, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin, searchTopic]);
 
   const value = useMemo(() => ({
     state,
