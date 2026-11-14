@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import placesData from '../../data/places.json';
 import { distanceInKilometers } from './recommendations/geohash';
 import { resolveZip, type ResolvedLocation } from './recommendations/location';
 
@@ -12,14 +11,8 @@ export type Place = {
   landArea: number;
 };
 
-let placesPromise: Promise<Place[]> | null = null;
-
-async function loadPlaces(): Promise<Place[]> {
-  if (!placesPromise) {
-    placesPromise = readFile(path.join(process.cwd(), 'data', 'places.json'), 'utf8')
-      .then((contents) => JSON.parse(contents) as Place[]);
-  }
-  return placesPromise;
+function loadPlaces(): Promise<Place[]> {
+  return Promise.resolve(placesData as Place[]);
 }
 
 export const PLACE_SEARCH_CONFIG = {

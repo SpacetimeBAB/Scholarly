@@ -1,168 +1,106 @@
-# Scholarly - Next.js Migration
+# Scholarly
 
-This is the Next.js version of the Scholarly project. The migration has been completed successfully, converting from a vanilla HTML/CSS/JavaScript static site to a modern React-based Next.js application.
+Scholarly helps high-school students discover researchers nearby.
 
-## 🚀 Quick Start
+## Stack
 
-### Prerequisites
-- Node.js 16.x or higher
-- npm or your preferred package manager
+Next.js App Router, TypeScript, Supabase Auth/Postgres/RLS, OpenAlex, TanStack
+Query, MapLibre GL, MapTiler, and Playwright.
 
-### Installation
+## Setup
 
-```bash
-cd scholarly
-npm install
-```
+1. Install Node.js 20+ and run `npm install`.
+2. Copy `.env.example` to `.env.local` and add the Supabase, OpenAlex, and
+   MapTiler values. Never expose the OpenAlex key to the browser.
+3. Paste each file in `supabase/migrations/` into the Supabase SQL editor in
+   filename order.
+4. Create a disposable confirmed test account, copy `.env.test.example` to
+   `.env.test.local`, and set `TEST_USER_IS_DISPOSABLE=1`.
+5. Run `npm run dev`, then open `http://localhost:3000`.
 
-### Development
+## Environment
 
-Start the development server:
+| Variable | Source | Visibility |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project API settings | Public |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase API settings | Public |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Legacy Supabase API setting | Public |
+| `OPENALEX_API_KEY` | OpenAlex account | Server only |
+| `NEXT_PUBLIC_MAPTILER_KEY` | MapTiler account | Public, domain restricted |
+| `NEXT_PUBLIC_MAP_STYLE` | MapTiler style URL | Public, optional |
+| `CSP_REPORT_ONLY` | Temporary diagnostics switch | Server |
+| `TEST_USER_EMAIL`, `TEST_USER_PASSWORD` | Disposable test account | Tests only |
+| `TEST_USER_IS_DISPOSABLE` | Explicit reset opt-in (`1`) | Tests only |
 
-```bash
-npm run dev
-```
+`src/lib/env.ts` validates Supabase server configuration on first use and
+names the missing variable in its error.
 
-Open [http://localhost:3000](http://localhost:3000) in your browser to see the site.
+## Commands
 
-### Production Build
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run start` | Production server |
+| `npm run test:e2e` | Playwright suite |
+| `npm run lint` | ESLint |
+| `npm run build:institutions` | Rebuild OpenAlex institution data |
+| `npm run build:places` | Rebuild Census place data |
 
-```bash
-npm run build
-npm run start
-```
+`postinstall` copies the MapLibre worker and is idempotent. Data is bundled
+from `data/` modules; `data/zcta.json` is generated from the Census ZCTA file.
+Institutions come from the OpenAlex institution export, places from the Census
+places index, and ZIP centroids from the Census Gazetteer.
 
-## 📁 Project Structure
+## Structure and architecture
 
-```
-scholarly/
-├── src/
-│   ├── app/
-│   │   ├── page.tsx           # Home page (/)
-│   │   ├── page.module.css    # Home page styles
-│   │   ├── dashboard/
-│   │   │   ├── page.tsx       # Dashboard page (/dashboard)
-│   │   │   └── dashboard.module.css
-│   │   ├── about/
-│   │   │   ├── page.tsx       # About page (/about)
-│   │   │   └── about.module.css
-│   │   ├── layout.tsx         # Root layout
-│   │   └── globals.css        # Global styles
-│   ├── components/
-│   │   ├── Navigation.tsx     # Navigation component
-│   │   └── Navigation.module.css
-├── public/
-│   └── images/                # Static assets
-├── package.json
-├── tsconfig.json
-└── next.config.ts
-```
+`src/app` contains pages and API routes. `src/lib/recommendations` owns
+geo-first matching and ranking; `src/lib/papers` owns paper mapping/ranking;
+`src/lib/openalex/client.ts` is the only OpenAlex client; `src/lib/api/guard.ts`
+owns API authentication, origin checks, and rate limits. The dashboard layout
+owns the in-memory TanStack Query provider. `proxy.ts` refreshes Supabase
+cookies, applies CSP/security headers, redirects protected pages, and returns
+JSON 401s for APIs. MapLibre is dynamically loaded with SSR disabled.
 
-## 🎨 Pages
+## Security and privacy
 
-### Home Page (`/`)
-- Hero section with animated title and subtitle
-- "Made for students, by students" tagline
-- Intersection Observer animations for scroll effects
-- Call-to-action linking to dashboard
+Only a precision-five geohash, place label, and consent timestamp are stored.
+Raw coordinates and ZIP codes are not stored or sent to OpenAlex. RLS limits
+rows to their owner; the API guard authenticates every request. OpenAlex is
+server-only, outbound links are HTTPS with `noopener`, and CSP uses a nonce.
+Accepted risks: `style-src 'unsafe-inline'`, browser Supabase cookies are not
+HttpOnly by design, the rate limiter is per instance until a shared store
+exists, and claims-based auth can leave a revoked session valid until expiry.
 
-### Dashboard (`/dashboard`)
-- Academic paper search powered by OpenAlex API
-- Search results with paper metadata (title, authors, venue, year)
-- Save papers to a local collection
-- Responsive grid layout with sidebar
-- Real-time search with debouncing
+## Testing
 
-### About Page (`/about`)
-- Founder profile with animations
-- Personal introduction
-- Professional photo and description
+The setup project signs in with the disposable account. `resetTestUser()` clears
+saved items, recents, and location through RLS while preserving onboarding and
+interests; it refuses to run without `TEST_USER_IS_DISPOSABLE=1`. Playwright
+uses one worker. Security runs last because its burst requests exercise rate
+limits. For focused checks use `npx playwright test tests/saved.spec.ts` or
+`npx playwright test tests/security.spec.ts tests/saved.spec.ts`.
 
-## 🔧 Key Changes from Original
+## Deploy checklist
 
-1. **Framework**: Migrated from vanilla JavaScript to React with Next.js
-2. **Routing**: Replaced file-based routing with Next.js App Router
-3. **Styling**: Maintained original CSS styling with CSS Modules
-4. **State Management**: Used React hooks (useState, useRef) for component state
-5. **API Integration**: Maintained OpenAlex API integration
-6. **Image Optimization**: Used Next.js Image component for optimized images
-7. **Navigation**: Replaced `<a>` tags with Next.js `<Link>` component
+- Add all public variables in Vercel and the server OpenAlex key.
+- Run the migrations in order and verify RLS policies.
+- Restrict the MapTiler key to the production domain.
+- Set Supabase Site URL and redirect allowlist to the preview/production URL.
+- Confirm function limits support the 30-second recommendations and papers
+  routes; the owner must verify the Vercel plan limits.
+- Run `npm run build`, then check `/`, unauthenticated `/dashboard`, CSP nonce,
+  map worker loading, Find, Papers, Saved, and auth redirects on a preview.
 
-## 📦 Dependencies
+## Troubleshooting
 
-- **Next.js 16.3.3** - React framework
-- **React 19** - UI library
-- **TypeScript** - Type safety
-- **Tailwind CSS** - Utility CSS (configured but not used in favor of CSS Modules)
+If the map worker is missing, rerun `npm install` and inspect `public/maplibre`.
+A 429 means the per-user route budget was reached; wait before retrying.
+`openalex_fail` is a sanitized upstream failure log line; inspect its kind,
+not the URL or query. Use `CSP_REPORT_ONLY=1` temporarily for CSP diagnostics.
 
-## 🎯 Features
+## Owner checks
 
-### Implemented
-- ✅ All three pages fully migrated
-- ✅ Responsive design maintained
-- ✅ OpenAlex API integration working
-- ✅ Smooth animations and transitions
-- ✅ Type-safe TypeScript implementation
-- ✅ Image assets properly organized
-
-### Next Steps (Optional Enhancements)
-- Add authentication system for persistent saved papers
-- Implement database storage for user data
-- Add more search filters and sorting options
-- Implement pagination for search results
-- Add user profile customization
-- Deploy to Vercel or your preferred hosting
-
-## 🚀 Deployment
-
-### Vercel (Recommended)
-```bash
-npm install -g vercel
-vercel
-```
-
-### Other Platforms
-The app can be deployed to any Node.js-compatible hosting:
-- AWS Amplify
-- Netlify
-- Heroku
-- DigitalOcean
-- Azure App Service
-
-## 📝 Scripts
-
-- `npm run dev` - Start development server
-- `npm run build` - Create production build
-- `npm run start` - Start production server
-- `npm run lint` - Run ESLint
-
-## 🔐 API Keys
-
-The OpenAlex API key is currently hardcoded in `src/app/dashboard/page.tsx`. For production:
-
-```typescript
-// Consider moving to environment variables
-const OPENALEX_API_KEY = process.env.NEXT_PUBLIC_OPENALEX_API_KEY;
-```
-
-Create a `.env.local` file:
-```
-NEXT_PUBLIC_OPENALEX_API_KEY=your_key_here
-```
-
-## 📧 Contact & Support
-
-For issues or questions about this Next.js migration, refer to:
-- [Next.js Documentation](https://nextjs.org/docs)
-- [React Documentation](https://react.dev)
-- [OpenAlex API Docs](https://docs.openalex.org)
-
-## 📄 License
-
-Same as original project.
-
----
-
-**Migration Date**: August 30, 2024  
-**Next.js Version**: 16.3.3  
-**Status**: Production Ready ✨
+Signup, email confirmation, CAPTCHA, under-13 policy, privacy terms, Supabase
+advisors, `npm audit --omit=dev`, redirect URLs, and production MapTiler
+licensing/restrictions remain manual owner checks in `TODO.md`.

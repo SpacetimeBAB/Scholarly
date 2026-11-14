@@ -144,11 +144,12 @@ export default function PaperSearch() {
   );
 }
 
-export function PaperCard({ paper, saved = false, onSave, degraded = false, showSave = true }: {
+export function PaperCard({ paper, saved = false, onSave, degraded = false, abstractLoading = false, showSave = true }: {
   paper: Paper;
   saved?: boolean;
   onSave?: () => void;
   degraded?: boolean;
+  abstractLoading?: boolean;
   showSave?: boolean;
 }) {
   const links = Object.entries(paper.links).filter(([, value], index, entries) => {
@@ -164,6 +165,7 @@ export function PaperCard({ paper, saved = false, onSave, degraded = false, show
     <div className={styles.resultTopline}><span className={styles.resultType}>Research paper</span><span className={styles.resultYear}>{paper.year || 'N/A'}</span></div>
     <h2 className={styles.resultTitle}>{paper.title}</h2><p className={styles.resultMeta}>{paper.authors}</p><p className={styles.resultVenue}>{paper.topic || paper.venue || 'OpenAlex'}</p>
     {degraded && <p className={styles.muted} role="status">Some details are temporarily unavailable.</p>}
+    {abstractLoading && <span className={styles.abstractSkeleton} aria-label="Loading abstract" />}
     {paper.abstract && <AbstractPreview text={paper.abstract} />}
     <div className={styles.resultActions}>{links.map(([kind, href]) => <a className={styles.resultLink} title={kind === 'arxiv' ? 'Open arXiv preprint' : undefined} key={href} href={href} target="_blank" rel="noopener noreferrer">{labels[kind]}</a>)}{showSave && <button className={styles.resultSave} type="button" onClick={onSave}>{saved ? 'Saved' : 'Save'}</button>}</div>
   </article>;

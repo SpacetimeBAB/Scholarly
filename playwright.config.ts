@@ -2,22 +2,24 @@ import { defineConfig, devices } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const testEnvPath = resolve(process.cwd(), '.env.test.local');
-try {
-  for (const line of readFileSync(testEnvPath, 'utf8').split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (match && !process.env[match[1]]) {
-      process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
+for (const envPath of ['.env.local', '.env.test.local']) {
+  try {
+    for (const line of readFileSync(resolve(process.cwd(), envPath), 'utf8').split(/\r?\n/)) {
+      const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+      if (match && !process.env[match[1]]) {
+        process.env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2');
+      }
     }
+  } catch {
+    // The setup test reports missing credentials without exposing values.
   }
-} catch {
-  // The setup test reports the missing credentials without exposing values.
 }
 
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
   fullyParallel: false,
+  workers: 1,
   reporter: 'line',
   use: {
     baseURL: 'http://localhost:3000',
@@ -48,8 +50,13 @@ export default defineConfig({
     },
     {
       name: 'security',
-      dependencies: ['setup'],
+      dependencies: ['setup', 'smoke', 'saved', 'papers', 'csp', 'openalex-client', 'location', 'journey', 'env'],
       testMatch: /security\.spec\.ts/,
+    },
+    {
+      name: 'csp',
+      dependencies: ['setup'],
+      testMatch: /csp\.spec\.ts/,
     },
     {
       name: 'openalex-client',
@@ -60,6 +67,16 @@ export default defineConfig({
       name: 'location',
       dependencies: ['setup'],
       testMatch: /location\.spec\.ts/,
+    },
+    {
+      name: 'journey',
+      dependencies: ['setup'],
+      testMatch: /journey\.spec\.ts/,
+    },
+    {
+      name: 'env',
+      dependencies: ['setup'],
+      testMatch: /env\.spec\.ts/,
     },
   ],
 });

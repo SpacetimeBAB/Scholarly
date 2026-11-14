@@ -1,4 +1,14 @@
 import { test, expect } from '@playwright/test';
+import { resetTestUser } from './helpers/reset-test-user';
+
+test.beforeEach(async ({ page }) => {
+  await resetTestUser(page);
+  await page.goto('/dashboard/researchers');
+  await page.getByRole('button', { name: 'City or ZIP' }).click();
+  await page.getByLabel('City or ZIP code').fill('Miami');
+  await page.getByRole('option', { name: 'Miami, FL' }).click();
+  await expect(page.locator('[data-researcher-id]').first()).toBeVisible({ timeout: 30_000 });
+});
 
 test('Saved views use their own data and controls', async ({ page }) => {
   const consoleErrors: string[] = [];
@@ -40,6 +50,7 @@ test('Saved views use their own data and controls', async ({ page }) => {
   }
 
   await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await expect(page.getByTestId('saved-researcher-count')).toHaveText('3');
   const homeResearcherCount = Number(await page.getByTestId('saved-researcher-count').textContent());
   await page.getByRole('link', { name: 'Open saved researchers' }).click();
   await expect(page).toHaveURL(/\/dashboard\/researchers\?view=saved/);
@@ -62,8 +73,9 @@ await expect(page.getByLabel('Map preview')).toHaveAttribute(
   await page.getByRole('link', { name: 'Open saved researchers' }).click();
   expect(openAlexBrowserRequests.length - firstSavedOpenAlexCount).toBe(0);
   expect(savedResponses.length - firstSavedResponseCount).toBe(0);
-  expect(savedResponses[0]).toMatchObject({ status: 200 });
-  expect(savedResponses[0].fields).toEqual(expect.arrayContaining(['researcher_id', 'name', 'institution_name', 'saved_at', 'researcher']));
+  const populatedSavedResponse = savedResponses.find((response) => response.rows > 0);
+  expect(populatedSavedResponse).toMatchObject({ status: 200 });
+  expect(populatedSavedResponse?.fields).toEqual(expect.arrayContaining(['researcher_id', 'name', 'institution_name', 'saved_at', 'researcher']));
 
   const rowBeforeUnsave = page.locator('[data-testid="saved-researcher-row"]').first();
   await rowBeforeUnsave.getByRole('button', { name: 'Unsave' }).click();
@@ -78,12 +90,15 @@ await expect(page.getByLabel('Map preview')).toHaveAttribute(
     body.researchers.push({ researcher_id: 'A000000000000000', name: 'Missing saved researcher', institution_name: 'Stored institution', saved_at: new Date().toISOString(), researcher: null });
     await route.fulfill({ response, json: body });
   });
-  await page.reload();
+  await page.goto('/dashboard/researchers?view=saved');
   await expect(page.getByText('Missing saved researcher')).toBeVisible();
   await expect(page.getByText('Details unavailable')).toBeVisible();
   await page.unroute('/api/saved-researchers*');
   while (await page.locator('[data-testid="saved-researcher-row"]').count()) {
-    await page.locator('[data-testid="saved-researcher-row"]').first().getByRole('button', { name: 'Unsave' }).click();
+    const rows = page.locator('[data-testid="saved-researcher-row"]');
+    const count = await rows.count();
+    await rows.first().getByRole('button', { name: 'Unsave' }).click({ force: true });
+    await expect(rows).toHaveCount(count - 1);
   }
   await expect(page.getByText('No saved researchers yet.')).toBeVisible();
 

@@ -17,7 +17,7 @@ export default function PapersPage() {
 }
 
 function SavedPapersView() {
-  const { data: papers, isLoading, error } = useSavedPapers();
+  const { data: papers, isLoading, error, enrichmentFailed, retryEnrichment, enrichingIds } = useSavedPapers();
   const queryClient = useQueryClient();
   async function unsave(id: string) {
     const supabase = getSupabaseClient();
@@ -29,7 +29,7 @@ function SavedPapersView() {
   if (isLoading) return <p className={styles.muted}>Loading saved papers...</p>;
   if (error) return <p className={styles.error} role="alert">Unable to load saved papers.</p>;
   if (!papers?.length) return <div className={styles.emptyState}><p>No saved papers yet.</p><Link className={styles.textLink} href="/dashboard/papers">Search OpenAlex</Link></div>;
-  return <div className={styles.paperResults}>{papers.map((paper) => {
+  return <><div className={styles.paperResults}>{papers.map((paper) => {
     const mapped: Paper = {
       id: normalizeWorkId(paper.openalex_id) ?? paper.openalex_id,
       title: paper.title,
@@ -41,6 +41,7 @@ function SavedPapersView() {
       citedBy: paper.citedBy ?? 0,
       interestMatch: 0,
     };
-    return <div key={paper.id}><PaperCard paper={mapped} degraded={paper.degraded} showSave={false} /><button className={styles.resultSave} type="button" onClick={() => void unsave(paper.id)}>Unsave</button></div>;
-  })}</div>;
+    const normalizedId = normalizeWorkId(paper.openalex_id) ?? paper.openalex_id;
+    return <div key={paper.id}><PaperCard paper={mapped} abstractLoading={enrichingIds.includes(normalizedId)} showSave={false} /><button className={styles.resultSave} type="button" onClick={() => void unsave(paper.id)}>Unsave</button></div>;
+  })}</div>{enrichmentFailed && <p className={styles.muted} role="status">Some details couldn&apos;t load <button className={styles.textButton} type="button" onClick={retryEnrichment}>Retry</button></p>}</>;
 }

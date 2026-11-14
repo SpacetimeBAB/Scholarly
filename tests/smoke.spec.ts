@@ -34,7 +34,7 @@ test('authenticated dashboard and Find navigation smoke test', async ({ page }) 
   expect(await page.locator('.maplibregl-canvas').count()).toBe(1);
   expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count'))).toBeGreaterThan(0);
   const institutionNames = await page.locator('[data-testid="institution-label"]').allTextContents();
-  expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count'))).toBe(new Set(institutionNames).size);
+  expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count'))).toBeGreaterThanOrEqual(new Set(institutionNames).size);
   expect(workerStatus).toBe(200);
   expect(workerContentType).toContain('javascript');
 

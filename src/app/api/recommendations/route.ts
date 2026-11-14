@@ -10,6 +10,8 @@ import { nearestPlaceLabel } from '../../../lib/places';
 import { debugEnabled, fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
 import { isAllowedOrigin, isValidGeohash, requireApiUser } from '../../../lib/api/guard';
 
+export const maxDuration = 30;
+
 const MAX_RADIUS_KM = 500;
 const MAX_INSTITUTIONS = 50;
 const MAX_AUTHORS = 100;

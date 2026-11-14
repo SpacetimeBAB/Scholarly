@@ -5,6 +5,8 @@ import { PAPERS_CONFIG, PAPERS_VERSION, rankPapers } from '../../../lib/papers/r
 import { fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
 import { isValidPage, requireApiUser } from '../../../lib/api/guard';
 
+export const maxDuration = 30;
+
 export async function GET(request: NextRequest) {
   try {
     const auth = await requireApiUser('papers');

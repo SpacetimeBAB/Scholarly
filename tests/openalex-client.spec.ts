@@ -12,6 +12,19 @@ test('failure logs are sanitized', () => {
   process.env.OPENALEX_API_KEY = originalKey;
 });
 
+test('bad response logs include a bounded sanitized detail', () => {
+  const key = 'detail-secret';
+  const originalKey = process.env.OPENALEX_API_KEY;
+  process.env.OPENALEX_API_KEY = key;
+  const detail = `api_key=${key} ${'x'.repeat(200)} https://api.openalex.org/works`;
+  const line = formatOpenAlexFailureLog('works-batch', 'bad_response', 400, 123, detail);
+  expect(line).toContain('detail=');
+  expect(line.length).toBeLessThan(260);
+  expect(line).not.toContain(key);
+  expect(line).not.toContain('api_key');
+  process.env.OPENALEX_API_KEY = originalKey;
+});
+
 test('Find shows a friendly provider error and retries once', async ({ page }) => {
   let recommendationRequests = 0;
   await page.route('https://api.openalex.org/**', (route) => route.abort());
@@ -29,7 +42,7 @@ test('Find shows a friendly provider error and retries once', async ({ page }) =
   await page.goto('/dashboard/researchers');
   await expect(page.getByRole('heading', { name: 'Find researchers' })).toBeVisible();
   await page.getByRole('button', { name: 'Use my location' }).click();
-  await expect(page.getByRole('alert')).toContainText('Research data is busy right now. Try again in a moment.');
+  await expect(page.getByRole('alert').filter({ hasText: 'Research data is busy right now. Try again in a moment.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
   expect(recommendationRequests).toBe(1);
   await page.getByRole('button', { name: 'Retry' }).click();

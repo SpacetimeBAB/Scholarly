@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import type { Paper, PaperLinks } from '../../lib/papers/mapper';
@@ -28,7 +28,7 @@ export type DashboardSummary = {
 };
 
 export type SavedResearcher = { researcher_id: string; name: string; institution_name: string; saved_at?: string; researcher: ResearcherSummary | null; degraded?: boolean };
-export type SavedPaper = { id: string; openalex_id: string; title: string; url: string; authors: string | null; publication_year: number | null; venue: string | null; links?: PaperLinks; abstract?: string; citedBy?: number; degraded?: boolean };
+export type SavedPaper = { id: string; openalex_id: string; title: string; url: string; authors: string | null; publication_year: number | null; venue: string | null; links?: PaperLinks; abstract?: string; citedBy?: number; degraded?: boolean; enrichmentAttempted?: boolean };
 
 type RecommendationsResponse = {
   recommendations?: ResearcherSummary[];
@@ -137,7 +137,8 @@ export function useSavedResearchers() {
 }
 
 export function useSavedPapers() {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const query = useQuery({
     queryKey: ['saved-papers'],
     queryFn: async (): Promise<SavedPaper[]> => {
       const supabase = getSupabaseClient();
@@ -150,36 +151,98 @@ export function useSavedPapers() {
         .order('created_at', { ascending: false })
         .limit(200);
       if (error) throw error;
-      const saved = data ?? [];
-      const enriched: SavedPaper[] = [];
-      for (let offset = 0; offset < saved.length; offset += 50) {
-        const chunk = saved.slice(offset, offset + 50);
-        const response = await fetch('/api/saved-papers/enrich', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids: chunk.map((paper) => paper.openalex_id) }),
-        });
-        if (!response.ok) throw new Error('Saved paper details are temporarily unavailable.');
-        const payload = await response.json() as { papers?: Paper[]; error?: string };
-        const byId = new Map((payload.papers ?? []).map((paper) => [paper.id, paper]));
-        enriched.push(...chunk.map((paper) => {
-          const mapped = byId.get(paper.openalex_id.match(/(?:^|\/)(W\d+)$/i)?.[1]?.toUpperCase() ?? '');
-          return mapped ? {
-            ...paper,
-            title: mapped.title,
-            authors: mapped.authors,
-            publication_year: mapped.year,
-            venue: mapped.venue ?? paper.venue,
-            links: mapped.links,
-            abstract: mapped.abstract,
-            citedBy: mapped.citedBy,
-          } : { ...paper, degraded: true };
-        }));
-      }
-      return enriched;
+      return (data ?? []) as SavedPaper[];
     },
     staleTime: 30 * 60 * 1000,
+    refetchOnMount: false,
   });
+  const [failedChunks, setFailedChunks] = useState<string[][]>([]);
+  const [enrichingIds, setEnrichingIds] = useState<string[]>([]);
+  const processedKey = useRef('');
+
+  const enrichChunks = useCallback(async (chunks: string[][]) => {
+    if (!chunks.length) return;
+    const ids = chunks.flat();
+    setEnrichingIds((current) => [...new Set([...current, ...ids])]);
+    const failed: string[][] = [];
+    for (let offset = 0; offset < chunks.length; offset += 3) {
+      const outcomes = await Promise.all(chunks.slice(offset, offset + 3).map(async (chunk) => {
+        let response: Response | null = null;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const controller = new AbortController();
+          const timeout = window.setTimeout(() => controller.abort(), 10_000);
+          try {
+            response = await fetch('/api/saved-papers/enrich', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ids: chunk }),
+              signal: controller.signal,
+            });
+            if (response.ok || (response.status < 500 && response.status !== 408)) break;
+          } catch (error) {
+            if ((error as Error).name !== 'AbortError') break;
+          } finally {
+            window.clearTimeout(timeout);
+          }
+        }
+        if (!response?.ok) return { chunk, success: false };
+        try {
+          const payload = await response.json() as { results?: Paper[]; papers?: Paper[] };
+          const byId = new Map((payload.results ?? payload.papers ?? []).map((paper) => [paper.id, paper]));
+          queryClient.setQueryData<SavedPaper[]>(['saved-papers'], (current) => (current ?? []).map((paper) => {
+            const normalizedId = paper.openalex_id.match(/(?:^|\/)(W\d+)$/i)?.[1]?.toUpperCase() ?? '';
+            const mapped = byId.get(normalizedId);
+            return mapped ? {
+              ...paper,
+              title: mapped.title,
+              authors: mapped.authors,
+              publication_year: mapped.year,
+              venue: mapped.venue ?? paper.venue,
+              links: mapped.links,
+              abstract: mapped.abstract,
+              citedBy: mapped.citedBy,
+              degraded: false,
+            } : byId.has(normalizedId) ? { ...paper, degraded: true } : paper;
+          }));
+          return { chunk, success: true };
+        } catch {
+          return { chunk, success: false };
+        }
+      }));
+      failed.push(...outcomes.filter((outcome) => !outcome.success).map((outcome) => outcome.chunk));
+      setEnrichingIds((current) => current.filter((id) => !outcomes.flatMap((outcome) => outcome.chunk).includes(id)));
+    }
+    setFailedChunks(failed);
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (!query.data) return;
+    const key = query.data.map((paper) => paper.id).join(',');
+    if (processedKey.current === key) return;
+    processedKey.current = key;
+    const validPapers = query.data.filter((paper) => Boolean(paper.openalex_id.match(/(?:^|\/)(W\d+)$/i)));
+    if (validPapers.length && validPapers.every((paper) => paper.enrichmentAttempted)) return;
+    const chunks: string[][] = [];
+    for (let offset = 0; offset < query.data.length; offset += 20) {
+      const ids = query.data.slice(offset, offset + 20)
+        .map((paper) => paper.openalex_id.match(/(?:^|\/)(W\d+)$/i)?.[1]?.toUpperCase())
+        .filter((id): id is string => Boolean(id));
+      if (ids.length) chunks.push(ids);
+    }
+    const valid = new Set(chunks.flat());
+    queryClient.setQueryData<SavedPaper[]>(['saved-papers'], (current) => current?.map((paper) => {
+      const normalized = paper.openalex_id.match(/(?:^|\/)(W\d+)$/i)?.[1]?.toUpperCase() ?? '';
+      return valid.has(normalized) ? { ...paper, enrichmentAttempted: true } : { ...paper, degraded: true };
+    }));
+    queueMicrotask(() => void enrichChunks(chunks));
+  }, [enrichChunks, query.data, queryClient]);
+
+  const retryEnrichment = useCallback(() => {
+    const retry = failedChunks;
+    setFailedChunks([]);
+    void enrichChunks(retry);
+  }, [enrichChunks, failedChunks]);
+  return { ...query, enrichmentFailed: failedChunks.length > 0, retryEnrichment, enrichingIds };
 }
 
 export function useRecommendations(profile: DashboardProfile | null | undefined, topic: string | null = null, enabled = true) {

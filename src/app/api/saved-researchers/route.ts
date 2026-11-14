@@ -27,20 +27,19 @@ export async function GET(request: Request) {
     if (error) return NextResponse.json({ error: 'Unable to load saved researchers.', researchers: [] }, { status: 500 });
     const page = (data ?? []).slice(0, 50) as Array<Pick<SavedResearcherRow, 'researcher_id' | 'name' | 'institution_name' | 'saved_at'>>;
     const validIds = page.map((item) => item.researcher_id).filter((id) => /^A\d+$/.test(id));
-    let mappedData: Awaited<ReturnType<typeof getSavedResearchers>>;
+    let mappedData: Awaited<ReturnType<typeof getSavedResearchers>> = {};
+    let degraded = false;
     try {
       mappedData = await getSavedResearchers(validIds);
     } catch (error) {
       if (error instanceof OpenAlexError) {
-        return NextResponse.json({ error: 'Research data is temporarily unavailable.', researchers: [] }, {
-          status: error.kind === 'rate_limited' ? 503 : 502,
-          ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
-        });
+        degraded = true;
+      } else {
+        throw error;
       }
-      throw error;
     }
     const mapped = mappedData && !Array.isArray(mappedData) ? mappedData : null;
-    const degraded = mapped === null;
+    degraded ||= mapped === null;
     const researchers: SavedResearcherRow[] = page.map((item) => ({
       ...item,
       researcher: mapped?.[item.researcher_id] ?? null,

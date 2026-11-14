@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import zcta from '../../../data/zcta.json';
 import { encodeGeohash } from './geohash';
 
 export type ResolvedLocation = {
@@ -11,8 +10,6 @@ export type ResolvedLocation = {
 };
 
 type ZipRecord = { latitude: number; longitude: number };
-
-let zipRecordsPromise: Promise<Map<string, ZipRecord>> | null = null;
 
 const zipStateRanges: Array<[number, number, string]> = [
   [100, 199, 'NY'], [200, 205, 'DC'], [206, 219, 'MD'], [220, 246, 'VA'],
@@ -33,21 +30,10 @@ function stateForZip(zip: string): string {
 }
 
 async function loadZipRecords(): Promise<Map<string, ZipRecord>> {
-  if (!zipRecordsPromise) {
-    zipRecordsPromise = readFile(path.join(process.cwd(), 'public', '2026_Gaz_zcta_national.txt'), 'utf8')
-      .then((contents) => {
-        const records = new Map<string, ZipRecord>();
-        const lines = contents.split('\n').slice(1);
-        for (const line of lines) {
-          const [zip, , , , , , latitude, longitude] = line.trim().split('|');
-          if (zip && latitude && longitude) {
-            records.set(zip, { latitude: Number(latitude), longitude: Number(longitude) });
-          }
-        }
-        return records;
-      });
-  }
-  return zipRecordsPromise;
+  return new Map((zcta as Array<{ zip: string; latitude: number; longitude: number }>).map((record) => [
+    record.zip,
+    { latitude: record.latitude, longitude: record.longitude },
+  ]));
 }
 
 export function isZipCode(value: string): boolean {

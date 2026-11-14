@@ -2,6 +2,7 @@ export const OPENALEX_API = 'https://api.openalex.org';
 
 export const OPENALEX_TIMEOUTS = {
   works: 25_000,
+  'works-batch': 10_000,
   authors: 12_000,
   topics: 8_000,
   'work-detail': 10_000,
@@ -36,8 +37,15 @@ export function formatOpenAlexFailureLog(
   kind: OpenAlexFailureKind,
   status: number | null,
   durationMs: number,
+  detail?: string,
 ): string {
-  return `openalex_fail endpoint=${endpoint} kind=${kind} status=${status ?? 'none'} ms=${Math.max(0, Math.round(durationMs))}`;
+  const safeDetail = detail
+    ?.replace(/[\r\n]+/g, ' ')
+    .replace(/https?:\/\/\S+/gi, '[redacted-url]')
+    .replace(/api_key/gi, '[redacted]')
+    .replace(process.env.OPENALEX_API_KEY ? new RegExp(process.env.OPENALEX_API_KEY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g') : /(?!)/, '[redacted]')
+    .slice(0, 160);
+  return `openalex_fail endpoint=${endpoint} kind=${kind} status=${status ?? 'none'} ms=${Math.max(0, Math.round(durationMs))}${kind === 'bad_response' && safeDetail ? ` detail=${safeDetail}` : ''}`;
 }
 
 function classifyStatus(status: number): OpenAlexFailureKind {
@@ -47,8 +55,8 @@ function classifyStatus(status: number): OpenAlexFailureKind {
   return 'bad_response';
 }
 
-function logFailure(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, status: number | null, startedAt: number) {
-  console.error(formatOpenAlexFailureLog(endpoint, kind, status, performance.now() - startedAt));
+function logFailure(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, status: number | null, startedAt: number, detail?: string) {
+  console.error(formatOpenAlexFailureLog(endpoint, kind, status, performance.now() - startedAt, detail));
 }
 
 async function waitForRateLimitRetry() {
@@ -77,7 +85,16 @@ export async function fetchOpenAlex(
       return response;
     }
       const kind = classifyStatus(response.status);
-      logFailure(endpoint, kind, response.status, startedAt);
+      let detail: string | undefined;
+      if (kind === 'bad_response') {
+        try {
+          const payload = await response.clone().json() as { message?: unknown };
+          if (typeof payload.message === 'string') detail = payload.message;
+        } catch {
+          detail = undefined;
+        }
+      }
+      logFailure(endpoint, kind, response.status, startedAt, detail);
       if (kind === 'rate_limited' && attempt === 0) {
         await waitForRateLimitRetry();
         continue;

@@ -111,7 +111,7 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         }
       }
       if (cancelled) return;
-      const initialOrigin = stateRef.current.origin;
+      const initialOrigin = stateRef.current.origin ?? stateRef.current.savedOrigin;
       const initialCenter = initialOrigin ? decodeGeohash(initialOrigin.geohash) : null;
       const createdMap = new maplibregl.Map({
         container: container as HTMLElement,
@@ -192,8 +192,9 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
         createdMap.on('mouseleave', INSTITUTION_CIRCLES, () => { createdMap.getCanvas().style.cursor = ''; setHovered(null); });
         updateMap();
         const currentState = stateRef.current;
-        if (currentState.origin) {
-          const center = decodeGeohash(currentState.origin.geohash);
+        const initialMapOrigin = currentState.origin ?? currentState.savedOrigin;
+        if (initialMapOrigin) {
+          const center = decodeGeohash(initialMapOrigin.geohash);
           createdMap.fitBounds(circleBounds(center.latitude, center.longitude, currentState.radiusKm), {
             padding: 48,
             duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
@@ -210,12 +211,15 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
       const institutionSource = currentMap.getSource(INSTITUTION_SOURCE) as maplibregl.GeoJSONSource | undefined;
       if (!circleSource || !institutionSource) return;
       institutionSource.setData(institutionFeatures(recommendationsRef.current));
-      if (!state.origin) {
+      const currentOrigin = state.origin ?? state.savedOrigin;
+      if (!currentOrigin) {
         circleSource.setData({ type: 'FeatureCollection', features: [] });
+        if (process.env.NODE_ENV !== 'production') (window as Window & { __mapCircleReady?: boolean }).__mapCircleReady = false;
         return;
       }
-      const center = decodeGeohash(state.origin.geohash);
+      const center = decodeGeohash(currentOrigin.geohash);
       circleSource.setData({ type: 'FeatureCollection', features: [circlePolygon(center.latitude, center.longitude, state.radiusKm)] });
+      if (process.env.NODE_ENV !== 'production') (window as Window & { __mapCircleReady?: boolean }).__mapCircleReady = true;
       markerRef.current?.remove();
       markerRef.current = new maplibregl.Marker({ color: '#1F7A72' })
         .setLngLat([center.longitude, center.latitude])
@@ -231,7 +235,10 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
       markerRef.current = null;
       map?.remove();
       mapRef.current = null;
-      if (process.env.NODE_ENV !== 'production') delete (window as Window & { __map?: MapLibreMap }).__map;
+      if (process.env.NODE_ENV !== 'production') {
+        const debugWindow = window as Window & { __map?: MapLibreMap };
+        if (debugWindow.__map === map) delete debugWindow.__map;
+      }
     };
     // The map is intentionally created once; state updates are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -243,21 +250,24 @@ export default function MapPanel({ recommendations, visible = true }: { recommen
     const syncLocation = () => {
       const circleSource = map.getSource(CIRCLE_SOURCE) as maplibregl.GeoJSONSource | undefined;
       if (!circleSource) return;
-      if (!stateRef.current.origin) {
+      const currentOrigin = stateRef.current.origin ?? stateRef.current.savedOrigin;
+      if (!currentOrigin) {
         circleSource.setData({ type: 'FeatureCollection', features: [] });
+        if (process.env.NODE_ENV !== 'production') (window as Window & { __mapCircleReady?: boolean }).__mapCircleReady = false;
         markerRef.current?.remove();
         markerRef.current = null;
         return;
       }
-      const center = decodeGeohash(stateRef.current.origin.geohash);
+      const center = decodeGeohash(currentOrigin.geohash);
       circleSource.setData({ type: 'FeatureCollection', features: [circlePolygon(center.latitude, center.longitude, stateRef.current.radiusKm)] });
+      if (process.env.NODE_ENV !== 'production') (window as Window & { __mapCircleReady?: boolean }).__mapCircleReady = true;
       markerRef.current?.remove();
       markerRef.current = new maplibregl.Marker({ color: '#1F7A72' })
         .setLngLat([center.longitude, center.latitude])
         .setPopup(new maplibregl.Popup({ closeButton: false }).setText('Your area (approx.)'))
         .addTo(map);
       markerRef.current.getElement().style.pointerEvents = 'none';
-      if (stateRef.current.origin.source === 'saved') {
+      if (currentOrigin.source === 'saved') {
         map.fitBounds(circleBounds(center.latitude, center.longitude, stateRef.current.radiusKm), {
           padding: 48,
           duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,

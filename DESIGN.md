@@ -1,6 +1,6 @@
 ## Dashboard extensions (the homepage spec above doesn't cover these)
 
-Contrast rule: teal #3CAEA3 is for fills, the logo, and decorative accents only. Teal text, links, active-state text and focus rings use --teal-ink #1F7A72.
+Contrast rule: teal #144e72 is for fills, the logo, and decorative accents only. Teal text, links, active-state text and focus rings use --teal-ink #2c79b0.
 
 Tokens (define once in globals.css; never hard-code hex elsewhere):
 --navy #19314B; --slate #3B526B; --teal #3CAEA3; --teal-ink #1F7A72; --cream #F5F4F0; --surface #FFFFFF; --line rgba(25,49,75,0.12); --error #B3382C;

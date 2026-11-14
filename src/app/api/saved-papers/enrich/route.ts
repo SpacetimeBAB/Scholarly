@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
 import { mapWork, normalizeWorkId, type Work } from '../../../../lib/papers/mapper';
 import { requireApiUser } from '../../../../lib/api/guard';
@@ -12,19 +13,31 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: 'Malformed JSON.' }, { status: 400 });
   }
-  if (!Array.isArray(body.ids) || body.ids.length > 50 || body.ids.some((id) => typeof id !== 'string')) {
+  if (!Array.isArray(body.ids) || body.ids.length > 20 || body.ids.some((id) => typeof id !== 'string')) {
     return NextResponse.json({ error: 'Paper ids are invalid.' }, { status: 400 });
   }
-  const ids = [...new Set(body.ids.map((id) => normalizeWorkId(id as string)).filter((id): id is string => Boolean(id)))];
-  if (!ids.length) return NextResponse.json({ papers: [] });
+  const normalized = body.ids.map((id) => normalizeWorkId(id as string));
+  if (normalized.some((id): id is null => id === null)) {
+    return NextResponse.json({ error: 'Paper ids are invalid.' }, { status: 400 });
+  }
+  const ids = [...new Set(normalized)] as string[];
+  if (!ids.length) return NextResponse.json({ results: [], missing: [] });
   try {
-    const response = await fetchOpenAlex('works', 'works', {
-      filter: `ids:${ids.join('|')}`,
-      'per-page': String(ids.length),
-      select: 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index',
-    });
-    const payload = await response.json() as { results?: Work[] };
-    return NextResponse.json({ papers: (payload.results ?? []).map((work) => mapWork(work)) });
+    const getResults = unstable_cache(
+      async () => {
+        const response = await fetchOpenAlex('works-batch', 'works', {
+          filter: `ids.openalex:${ids.join('|')}`,
+          'per-page': String(ids.length),
+          select: 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index',
+        });
+        return (await response.json() as { results?: Work[] }).results ?? [];
+      },
+      ['saved-papers-enrich', ids.join(',')],
+      { revalidate: 86400 },
+    );
+    const results = (await getResults()).map((work) => mapWork(work));
+    const found = new Set(results.map((paper) => normalizeWorkId(paper.id)));
+    return NextResponse.json({ results, missing: ids.filter((id) => !found.has(id)) });
   } catch (error) {
     if (error instanceof OpenAlexError) {
       return NextResponse.json({ error: 'Saved paper details are temporarily unavailable.' }, { status: error.kind === 'rate_limited' ? 503 : 502 });

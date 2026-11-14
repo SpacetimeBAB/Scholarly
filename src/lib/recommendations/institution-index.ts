@@ -1,6 +1,5 @@
 import 'server-only';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import institutions from '../../../data/openalex-institutions.json';
 
 export type IndexedInstitution = {
   id: string;
@@ -10,12 +9,8 @@ export type IndexedInstitution = {
   works_count: number;
 };
 
-let institutionIndexPromise: Promise<IndexedInstitution[]> | null = null;
-
 export function getInstitutionIndex(): Promise<IndexedInstitution[]> {
-  institutionIndexPromise ??= readFile(path.join(process.cwd(), 'data/openalex-institutions.json'), 'utf8')
-    .then((contents) => JSON.parse(contents) as IndexedInstitution[]);
-  return institutionIndexPromise;
+  return Promise.resolve(institutions as IndexedInstitution[]);
 }
 
 export function openAlexId(value: string): string {
