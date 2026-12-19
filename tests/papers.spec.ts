@@ -35,7 +35,7 @@ test('papers search acceptance', async ({ page }) => {
   await page.goto('/dashboard/papers?q=early%20dark%20energy%20hubble%20tension');
   await expect(page.getByTestId('paper-result').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('paper-result')).toHaveCount(5);
-  const abstracts = await page.locator('.paperAbstract').count();
+  const abstracts = await page.getByTestId('paper-abstract').count();
   const readMore = page.getByRole('button', { name: 'Read more' }).first();
   if (await readMore.count()) {
     await readMore.click();

@@ -43,9 +43,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-.AGENTS.md
-.CLAUDE.md
-.MIGRATION.md
-.MIGRATION_COMPLETE.md
-.TODO.md

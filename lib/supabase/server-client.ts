@@ -19,8 +19,8 @@ export async function createSupabaseServerClient() {
             setAll(cookiesToSet) {
                 try {
                     cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
-                } catch(error) {
-                    console.log("Error setting cookies in server client:", error);
+                } catch {
+                    // Called from a Server Component, where cookies are read-only; the proxy refreshes the session.
                 }
             },
         },

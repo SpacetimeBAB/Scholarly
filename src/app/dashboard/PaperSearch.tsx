@@ -173,5 +173,5 @@ export function PaperCard({ paper, saved = false, onSave, degraded = false, abst
 
 function AbstractPreview({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
-  return <div className={styles.paperAbstract}><p>{expanded ? text : text.slice(0, 280)}{!expanded && text.length > 280 ? '…' : ''}</p>{text.length > 280 && <button className={styles.textButton} type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Read less' : 'Read more'}</button>}</div>;
+  return <div className={styles.paperAbstract} data-testid="paper-abstract"><p>{expanded ? text : text.slice(0, 280)}{!expanded && text.length > 280 ? '…' : ''}</p>{text.length > 280 && <button className={styles.textButton} type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Read less' : 'Read more'}</button>}</div>;
 }

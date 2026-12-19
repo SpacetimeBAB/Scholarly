@@ -27,6 +27,12 @@ export default defineConfig({
     storageState: '.auth/user.json',
     trace: 'retain-on-failure',
   },
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:3000',
+    reuseExistingServer: true,
+    timeout: 120_000,
+  },
   projects: [
     {
       name: 'setup',
@@ -49,11 +55,6 @@ export default defineConfig({
       testMatch: /papers\.spec\.ts/,
     },
     {
-      name: 'security',
-      dependencies: ['setup', 'smoke', 'saved', 'papers', 'csp', 'openalex-client', 'location', 'journey', 'env'],
-      testMatch: /security\.spec\.ts/,
-    },
-    {
       name: 'csp',
       dependencies: ['setup'],
       testMatch: /csp\.spec\.ts/,
@@ -69,6 +70,12 @@ export default defineConfig({
       testMatch: /location\.spec\.ts/,
     },
     {
+      name: 'mobile-webkit',
+      dependencies: ['setup'],
+      testMatch: /location\.spec\.ts/,
+      use: { ...devices['iPhone 13'] },
+    },
+    {
       name: 'journey',
       dependencies: ['setup'],
       testMatch: /journey\.spec\.ts/,
@@ -77,6 +84,12 @@ export default defineConfig({
       name: 'env',
       dependencies: ['setup'],
       testMatch: /env\.spec\.ts/,
+    },
+    // Keep last: its burst requests trip the per-user rate limit, so it must run after the other projects.
+    {
+      name: 'security',
+      dependencies: ['setup'],
+      testMatch: /security\.spec\.ts/,
     },
   ],
 });

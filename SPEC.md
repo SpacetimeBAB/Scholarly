@@ -1,6 +1,6 @@
 # Scholarly — Spec
 
-Authoritative contract. If code and this file disagree, follow this file and say so in your report. Tests (`tests/*.spec.ts`) are the living spec for UI behavior: keep them green and extend them. This file keeps only what code and tests cannot tell you.
+Authoritative contract. If code and this file disagree, stop and ask which is right before changing either. Tests (`tests/*.spec.ts`) are the living spec for UI behavior: keep them green and extend them. This file keeps only what code and tests cannot tell you.
 
 ## 1. Product
 Scholarly connects high-school students with real research. A student picks a research interest and a coarse location, sees nearby researchers on a list and a map ranked by match and distance, opens details in place, saves them, and searches papers tuned to their interest. Tagline: "Where students become scholars."
@@ -10,23 +10,14 @@ Scholarly connects high-school students with real research. A student picks a re
 
 ## 2. Stack and conventions
 - Next.js App Router (TypeScript), Supabase (auth + Postgres + RLS), OpenAlex (server-side only), MapTiler + maplibre-gl 6 (worker copied to public/maplibre by postinstall), TanStack Query, Playwright. No new dependency unless a feature brief names it.
-- DESIGN.md is the style authority: use its tokens, never hard-coded hex, no new fonts or component libraries. Teal #3CAEA3 is for fills only; use --teal-ink for text and focus rings.
+- Styling: use the CSS tokens in src/app/globals.css rather than hard-coded hex. The front end is due for a redesign; the visual system will be decided with the owner then.
 - One source of truth. ONE shared module each for: API guard, validators, OpenAlex client, paper mapper, rankPapers, shared types, and one config module per area (matching, papers). Grep before adding any helper, component or type.
 - Accessible by default: keyboard, focus states, aria labels, prefers-reduced-motion, contrast. Be creative where it helps students; keep it maintainable.
 - No window.prompt/alert/confirm. Modals use the shared native <dialog> component.
-- Never use the owner's personal photo; use a labeled placeholder and list the asset needed.
 - Cached values must be plain JSON (never Map, Set or Date) when they pass through Next's data cache.
 
-## 3. Workflow (every Luna session)
-1. Read this file and the ONE feature brief named in the prompt (docs/features/<name>.md). Nothing else unless needed. Do not scan the repo, load skills or browse the web unless the brief says so.
-2. Own the whole feature. You may edit any file in the brief's scope, and fix any bug that blocks the feature, in this same session. Do not ask questions: pick the simplest reversible option and record it under Assumptions.
-3. Write ONE e2e spec for the feature (tests/<feature>.spec.ts) that asserts the brief's acceptance list. Run lint and `npx tsc --noEmit` first, then the spec. After a failure, read test-results/*/error-context.md and the server log, fix the cause, and rerun. You get up to 3 attempts at the same failing check; a new, different failure does not use up attempts. Never rerun an unchanged failing command. After 3 attempts, record the exact error, skip it, and finish the rest.
-3b. Tests own their data. A spec seeds what it needs and cleans up after itself; it never depends on leftovers from another spec. Specs that need a known baseline call the shared resetTestUser() helper (it refuses to run unless TEST_USER_IS_DISPOSABLE=1). security.spec runs last through Playwright project dependencies.
-4. Run the full suite (`npm run test:e2e`) once at the end ONLY if you touched shared code (provider, guard, proxy, mapper, config). Run security.spec.ts last, or 60+ seconds after other specs: its burst tests trip the per-user rate limit.
-5. Reuse a dev server that already responds. You may (re)start it when code, config or a build changes require it, at most 3 times per session, and stop anything you started before you finish. Production-build checks use their own port. Never start watch or loop processes. If you notice yourself repeating similar steps without progress, stop and report.
-6. Never print, log or commit secrets. Never run SQL against the live database: ship migrations as idempotent files, and list what the owner must run or check.
-7. Tick TODO.md with a targeted edit only; never rewrite or delete it. Tick an item only when a test run or a request observation proves it.
-8. Report in about 150 words: Done / Verified (test output) / Assumptions / Open / Owner must.
+## 3. Workflow
+See CLAUDE.md: the no-guessing rule (ask, plan, get approval, then implement) and the commands and test rules. Per-feature briefs live in docs/features/; finished briefs move to docs/archive/.
 
 ## 4. Security and privacy (non-negotiable)
 - **OpenAlex** is server-side only, through ONE shared client: attaches the key, per-endpoint timeouts, classifies failures (timeout, rate_limited, unauthorized, upstream_5xx, network, bad_response), logs one sanitized line per failure that never contains a URL, query string or key. Public env vars are only: Supabase URL and anon key, NEXT_PUBLIC_MAPTILER_KEY, NEXT_PUBLIC_MAP_STYLE.

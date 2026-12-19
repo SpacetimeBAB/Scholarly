@@ -9,6 +9,7 @@ import { resolvePlaceId } from '../../../lib/places';
 import { nearestPlaceLabel } from '../../../lib/places';
 import { debugEnabled, fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
 import { isAllowedOrigin, isValidGeohash, requireApiUser } from '../../../lib/api/guard';
+import { createRequestTiming } from '../../../lib/api/timing';
 
 export const maxDuration = 30;
 
@@ -345,7 +346,9 @@ function getDerivedRecommendations(
 }
 
 export async function POST(request: NextRequest) {
+  const timing = createRequestTiming('recommendations');
   const auth = await requireApiUser('recommendations');
+  timing.mark('auth');
   if (auth.response) return auth.response;
   const { supabase, user } = auth;
   if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403 });
@@ -401,6 +404,7 @@ export async function POST(request: NextRequest) {
     .select('custom_interest, active_interest_id, research_interests:active_interest_id(slug)')
     .eq('id', user.id)
     .single();
+  timing.mark('db');
 
   const joinedInterest = Array.isArray(profile?.research_interests) ? profile.research_interests[0] : profile?.research_interests;
   const presetSlug: string | null = joinedInterest?.slug ?? null;
@@ -454,21 +458,22 @@ export async function POST(request: NextRequest) {
       recommendations: [],
     };
     if (debugEnabled(request.nextUrl.searchParams.get('debug'))) {
-      return NextResponse.json({ ...response, report: {
+      return timing.finish(NextResponse.json({ ...response, report: {
         institutionsInRadius: 0, worksFetched: 0, authors: 0,
         candidatesBeforeAffiliation: 0, droppedForAffiliation: 0, keptForAffiliation: 0,
         missingAuthorRecord: 0,
         openAlexCalls: 0,
         topicResolutionCalls: 0,
         afterFilters: 0, payloadBytes: 0,
-      } });
+      } }));
     }
-    return NextResponse.json(response);
+    return timing.finish(NextResponse.json(response));
   }
 
   let derived: DerivedRecommendations;
   try {
     derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, interestProfile);
+    timing.mark('openalex');
   } catch (error) {
     if (error instanceof OpenAlexError && error.kind === 'rate_limited') {
       return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } });
@@ -512,7 +517,7 @@ export async function POST(request: NextRequest) {
     recommendations,
   };
   if (debugEnabled(request.nextUrl.searchParams.get('debug'))) {
-    return NextResponse.json({ ...response, report: {
+    return timing.finish(NextResponse.json({ ...response, report: {
       institutionsInRadius: selectedInstitutions.length,
       worksFetched: derived.worksFetched,
       authors: derived.authors,
@@ -525,13 +530,15 @@ export async function POST(request: NextRequest) {
       resolvedTopics: resolvedTopics.map(({ id, name, relevanceScore }) => ({ id, name, relevanceScore })),
       afterFilters: derived.afterFilters,
       payloadBytes: derived.payloadBytes,
-    } });
+    } }));
   }
-  return NextResponse.json(response);
+  return timing.finish(NextResponse.json(response));
 }
 
 export async function DELETE() {
+  const timing = createRequestTiming('recommendations');
   const auth = await requireApiUser('recommendations-delete');
+  timing.mark('auth');
   if (auth.response) return auth.response;
   const { supabase, user } = auth;
 
@@ -541,5 +548,5 @@ export async function DELETE() {
     .eq('id', user.id);
 
   if (error) return NextResponse.json({ error: 'Unable to remove location.' }, { status: 500 });
-  return NextResponse.json({ removed: true });
+  return timing.finish(NextResponse.json({ removed: true }));
 }

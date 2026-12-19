@@ -84,7 +84,6 @@ export default function EmailPasswordDemo({ user }: EmailPasswordDemoProps) {
          if (error) {
             console.error("Error signing up:", error);
          } else {
-            console.log("Sign-up successful! Please check your email for confirmation.");
             setMode("confirmation");
          }
       } else {
@@ -95,7 +94,6 @@ export default function EmailPasswordDemo({ user }: EmailPasswordDemoProps) {
          if (error) {
             console.error("Error signing in:", error);
          } else {
-            console.log("Sign-in successful!");
             await redirectAfterAuthentication();
          }
       }

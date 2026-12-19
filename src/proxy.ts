@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server';
+import { getAuthUser } from './lib/auth/get-user';
 import { buildCsp } from './lib/security/csp';
 import { createClient } from './utils/supabase/middleware';
 
@@ -13,14 +14,7 @@ export async function proxy(request: NextRequest) {
   requestHeaders.set('x-nonce', nonce);
   requestHeaders.set('Content-Security-Policy', csp);
   const { supabase, response } = createClient(request, requestHeaders);
-  let user = null;
-  try {
-    const claimsResult = await supabase.auth.getClaims();
-    user = claimsResult.data?.claims?.sub ? { id: claimsResult.data.claims.sub } : null;
-  } catch {
-    user = null;
-  }
-  if (!user) user = (await supabase.auth.getUser()).data.user;
+  const user = await getAuthUser(supabase);
 
   let finalResponse = response;
   if (!user && request.nextUrl.pathname.startsWith('/api/')) {

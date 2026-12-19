@@ -4,6 +4,7 @@ test('authenticated dashboard and Find navigation smoke test', async ({ page }) 
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   let recommendationRequests = 0;
+  let recommendationInstitutionIds: string[] = [];
   let workerStatus = 0;
   let workerContentType = '';
 
@@ -22,6 +23,13 @@ test('authenticated dashboard and Find navigation smoke test', async ({ page }) 
       workerContentType = response.headers()['content-type'] ?? '';
     }
   });
+  page.on('response', async (response) => {
+    if (!response.url().includes('/api/recommendations') || response.request().method() !== 'POST') return;
+    const body = await response.json().catch(() => null) as { recommendations?: Array<{ institution?: { id?: string } }> } | null;
+    recommendationInstitutionIds = (body?.recommendations ?? [])
+      .map((item) => item.institution?.id)
+      .filter((id): id is string => Boolean(id));
+  });
 
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
@@ -32,9 +40,9 @@ test('authenticated dashboard and Find navigation smoke test', async ({ page }) 
   expect(await page.locator('[class*="researcherList"] button').count()).toBeGreaterThan(0);
   await expect(page.locator('.maplibregl-canvas')).toBeVisible({ timeout: 30_000 });
   expect(await page.locator('.maplibregl-canvas').count()).toBe(1);
-  expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count'))).toBeGreaterThan(0);
-  const institutionNames = await page.locator('[data-testid="institution-label"]').allTextContents();
-  expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count'))).toBeGreaterThanOrEqual(new Set(institutionNames).size);
+  await expect.poll(() => recommendationInstitutionIds.length).toBeGreaterThan(0);
+  expect(Number(await page.locator('[aria-label="Map preview"]').getAttribute('data-institution-count')))
+    .toBe(new Set(recommendationInstitutionIds).size);
   expect(workerStatus).toBe(200);
   expect(workerContentType).toContain('javascript');
 

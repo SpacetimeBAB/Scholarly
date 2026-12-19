@@ -10,12 +10,15 @@ import {
 } from '../dashboard-data';
 import type { ResearcherSummary } from '../../../lib/recommendations/types';
 import { normalizeTopic } from '../../../lib/recommendations/matching';
+import { decodeGeohash } from '../../../lib/recommendations/geohash';
 
 type Location = { geohash: string; label: string; source: string };
+type LocationCenter = { latitude: number; longitude: number };
 type State = {
   activeInterest: string;
   searchTopic: string | null;
   origin: Location | null;
+  originCenter: LocationCenter | null;
   radiusKm: number;
   recommendations: ResearcherSummary[];
   selectedResearcherId: string | null;
@@ -25,6 +28,8 @@ type State = {
   mapViewport: { latitude: number; longitude: number } | null;
   loading: boolean;
   error: string;
+  locationStatus: 'idle' | 'finding' | 'error';
+  locationError: string;
 };
 
 const ResearchersContext = createContext<{
@@ -53,6 +58,8 @@ export function ResearchersProvider({ children, loadRecommendations = true }: { 
   const [temporaryOrigin, setTemporaryOrigin] = useState<Location | null>(null);
   const [hoveredResearcherId, setHoveredResearcherId] = useState<string | null>(null);
   const [requestError, setRequestError] = useState(false);
+  const [locationStatus, setLocationStatus] = useState<'idle' | 'finding' | 'error'>('idle');
+  const [locationError, setLocationError] = useState('');
   const lastLocationRequest = useRef<(() => Promise<unknown>) | null>(null);
   const [searchTopic, setSearchTopicState] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -150,10 +157,39 @@ export function ResearchersProvider({ children, loadRecommendations = true }: { 
   }, [postLocation, queryClient, radiusKm]);
 
   const useCurrentLocation = useCallback(async () => {
-    if (!navigator.geolocation) return;
+    const userAgent = navigator.userAgent;
+    if (/FBAN|FBAV|Instagram|Line\/|MicroMessenger|Twitter for iPhone/i.test(userAgent)) {
+      setLocationStatus('error');
+      setLocationError('Open this page in Safari or Chrome to use your location, or enter your city or ZIP.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      setLocationStatus('error');
+      setLocationError('Location is unavailable. Use City/ZIP instead.');
+      return;
+    }
+    setLocationStatus('finding');
+    setLocationError('');
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { void postLocation({ latitude: coords.latitude, longitude: coords.longitude, radiusKm, consent: true, persist: true }).catch(() => undefined); },
-      () => undefined,
+      ({ coords }) => {
+        void postLocation({ latitude: coords.latitude, longitude: coords.longitude, radiusKm, consent: true, persist: true })
+          .then(() => setLocationStatus('idle'))
+          .catch(() => {
+            setLocationStatus('error');
+            setLocationError('Unable to use that location. Use City/ZIP instead.');
+          });
+      },
+      (error) => {
+        setLocationStatus('error');
+        if (error.code === 1) {
+          setLocationError('Location permission is blocked. On iPhone, open Settings → Privacy & Security → Location Services → Safari Websites. Use City/ZIP instead.');
+        } else if (error.code === 2) {
+          setLocationError('We could not determine your location. Use City/ZIP instead.');
+        } else {
+          setLocationError('Location timed out. Try again or use City/ZIP instead.');
+        }
+      },
+      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 600_000 },
     );
   }, [postLocation, radiusKm]);
 
@@ -179,6 +215,9 @@ export function ResearchersProvider({ children, loadRecommendations = true }: { 
     origin: effectiveProfile?.location_geohash && effectiveProfile.location_label
       ? temporaryOrigin ?? { geohash: effectiveProfile.location_geohash, label: effectiveProfile.location_label, source: 'saved' }
       : null,
+    originCenter: effectiveProfile?.location_geohash
+      ? decodeGeohash(effectiveProfile.location_geohash)
+      : null,
     radiusKm,
     recommendations: recommendationsQuery.data?.recommendations ?? [],
     selectedResearcherId,
@@ -186,11 +225,13 @@ export function ResearchersProvider({ children, loadRecommendations = true }: { 
     mapViewport: null,
     loading: profileQuery.isLoading || recommendationsQuery.isFetching,
     error: profileQuery.error ? 'Unable to load your research profile.' : (recommendationsQuery.error || requestError) ? 'Research data is busy right now. Try again in a moment.' : '',
+    locationStatus,
+    locationError,
     selectedInstitutionId,
     savedOrigin: profileQuery.data?.location_geohash && profileQuery.data.location_label
       ? { geohash: profileQuery.data.location_geohash, label: profileQuery.data.location_label, source: 'saved' }
       : null,
-  }), [effectiveProfile, profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, requestError, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin, searchTopic]);
+  }), [effectiveProfile, locationError, locationStatus, profileQuery.data, profileQuery.error, profileQuery.isLoading, radiusKm, recommendationsQuery.data, recommendationsQuery.error, recommendationsQuery.isFetching, requestError, selectedResearcherId, hoveredResearcherId, selectedInstitutionId, temporaryOrigin, searchTopic]);
 
   const value = useMemo(() => ({
     state,

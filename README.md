@@ -48,7 +48,7 @@ names the missing variable in its error.
 | `npm run build:places` | Rebuild Census place data |
 
 `postinstall` copies the MapLibre worker and is idempotent. Data is bundled
-from `data/` modules; `data/zcta.json` is generated from the Census ZCTA file.
+from `data/` modules; `data/zcta.json` is generated from the Census ZCTA file kept at `data/source/2026_Gaz_zcta_national.txt` (no script regenerates it yet).
 Institutions come from the OpenAlex institution export, places from the Census
 places index, and ZIP centroids from the Census Gazetteer.
 
@@ -99,8 +99,14 @@ A 429 means the per-user route budget was reached; wait before retrying.
 `openalex_fail` is a sanitized upstream failure log line; inspect its kind,
 not the URL or query. Use `CSP_REPORT_ONLY=1` temporarily for CSP diagnostics.
 
-## Owner checks
+## Owner checks (dashboard only)
 
-Signup, email confirmation, CAPTCHA, under-13 policy, privacy terms, Supabase
-advisors, `npm audit --omit=dev`, redirect URLs, and production MapTiler
-licensing/restrictions remain manual owner checks in `TODO.md`.
+- [ ] Supabase Auth: Site URL and redirect allowlist set to production (remove localhost), email confirmation required, CAPTCHA on signup, longer minimum password
+- [ ] Drop the `profiles` DELETE policy unless a delete-account flow is built
+- [ ] MapTiler key restricted to the production domain; review free-plan limits and non-commercial license before public launch
+- [ ] Review Supabase Security and Performance advisors; run `npm audit --omit=dev`
+- [ ] Privacy policy, terms, and an under-13 decision before public launch (get legal review)
+
+## Roadmap
+
+Front-end redesign and back-end optimization are planned with the owner before any code. Later ideas (each needs its own brief): saved-researcher notes and status, cold-email helper, researcher accounts, a shared rate-limit and cache store once deployed with real traffic. Known test gaps: blocked-host retry on Find, missing MapTiler key behavior, a console allow-list for WebGL GPU-stall warnings.

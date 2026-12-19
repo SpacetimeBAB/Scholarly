@@ -1,17 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '../../../lib/supabase/server-client';
+import { getAuthUser } from '../auth/get-user';
 import { checkRateLimit } from '../rate-limit';
 
 export async function requireApiUser(key: string, limit = 24) {
   const supabase = await createSupabaseServerClient();
-  let user = null;
-  try {
-    const claimsResult = await supabase.auth.getClaims();
-    user = claimsResult.data?.claims?.sub ? { id: claimsResult.data.claims.sub } : null;
-  } catch {
-    user = null;
-  }
-  if (!user) user = (await supabase.auth.getUser()).data.user;
+  const user = await getAuthUser(supabase);
   if (!user) return { supabase, user: null, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   if (!checkRateLimit(`api:${key}:${user.id}`, limit)) {
     return { supabase, user, response: NextResponse.json({ error: 'Too many requests.' }, { status: 429 }) };

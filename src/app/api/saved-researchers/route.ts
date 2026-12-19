@@ -2,10 +2,13 @@ import { NextResponse } from 'next/server';
 import { getSavedResearchers, type SavedResearcherRow } from '../../../lib/recommendations/saved-researchers';
 import { requireApiUser } from '../../../lib/api/guard';
 import { OpenAlexError } from '../../../lib/openalex/client';
+import { createRequestTiming } from '../../../lib/api/timing';
 
 export async function GET(request: Request) {
+  const timing = createRequestTiming('saved-researchers');
   try {
     const auth = await requireApiUser('saved-researchers');
+    timing.mark('auth');
     if (auth.response) return auth.response;
     const { supabase, user } = auth;
     const cursor = new URL(request.url).searchParams.get('cursor');
@@ -24,6 +27,7 @@ export async function GET(request: Request) {
       query = query.or(`saved_at.lt.${cursorSavedAt},and(saved_at.eq.${cursorSavedAt},researcher_id.lt.${cursorResearcherId})`);
     }
     const { data, error } = await query;
+    timing.mark('db');
     if (error) return NextResponse.json({ error: 'Unable to load saved researchers.', researchers: [] }, { status: 500 });
     const page = (data ?? []).slice(0, 50) as Array<Pick<SavedResearcherRow, 'researcher_id' | 'name' | 'institution_name' | 'saved_at'>>;
     const validIds = page.map((item) => item.researcher_id).filter((id) => /^A\d+$/.test(id));
@@ -31,6 +35,7 @@ export async function GET(request: Request) {
     let degraded = false;
     try {
       mappedData = await getSavedResearchers(validIds);
+      timing.mark('openalex');
     } catch (error) {
       if (error instanceof OpenAlexError) {
         degraded = true;
@@ -46,11 +51,11 @@ export async function GET(request: Request) {
       ...(degraded ? { degraded: true } : {}),
     }));
     const last = page.at(-1);
-    return NextResponse.json({
+    return timing.finish(NextResponse.json({
       researchers,
       degraded,
       nextCursor: data && data.length > 50 && last ? `${last.saved_at}|${last.researcher_id}` : null,
-    });
+    }));
   } catch {
     return NextResponse.json({ error: 'Unable to load saved researchers.', researchers: [] }, { status: 500 });
   }

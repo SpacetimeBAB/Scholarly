@@ -5,9 +5,9 @@ test.describe.configure({ mode: 'serial' });
 
 test('debug gate is disabled in production', () => {
   const original = process.env.NODE_ENV;
-  Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', configurable: true, writable: true });
+  Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', configurable: true, enumerable: true, writable: true });
   expect(debugEnabled('1')).toBe(false);
-  Object.defineProperty(process.env, 'NODE_ENV', { value: original, configurable: true, writable: true });
+  Object.defineProperty(process.env, 'NODE_ENV', { value: original, configurable: true, enumerable: true, writable: true });
 });
 
 test('unauthenticated API requests return JSON 401', async ({ playwright }) => {
