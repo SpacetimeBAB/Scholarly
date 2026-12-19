@@ -1,0 +1,186 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+type ResearchInterest = {
+  Row: {
+    id: string;
+    slug: string;
+    label: string;
+    image_url: string | null;
+    sort_order: number;
+    created_at: string;
+  };
+  Insert: {
+    id?: string;
+    slug: string;
+    label: string;
+    image_url?: string | null;
+    sort_order?: number;
+    created_at?: string;
+  };
+  Update: {
+    id?: string;
+    slug?: string;
+    label?: string;
+    image_url?: string | null;
+    sort_order?: number;
+    created_at?: string;
+  };
+  Relationships: [];
+};
+
+type Profile = {
+  Row: {
+    id: string;
+    name: string | null;
+    active_interest_id: string | null;
+    custom_interest: string | null;
+    has_completed_onboarding: boolean;
+    location_geohash: string | null;
+    location_label: string | null;
+    location_consent_at: string | null;
+    radius_km: number | null;
+    created_at: string;
+    updated_at: string;
+  };
+  Insert: {
+    id: string;
+    name?: string | null;
+    active_interest_id?: string | null;
+    custom_interest?: string | null;
+    has_completed_onboarding?: boolean;
+    location_geohash?: string | null;
+    location_label?: string | null;
+    location_consent_at?: string | null;
+    radius_km?: number | null;
+    created_at?: string;
+    updated_at?: string;
+  };
+  Update: {
+    id?: string;
+    name?: string | null;
+    active_interest_id?: string | null;
+    custom_interest?: string | null;
+    has_completed_onboarding?: boolean;
+    location_geohash?: string | null;
+    location_label?: string | null;
+    location_consent_at?: string | null;
+    radius_km?: number | null;
+    created_at?: string;
+    updated_at?: string;
+  };
+  Relationships: [];
+};
+
+type UserInterest = {
+  Row: {
+    id: string;
+    user_id: string;
+    interest_id: string | null;
+    custom_label: string | null;
+    created_at: string;
+  };
+  Insert: {
+    id?: string;
+    user_id: string;
+    interest_id?: string | null;
+    custom_label?: string | null;
+    created_at?: string;
+  };
+  Update: {
+    id?: string;
+    user_id?: string;
+    interest_id?: string | null;
+    custom_label?: string | null;
+    created_at?: string;
+  };
+  Relationships: [];
+};
+
+type SavedPaper = {
+  Row: {
+    id: string;
+    user_id: string;
+    openalex_id: string;
+    title: string;
+    url: string;
+    authors: string | null;
+    publication_year: number | null;
+    venue: string | null;
+    links: Record<string, string>;
+    created_at: string;
+  };
+  Insert: {
+    id?: string;
+    user_id: string;
+    openalex_id: string;
+    title: string;
+    url: string;
+    authors?: string | null;
+    publication_year?: number | null;
+    venue?: string | null;
+    links?: Record<string, string>;
+    created_at?: string;
+  };
+  Update: {
+    id?: string;
+    user_id?: string;
+    openalex_id?: string;
+    title?: string;
+    url?: string;
+    authors?: string | null;
+    publication_year?: number | null;
+    venue?: string | null;
+    links?: Record<string, string>;
+    created_at?: string;
+  };
+  Relationships: [];
+};
+
+type SavedResearcher = {
+  Row: {
+    user_id: string;
+    researcher_id: string;
+    name: string;
+    institution_name: string;
+    saved_at: string;
+  };
+  Insert: {
+    user_id: string;
+    researcher_id: string;
+    name: string;
+    institution_name: string;
+    saved_at?: string;
+  };
+  Update: {
+    user_id?: string;
+    researcher_id?: string;
+    name?: string;
+    institution_name?: string;
+    saved_at?: string;
+  };
+  Relationships: [];
+};
+
+type RecentSearch = {
+  Row: { id: number; user_id: string; query: string; kind: 'paper' | 'topic' | 'researcher'; created_at: string };
+  Insert: { id?: number; user_id: string; query: string; kind: 'paper' | 'topic' | 'researcher'; created_at?: string };
+  Update: { id?: number; user_id?: string; query?: string; kind?: 'paper' | 'topic' | 'researcher'; created_at?: string };
+  Relationships: [];
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Profile;
+      research_interests: ResearchInterest;
+      user_interests: UserInterest;
+      saved_papers: SavedPaper;
+      saved_researchers: SavedResearcher;
+      recent_searches: RecentSearch;
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
