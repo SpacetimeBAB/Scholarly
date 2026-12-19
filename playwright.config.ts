@@ -27,13 +27,19 @@ export default defineConfig({
     storageState: '.auth/user.json',
     trace: 'retain-on-failure',
   },
-  webServer: {
+  // UNIT_ONLY=1 runs just the pure-logic specs without needing the dev server or Supabase credentials.
+  webServer: process.env.UNIT_ONLY ? undefined : {
     command: 'npm run dev',
     url: 'http://localhost:3000',
     reuseExistingServer: true,
     timeout: 120_000,
   },
   projects: [
+    {
+      name: 'unit',
+      testMatch: /local-store\.spec\.ts/,
+      use: { storageState: { cookies: [], origins: [] } },
+    },
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,

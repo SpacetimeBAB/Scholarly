@@ -8,7 +8,7 @@ import type { ResolvedLocation } from '../../../lib/recommendations/location';
 import { resolvePlaceId } from '../../../lib/places';
 import { nearestPlaceLabel } from '../../../lib/places';
 import { debugEnabled, fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
-import { isAllowedOrigin, isValidGeohash, requireApiUser } from '../../../lib/api/guard';
+import { isAllowedOrigin, isValidGeohash, requireApiAccess, requireApiUser } from '../../../lib/api/guard';
 import { createRequestTiming } from '../../../lib/api/timing';
 
 export const maxDuration = 30;
@@ -347,7 +347,7 @@ function getDerivedRecommendations(
 
 export async function POST(request: NextRequest) {
   const timing = createRequestTiming('recommendations');
-  const auth = await requireApiUser('recommendations');
+  const auth = await requireApiAccess('recommendations');
   timing.mark('auth');
   if (auth.response) return auth.response;
   const { supabase, user } = auth;
@@ -399,11 +399,12 @@ export async function POST(request: NextRequest) {
   }
 
   const storedGeohash = userLocation.geohash;
-  const { data: profile } = await supabase
+  // Logged-out (local-only) callers have no profile row: their interest arrives as `topic` and nothing is persisted.
+  const { data: profile } = user ? await supabase
     .from('profiles')
     .select('custom_interest, active_interest_id, research_interests:active_interest_id(slug)')
     .eq('id', user.id)
-    .single();
+    .single() : { data: null };
   timing.mark('db');
 
   const joinedInterest = Array.isArray(profile?.research_interests) ? profile.research_interests[0] : profile?.research_interests;
@@ -499,7 +500,7 @@ export async function POST(request: NextRequest) {
     radiusKm,
   ).slice(0, 20);
 
-  const { error: updateError } = body.persist === true ? await supabase
+  const { error: updateError } = body.persist === true && user ? await supabase
     .from('profiles')
     .update({
       location_geohash: storedGeohash,

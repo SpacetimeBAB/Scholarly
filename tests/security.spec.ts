@@ -10,15 +10,25 @@ test('debug gate is disabled in production', () => {
   Object.defineProperty(process.env, 'NODE_ENV', { value: original, configurable: true, enumerable: true, writable: true });
 });
 
-test('unauthenticated API requests return JSON 401', async ({ playwright }) => {
+test('unauthenticated requests to personal API routes return JSON 401', async ({ playwright }) => {
   const request = await playwright.request.newContext({ storageState: { cookies: [], origins: [] } });
-  const routes = ['/api/places?q=mi', '/api/papers?search=cosmology', '/api/recommendations', '/api/saved-researchers', '/api/researchers/A5031491881'];
+  // Personal data stays account-only; the research read endpoints are open for local-only mode (see next test).
+  const routes = ['/api/saved-researchers', '/api/saved-papers/enrich'];
   for (const route of routes) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(401);
     expect(response.headers()['content-type']).toContain('application/json');
     expect(await response.json()).toEqual({ error: 'Unauthorized' });
   }
+  await request.dispose();
+});
+
+test('research read endpoints work logged out (local-only mode) but still validate input', async ({ playwright }) => {
+  const request = await playwright.request.newContext({ storageState: { cookies: [], origins: [] } });
+  const tooShort = await request.get('/api/papers?search=a');
+  expect(tooShort.status()).toBe(400);
+  const badPlace = await request.get('/api/places?q=a');
+  expect(badPlace.status()).toBe(400);
   await request.dispose();
 });
 

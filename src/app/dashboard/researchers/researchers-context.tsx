@@ -11,6 +11,18 @@ import {
 import type { ResearcherSummary } from '../../../lib/recommendations/types';
 import { normalizeTopic } from '../../../lib/recommendations/matching';
 import { decodeGeohash } from '../../../lib/recommendations/geohash';
+import { currentUserId } from '../../../lib/data/library';
+import { updateLocalState } from '../../../lib/local/store';
+
+// Local-only mode: keep location/radius in the browser store (logged-in users are saved server-side by the API).
+async function mirrorToLocal(change: { location?: { geohash: string; label: string } | null; radiusKm?: number }) {
+  if (await currentUserId()) return;
+  updateLocalState((state) => ({
+    ...state,
+    ...(change.location !== undefined ? { location: change.location } : {}),
+    ...(change.radiusKm !== undefined ? { radiusKm: change.radiusKm } : {}),
+  }));
+}
 
 type Location = { geohash: string; label: string; source: string };
 type LocationCenter = { latitude: number; longitude: number };
@@ -109,6 +121,7 @@ export function ResearchersProvider({ children, loadRecommendations = true }: { 
     if (radiusTimer.current) window.clearTimeout(radiusTimer.current);
     radiusTimer.current = window.setTimeout(() => {
       queryClient.setQueryData<DashboardProfile | null>(['profile'], (profile) => profile && { ...profile, radius_km: radius });
+      void mirrorToLocal({ radiusKm: radius });
     }, 400);
   }, [queryClient]);
 
@@ -118,6 +131,7 @@ export function ResearchersProvider({ children, loadRecommendations = true }: { 
       location_geohash: location?.geohash ?? null,
       location_label: location?.label ?? null,
     });
+    void mirrorToLocal({ location: location ? { geohash: location.geohash, label: location.label } : null });
   }, [queryClient]);
 
   const postLocation = useCallback(async (body: Record<string, unknown>) => {
@@ -194,6 +208,7 @@ export function ResearchersProvider({ children, loadRecommendations = true }: { 
   }, [postLocation, radiusKm]);
 
   const removeLocation = useCallback(async () => {
+    if (!(await currentUserId())) { updateLocation(null); return; }
     const response = await fetch('/api/recommendations', { method: 'DELETE' });
     if (response.ok) updateLocation(null);
   }, [updateLocation]);

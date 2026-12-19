@@ -5,7 +5,7 @@ import styles from '../dashboard.module.css';
 import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSavedPapers } from '../dashboard-data';
-import { getSupabaseClient } from '../../../../lib/supabase/client';
+import { unsavePaper } from '../../../lib/data/library';
 import { useSearchParams } from 'next/navigation';
 import { PaperCard } from '../PaperSearch';
 import type { Paper } from '../../../lib/papers/mapper';
@@ -20,8 +20,7 @@ function SavedPapersView() {
   const { data: papers, isLoading, error, enrichmentFailed, retryEnrichment, enrichingIds } = useSavedPapers();
   const queryClient = useQueryClient();
   async function unsave(id: string) {
-    const supabase = getSupabaseClient();
-    const { error: deleteError } = await supabase.from('saved_papers').delete().eq('id', id);
+    const { error: deleteError } = await unsavePaper(id);
     if (deleteError) return;
     queryClient.setQueryData(['saved-papers'], (current: typeof papers) => (current ?? []).filter((paper) => paper.id !== id));
     await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });

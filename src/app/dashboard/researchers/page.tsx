@@ -5,7 +5,7 @@ import styles from '../dashboard.module.css';
 import type { ResearcherSummary } from '../../../lib/recommendations/types';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { getSupabaseClient } from '../../../../lib/supabase/client';
+import { addRecentSearch, saveResearcher, unsaveResearcher } from '../../../lib/data/library';
 import Modal from '../../../components/Modal';
 import { useQueryClient } from '@tanstack/react-query';
 import { useDashboardSummary, useResearcherDetail, useSavedResearchers } from '../dashboard-data';
@@ -29,10 +29,7 @@ function SavedResearchersView() {
   const { state, setSelected } = useResearchers();
   const queryClient = useQueryClient();
   async function unsave(researcherId: string) {
-    const supabase = getSupabaseClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { error: deleteError } = await supabase.from('saved_researchers').delete().eq('user_id', user.id).eq('researcher_id', researcherId);
+    const { error: deleteError } = await unsaveResearcher(researcherId);
     if (deleteError) return;
     queryClient.setQueryData(['saved-researchers'], (current: typeof researchers) => (current ?? []).filter((item) => item.researcher_id !== researcherId));
     await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
@@ -110,14 +107,7 @@ function ResearchersWorkspace() {
     const normalized = topic.trim().replace(/\s+/g, ' ');
     if (normalized.length < 2 || normalized.length > 100) return;
     await setSearchTopic(normalized);
-    const supabase = getSupabaseClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
-      await supabase.from('recent_searches').upsert(
-        { user_id: user.id, kind: 'topic', query: normalized, created_at: new Date().toISOString() },
-        { onConflict: 'user_id,kind,query' },
-      );
-    }
+    await addRecentSearch('topic', normalized);
     setTopicInput('');
   }
   return <main className={`${styles.home} ${styles.researchersPage}`}>
@@ -178,14 +168,11 @@ function ResearcherDetail({ researcher, onBack }: { researcher: ResearcherSummar
   const saved = savedResearchers.some((item) => item.researcher_id === researcher.id);
   const [saveError, setSaveError] = useState('');
   async function toggleSaved() {
-    const supabase = getSupabaseClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
     const result = saved
-      ? await supabase.from('saved_researchers').delete().eq('user_id', user.id).eq('researcher_id', researcher.id)
-      : await supabase.from('saved_researchers').insert({ user_id: user.id, researcher_id: researcher.id, name: researcher.name, institution_name: researcher.institution.name });
+      ? await unsaveResearcher(researcher.id)
+      : await saveResearcher({ researcher_id: researcher.id, name: researcher.name, institution_name: researcher.institution.name });
     if (result.error) {
-      setSaveError(result.error.code === 'SC200' ? 'You can save up to 200 items. Remove one before saving another.' : 'Unable to update this saved researcher.');
+      setSaveError(result.error);
       return;
     }
     setSaveError('');

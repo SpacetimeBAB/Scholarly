@@ -3,6 +3,9 @@ import { getAuthUser } from './lib/auth/get-user';
 import { buildCsp } from './lib/security/csp';
 import { createClient } from './utils/supabase/middleware';
 
+// Research endpoints and screens that work without an account (local-only mode). Saved-* and anything personal stay gated.
+const PUBLIC_API = [/^\/api\/recommendations$/, /^\/api\/papers$/, /^\/api\/places$/, /^\/api\/researchers\/[^/]+$/];
+
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const csp = buildCsp({
@@ -17,11 +20,9 @@ export async function proxy(request: NextRequest) {
   const user = await getAuthUser(supabase);
 
   let finalResponse = response;
-  if (!user && request.nextUrl.pathname.startsWith('/api/')) {
+  if (!user && request.nextUrl.pathname.startsWith('/api/') && !PUBLIC_API.some((re) => re.test(request.nextUrl.pathname))) {
     finalResponse = NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  } else if (!user && (request.nextUrl.pathname === '/dashboard' ||
-    request.nextUrl.pathname.startsWith('/dashboard/') ||
-    request.nextUrl.pathname.startsWith('/login/signup-interests/'))) {
+  } else if (!user && request.nextUrl.pathname.startsWith('/login/signup-interests/')) {
     finalResponse = NextResponse.redirect(new URL('/', request.url));
   } else if (!user) {
     finalResponse = response;

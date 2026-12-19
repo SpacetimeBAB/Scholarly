@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { mapWork, type Work } from '../../../../lib/papers/mapper';
 import { OPENALEX_API, fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
-import { requireApiUser } from '../../../../lib/api/guard';
+import { requireApiAccess } from '../../../../lib/api/guard';
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiUser('researcher-detail');
+  const auth = await requireApiAccess('researcher-detail');
   if (auth.response) return auth.response;
   const { id } = await params;
   if (!/^A\d+$/.test(id)) return NextResponse.json({ error: 'Invalid researcher id.' }, { status: 400 });

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useDashboardProfile, useDashboardSummary, useRecommendations } from './dashboard-data';
-import { getSupabaseClient } from '../../../lib/supabase/client';
+import { clearRecentSearches as clearSearchTrail } from '../../lib/data/library';
 import { useQueryClient } from '@tanstack/react-query';
 import styles from './dashboard.module.css';
 
@@ -16,10 +16,7 @@ export default function Dashboard() {
   const error = profileQuery.error || summaryQuery.error || recommendationsQuery.error;
   const queryClient = useQueryClient();
   async function clearRecentSearches() {
-    const supabase = getSupabaseClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { error: clearError } = await supabase.from('recent_searches').delete().eq('user_id', user.id);
+    const { error: clearError } = await clearSearchTrail();
     if (!clearError) await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
   }
 

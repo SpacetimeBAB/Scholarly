@@ -10,6 +10,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import type { Paper, PaperLinks } from '../../lib/papers/mapper';
+import { getLocalSnapshot, subscribeLocal } from '../../lib/local/store';
+import { migrateLocalToAccount } from '../../lib/data/sync';
 
 export type DashboardProfile = {
   name: string | null;
@@ -45,10 +47,24 @@ const queryClient = new QueryClient({
   },
 });
 
+// Local-only mode: build the dashboard profile from this browser's saved interest, location and radius.
+function localProfile(): DashboardProfile {
+  const local = getLocalSnapshot();
+  return {
+    name: null,
+    active_interest_id: null,
+    custom_interest: local.activeArea,
+    interestLabel: local.activeArea ?? 'Choose an interest',
+    location_geohash: local.location?.geohash ?? null,
+    location_label: local.location?.label ?? null,
+    radius_km: local.radiusKm,
+  };
+}
+
 async function fetchProfile(): Promise<DashboardProfile | null> {
   const supabase = getSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+  if (!user) return localProfile();
   const { data: profile, error } = await supabase
     .from('profiles')
     .select('name, active_interest_id, custom_interest, location_geohash, location_label, radius_km')
@@ -70,7 +86,10 @@ async function fetchProfile(): Promise<DashboardProfile | null> {
 async function fetchSummary(): Promise<DashboardSummary> {
   const supabase = getSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { savedPaperCount: 0, savedResearcherCount: 0, recentSearches: [] };
+  if (!user) {
+    const local = getLocalSnapshot();
+    return { savedPaperCount: local.savedPapers.length, savedResearcherCount: local.savedResearchers.length, recentSearches: local.recentSearches };
+  }
   const [{ count: savedPaperCount }, { count: savedResearcherCount }, { data: searches }] = await Promise.all([
     supabase.from('saved_papers').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
     supabase.from('saved_researchers').select('researcher_id', { count: 'exact', head: true }).eq('user_id', user.id),
@@ -89,8 +108,14 @@ async function fetchSummary(): Promise<DashboardSummary> {
   };
 }
 
+// Logged-out callers have no server profile, so their interest travels as the topic.
+function localTopic(interest: string): string | null {
+  const local = getLocalSnapshot().activeArea;
+  return local && interest === local ? local : null;
+}
+
 async function fetchRecommendations(
-  _interest: string,
+  interest: string,
   geohash: string,
   radiusKm: number,
   topic?: string | null,
@@ -98,7 +123,7 @@ async function fetchRecommendations(
   const response = await fetch('/api/recommendations', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ geohash, radiusKm, consent: true, persist: false, ...(topic ? { topic } : {}) }),
+    body: JSON.stringify({ geohash, radiusKm, consent: true, persist: false, ...(topic ?? localTopic(interest) ? { topic: topic ?? localTopic(interest) } : {}) }),
   });
   const data = await response.json() as RecommendationsResponse;
   if (!response.ok) throw new Error('Research data is temporarily unavailable.');
@@ -121,6 +146,10 @@ export function useSavedResearchers() {
   return useQuery({
     queryKey: ['saved-researchers'],
     queryFn: async (): Promise<SavedResearcher[]> => {
+      const { data: { user } } = await getSupabaseClient().auth.getUser();
+      if (!user) {
+        return getLocalSnapshot().savedResearchers.map((item) => ({ researcher_id: item.researcher_id, name: item.name, institution_name: item.institution_name, saved_at: item.savedAt, researcher: null }));
+      }
       const all: SavedResearcher[] = [];
       let cursor: string | null = null;
       do {
@@ -143,7 +172,9 @@ export function useSavedPapers() {
     queryFn: async (): Promise<SavedPaper[]> => {
       const supabase = getSupabaseClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return [];
+      if (!user) {
+        return getLocalSnapshot().savedPapers.map((paper) => ({ id: paper.openalex_id, openalex_id: paper.openalex_id, title: paper.title, url: paper.url, authors: paper.authors, publication_year: paper.publication_year, venue: paper.venue }));
+      }
       const { data, error } = await supabase
         .from('saved_papers')
         .select('id, openalex_id, title, url, authors, publication_year, venue, links')
@@ -274,7 +305,22 @@ function AuthCacheReset() {
     const { data: subscription } = getSupabaseClient().auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') client.clear();
     });
-    return () => subscription.subscription.unsubscribe();
+    // Signed in with leftover local-only data (saved while logged out)? Copy it to the account, then refresh views.
+    const local = getLocalSnapshot();
+    if (local.savedPapers.length || local.savedResearchers.length || local.activeArea || local.location) {
+      void migrateLocalToAccount().then((result) => {
+        if (result.errors.length) console.error('Scholarly: could not sync local data to your account', result.errors);
+        else void client.invalidateQueries();
+      });
+    }
+    // Local-only mode: refresh cached views whenever the browser store changes.
+    const stopLocal = subscribeLocal(() => {
+      void client.invalidateQueries({ queryKey: ['profile'] });
+      void client.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      void client.invalidateQueries({ queryKey: ['saved-researchers'] });
+      void client.invalidateQueries({ queryKey: ['saved-papers'] });
+    });
+    return () => { subscription.subscription.unsubscribe(); stopLocal(); };
   }, [client]);
   return null;
 }

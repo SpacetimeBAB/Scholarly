@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
+import { addRecentSearch, savePaper, unsavePaper } from '../../lib/data/library';
+import { getLocalSnapshot } from '../../lib/local/store';
 import { useQueryClient } from '@tanstack/react-query';
 import styles from './dashboard.module.css';
 import type { Paper } from '../../lib/papers/mapper';
@@ -37,7 +39,11 @@ export default function PaperSearch() {
   useEffect(() => {
     const supabase = getSupabaseClient();
     supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return;
+      if (!user) {
+        // Local-only mode: saved papers come from this browser.
+        setSaved(new Map(getLocalSnapshot().savedPapers.map((paper) => [paper.openalex_id, { id: paper.openalex_id, ...paper }])));
+        return;
+      }
       const { data } = await supabase.from('saved_papers').select('id, openalex_id, title, url, authors, publication_year, venue, links').eq('user_id', user.id).order('created_at', { ascending: false }).limit(200);
       setSaved(new Map((data ?? []).map((paper) => [paper.openalex_id, paper])));
     });
@@ -55,20 +61,17 @@ export default function PaperSearch() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`/api/papers?search=${encodeURIComponent(value)}&page=${page}`, { signal: controller.current.signal });
+      const localInterest = getLocalSnapshot().activeArea; // sent only when logged out; the server uses the profile otherwise
+      const response = await fetch(`/api/papers?search=${encodeURIComponent(value)}&page=${page}${localInterest ? `&interest=${encodeURIComponent(localInterest)}` : ''}`, { signal: controller.current.signal });
       if (!response.ok) throw new Error('Search failed');
       const data = await response.json();
       if (currentRequest === requestId.current) {
         setResults((current) => rankPapers(page === 1 ? data.results ?? [] : [...current, ...(data.results ?? [])], tunedRef.current));
         setShownCount((currentCount) => page === 1 ? 5 : currentCount);
       }
-      const supabase = getSupabaseClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { error: recentSearchError } = await supabase.from('recent_searches').upsert({ user_id: user.id, kind: 'paper', query: value.slice(0, 100), created_at: new Date().toISOString() }, { onConflict: 'user_id,kind,query' });
-        if (recentSearchError) setError('Unable to save this search.');
-        else await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
-      }
+      const recent = await addRecentSearch('paper', value);
+      if (recent.error) setError(recent.error);
+      else await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
     } catch (caught) {
       if ((caught as Error).name !== 'AbortError') setError('Unable to search papers right now.');
     } finally {
@@ -96,14 +99,13 @@ export default function PaperSearch() {
   }
 
   async function toggleSaved(paper: Paper) {
-    const supabase = getSupabaseClient();
     const existing = saved.get(paper.id);
     if (existing) {
       setSaved((current) => { const next = new Map(current); next.delete(paper.id); return next; });
-      const { error: deleteError } = await supabase.from('saved_papers').delete().eq('id', existing.id);
+      const { error: deleteError } = await unsavePaper(existing.id);
       if (deleteError) {
         setSaved((current) => new Map(current).set(paper.id, existing));
-        setError('Unable to remove this paper.');
+        setError(deleteError);
       }
       else {
         await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
@@ -111,17 +113,15 @@ export default function PaperSearch() {
       }
       return;
     }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
     const pending: SavedPaper = { id: `pending-${paper.id}`, openalex_id: paper.id, title: paper.title, url: paper.links.publisher || paper.links.arxiv || paper.links.pdf || `https://openalex.org/${paper.id.split('/').pop()}`, authors: paper.authors, publication_year: paper.year, venue: paper.topic ?? null, links: paper.links };
     setSaved((current) => new Map(current).set(paper.id, pending));
-    const { data, error: insertError } = await supabase.from('saved_papers').insert({ user_id: user.id, openalex_id: paper.id, title: paper.title, url: pending.url, authors: paper.authors, publication_year: paper.year, venue: paper.topic ?? null, links: paper.links }).select('id, openalex_id, title, url, authors, publication_year, venue, links').single();
-    if (insertError || !data) {
+    const { row, error: insertError } = await savePaper({ openalex_id: paper.id, title: paper.title, url: pending.url, authors: paper.authors, publication_year: paper.year, venue: paper.topic ?? null, links: paper.links });
+    if (insertError || !row) {
       setSaved((current) => { const next = new Map(current); next.delete(paper.id); return next; });
-      setError(insertError?.code === 'SC200' ? 'You can save up to 200 items. Remove one before saving another.' : 'Unable to save this paper.');
+      setError(insertError ?? 'Unable to save this paper.');
       return;
     }
-    setSaved((current) => new Map(current).set(paper.id, data));
+    setSaved((current) => new Map(current).set(paper.id, row));
     await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
     await queryClient.invalidateQueries({ queryKey: ['saved-papers'] });
   }

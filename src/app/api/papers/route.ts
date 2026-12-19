@@ -3,7 +3,7 @@ import { interestKeywords } from '../../../lib/recommendations/matching';
 import { mapWork, type Work } from '../../../lib/papers/mapper';
 import { PAPERS_CONFIG, PAPERS_VERSION, rankPapers } from '../../../lib/papers/ranking';
 import { fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
-import { isValidPage, requireApiUser } from '../../../lib/api/guard';
+import { isValidPage, requireApiAccess } from '../../../lib/api/guard';
 import { createRequestTiming } from '../../../lib/api/timing';
 
 export const maxDuration = 30;
@@ -11,7 +11,7 @@ export const maxDuration = 30;
 export async function GET(request: NextRequest) {
   const timing = createRequestTiming('papers');
   try {
-    const auth = await requireApiUser('papers');
+    const auth = await requireApiAccess('papers');
     timing.mark('auth');
     if (auth.response) return auth.response;
     const { supabase, user } = auth;
@@ -20,7 +20,10 @@ export async function GET(request: NextRequest) {
     if (!isValidPage(pageParam)) return NextResponse.json({ error: 'Page is invalid.' }, { status: 400 });
     const page = Math.max(1, Math.min(4, Number(pageParam ?? '1')));
     if (query.length < 2 || query.length > 100) return NextResponse.json({ error: 'Search query is invalid.' }, { status: 400 });
-    const profileResult = await supabase.from('profiles').select('custom_interest, active_interest_id, research_interests:active_interest_id(label, slug)').eq('id', user.id).maybeSingle();
+    // Logged in: use the saved interest. Logged out (local mode): the browser sends its interest as ?interest=.
+    const profileResult = user
+      ? await supabase.from('profiles').select('custom_interest, active_interest_id, research_interests:active_interest_id(label, slug)').eq('id', user.id).maybeSingle()
+      : { data: { custom_interest: (request.nextUrl.searchParams.get('interest') ?? '').trim().slice(0, 100), active_interest_id: null, research_interests: null } };
     timing.mark('db');
     let interest = profileResult.data?.custom_interest ?? '';
     const joinedInterest = Array.isArray(profileResult.data?.research_interests) ? profileResult.data.research_interests[0] : profileResult.data?.research_interests;
