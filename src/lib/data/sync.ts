@@ -2,7 +2,7 @@
 
 // Sync: copies what a visitor did in local-only mode into their account right after they log in.
 import { getSupabaseClient } from '../../../lib/supabase/client';
-import { clearLocalState, getLocalSnapshot } from '../local/store';
+import { getLocalSnapshot, updateLocalState } from '../local/store';
 
 export type SyncResult = { papers: number; researchers: number; profileUpdated: boolean; errors: string[] };
 
@@ -48,6 +48,7 @@ export async function migrateLocalToAccount(): Promise<SyncResult> {
     if (error) result.errors.push(`Profile: ${error.message}`);
     else result.profileUpdated = true;
   }
-  if (!result.errors.length) clearLocalState();
+  // Remove only what was uploaded; keep progress, areas and AI usage (they drive the homepage and daily limit).
+  if (!result.errors.length) updateLocalState((state) => ({ ...state, savedPapers: [], savedResearchers: [], recentSearches: [], location: null, activeArea: state.activeArea }));
   return result;
 }
