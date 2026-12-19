@@ -38,3 +38,9 @@ Professor accounts / "scientist LinkedIn".
 - Papers: embed open-access PDFs in an in-site reader; paywalled = abstract + link. (Sci-Hub style sources: owner wants to discuss later; NOT now, and legal risk to be discussed.)
 - About: use public/images/Jeremias-Branger.png; story text placeholders for now.
 - Logo: keep public/images/scholarly_trans.png until owner delivers the redesign.
+
+
+## Phase 1 status (built on main)
+Done: pill nav + Decipher effect (1A), Home hero + About placeholders (1B), local-first mode + sync on login + research-area switcher (1C), AI box with no provider connected + recommended reads + nearby research with "working on" (1D), People/Map switch + researcher recent papers (1E), in-site reader + foundational papers (1F), email composer with copy / mail app / Gmail send (1G).
+Not done / needs owner: researcher photos and websites (OpenAlex has neither; photos need a rights-checked source), logo/favicon redesign (old logo kept), Gmail send needs Google OAuth setup + Google verification, multi-area and progress sync to the account need a migration (Phase 2, awaiting approval), server-enforced daily AI limit needs a DB table (Phase 2), full Playwright e2e suite needs the Supabase test user (not run here).
+Verified here: tsc, eslint, `next build`, 21 unit tests (UNIT_ONLY=1 npx playwright test --project=unit), screenshots of logged-out pages. NOT verified: browser PDF viewer in the reader, live OpenAlex calls (sandbox cannot reach it), Supabase-backed flows.
