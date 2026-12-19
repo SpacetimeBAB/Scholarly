@@ -3,8 +3,8 @@
 import PaperSearch from '../PaperSearch';
 import styles from '../dashboard.module.css';
 import Link from 'next/link';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDashboardProfile, useSavedPapers } from '../dashboard-data';
+import { useQueryClient } from '@tanstack/react-query';
+import { useDashboardProfile, useFoundationalPapers, useSavedPapers } from '../dashboard-data';
 import { unsavePaper } from '../../../lib/data/library';
 import { useSearchParams } from 'next/navigation';
 import { PaperCard } from '../PaperSearch';
@@ -20,17 +20,7 @@ export default function PapersPage() {
 function FoundationalPapers() {
   const profile = useDashboardProfile().data;
   const interest = profile?.interestLabel && profile.interestLabel !== 'Choose an interest' ? profile.interestLabel : null;
-  const query = useQuery({
-    queryKey: ['foundational', interest],
-    enabled: Boolean(interest),
-    staleTime: 24 * 60 * 60 * 1000,
-    queryFn: async (): Promise<Paper[]> => {
-      const response = await fetch(`/api/papers/foundational?interest=${encodeURIComponent(interest as string)}`);
-      const data = await response.json() as { results?: Paper[]; error?: string };
-      if (!response.ok) throw new Error(data.error ?? 'Unable to load recommendations.');
-      return data.results ?? [];
-    },
-  });
+  const query = useFoundationalPapers(interest);
   if (!interest) return <p className={styles.muted}>Choose a research area above to see recommended foundational papers.</p>;
   return <section aria-label="Recommended foundational papers"><h2 className={styles.sectionTitle}>Recommended foundational papers</h2>
     {query.isLoading && <p className={styles.muted}>Finding foundational papers...</p>}

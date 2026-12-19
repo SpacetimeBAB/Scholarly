@@ -913,3 +913,35 @@
   font-size: 20px;
   font-weight: 700;
 }
+
+/* People / Map slider switch on the Researchers page */
+.viewSwitch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.viewOn,
+.viewOff {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.viewOn { background: var(--navy); color: #fff; }
+.viewOff { background: transparent; color: var(--slate); }
+.viewOn:focus-visible, .viewOff:focus-visible { outline: 2px solid var(--teal-ink); outline-offset: 2px; }
+
+/* People view: one wide column (list on the left of the detail card on large screens) */
+.researcherLayoutSingle {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}

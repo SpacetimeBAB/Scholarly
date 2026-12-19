@@ -37,7 +37,7 @@ export default defineConfig({
   projects: [
     {
       name: 'unit',
-      testMatch: /(local-store|reader|hero-decipher)\.spec\.ts/,
+      testMatch: /(local-store|reader|hero-decipher|email-compose)\.spec\.ts/,
       use: { storageState: { cookies: [], origins: [] } },
     },
     {

@@ -45,7 +45,7 @@ test('saved location renders on reload and dashboard navigation without writes o
     }
   });
 
-  await page.goto('/dashboard/researchers');
+  await page.goto('/dashboard/researchers?view=map');
   await expectSavedLocation(page);
   await page.reload();
   await expectSavedLocation(page);
@@ -90,7 +90,7 @@ test('renders saved map data after a delayed style load', async ({ page }) => {
     await new Promise((resolve) => setTimeout(resolve, 4_000));
     await route.continue();
   });
-  await page.goto('/dashboard/researchers');
+  await page.goto('/dashboard/researchers?view=map');
   await expectSavedLocation(page);
   await page.reload();
   await expectSavedLocation(page);
@@ -111,7 +111,7 @@ test('location control gives phone users immediate and actionable feedback', asy
       window.setTimeout(() => success({ coords: { latitude: 25.7617, longitude: -80.1918 } } as GeolocationPosition), 500);
     };
   });
-  await page.goto('/dashboard/researchers');
+  await page.goto('/dashboard/researchers?view=map');
   const button = page.getByTestId('use-location');
   await button.tap();
   await expect(button).toHaveText('Finding you…');
@@ -125,7 +125,7 @@ test('reports denied, timed-out, and in-app browser location failures', async ({
   await page.addInitScript(() => {
     navigator.geolocation.getCurrentPosition = (_success, error) => error?.({ code: 1 } as GeolocationPositionError);
   });
-  await page.goto('/dashboard/researchers');
+  await page.goto('/dashboard/researchers?view=map');
   await page.getByTestId('use-location').click();
   await expect(page.getByTestId('location-error')).toContainText('Location permission is blocked');
   await expect(page.getByRole('button', { name: 'City or ZIP' })).toBeVisible();

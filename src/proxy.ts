@@ -4,7 +4,7 @@ import { buildCsp } from './lib/security/csp';
 import { createClient } from './utils/supabase/middleware';
 
 // Research endpoints and screens that work without an account (local-only mode). Saved-* and anything personal stay gated.
-const PUBLIC_API = [/^\/api\/recommendations$/, /^\/api\/papers$/, /^\/api\/places$/, /^\/api\/researchers\/[^/]+$/, /^\/api\/saved-papers\/enrich$/, /^\/api\/papers\/foundational$/, /^\/api\/papers\/W\d+(\/pdf)?$/i];
+const PUBLIC_API = [/^\/api\/assistant$/, /^\/api\/recommendations$/, /^\/api\/papers$/, /^\/api\/places$/, /^\/api\/researchers\/[^/]+$/, /^\/api\/saved-papers\/enrich$/, /^\/api\/papers\/foundational$/, /^\/api\/papers\/W\d+(\/pdf)?$/i];
 
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');

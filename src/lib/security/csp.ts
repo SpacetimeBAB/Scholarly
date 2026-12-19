@@ -14,6 +14,7 @@ export function buildCsp({ nonce, isDev, supabaseUrl, frameAncestors = "'none'",
     "'self'",
     supabaseOrigin,
     "https://api.maptiler.com",
+    "https://gmail.googleapis.com", // Gmail send (only when the student connects their own Gmail)
     ...(isDev ? ["ws://localhost:*"] : []),
   ];
 

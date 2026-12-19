@@ -286,6 +286,29 @@ export function useRecommendations(profile: DashboardProfile | null | undefined,
   });
 }
 
+// Most-cited ("foundational") papers for a research area; shared by the dashboard and the Papers page.
+export function useFoundationalPapers(interest: string | null) {
+  return useQuery({
+    queryKey: ['foundational', interest],
+    enabled: Boolean(interest),
+    staleTime: 24 * 60 * 60 * 1000,
+    queryFn: async (): Promise<Paper[]> => {
+      const response = await fetch(`/api/papers/foundational?interest=${encodeURIComponent(interest as string)}`);
+      const data = await response.json() as { results?: Paper[]; error?: string };
+      if (!response.ok) throw new Error(data.error ?? 'Unable to load recommendations.');
+      return data.results ?? [];
+    },
+  });
+}
+
+export type ResearcherDetailData = {
+  worksCount: number;
+  citedByCount: number;
+  hIndex: number | null;
+  recentPublications?: Array<{ id: string; title: string; year: number | null; venue?: string; citedBy: number }>;
+  topPublications?: Array<{ id: string; title: string; year: number | null; venue?: string; citedBy: number }>;
+};
+
 export function useResearcherDetail(id: string | null) {
   return useQuery({
     queryKey: ['researcher-detail', id],
@@ -293,7 +316,7 @@ export function useResearcherDetail(id: string | null) {
       const response = await fetch(`/api/researchers/${encodeURIComponent(id as string)}`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? 'Researcher details unavailable.');
-      return data as { worksCount: number; citedByCount: number; hIndex: number | null };
+      return data as ResearcherDetailData;
     },
     enabled: Boolean(id),
   });

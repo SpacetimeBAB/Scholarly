@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../lib/supabase/client';
 import Decipher from './Decipher';
 import styles from './PillNav.module.css';
@@ -29,6 +29,7 @@ export default function PillNav() {
   const inApp = pathname.startsWith('/dashboard');
   const items = inApp ? APP_ITEMS : PUBLIC_ITEMS;
   const listRef = useRef<HTMLUListElement>(null);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [pill, setPill] = useState<{ left: number; width: number } | null>(null);
   const activeIndex = items.findIndex((item) => item.match(pathname));
@@ -40,6 +41,14 @@ export default function PillNav() {
     setPill(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
   }, [target, items]);
 
+  // Knows whether to show "Log in" (local-only visitor) or "Sign out" (account).
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    void supabase.auth.getUser().then(({ data: { user } }) => setSignedIn(Boolean(user)));
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session?.user)));
+    return () => subscription.subscription.unsubscribe();
+  }, []);
+
   async function signOut() {
     await getSupabaseClient().auth.signOut();
     router.replace('/');
@@ -48,7 +57,7 @@ export default function PillNav() {
   return (
     <header className={styles.bar}>
       <Link href="/" className={styles.logo} aria-label="Scholarly home">
-        <Image src="/images/scholarly_trans.png" alt="" width={46} height={40} priority />
+        <Image src="/images/scholarly_trans.png" alt="" width={64} height={56} priority />
       </Link>
       <nav className={styles.pill} aria-label="Main navigation">
         {pill && <span className={styles.highlight} style={{ left: pill.left, width: pill.width }} aria-hidden="true" />}
@@ -70,7 +79,7 @@ export default function PillNav() {
           ))}
         </ul>
       </nav>
-      {inApp ? (
+      {signedIn ? (
         <button type="button" className={styles.cta} onClick={() => void signOut()}>Sign out</button>
       ) : (
         <Link href="/login/email-password" className={styles.cta}>Log in</Link>
