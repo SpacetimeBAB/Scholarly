@@ -5,8 +5,8 @@ Authoritative contract. If code and this file disagree, stop and ask which is ri
 ## 1. Product
 Scholarly connects high-school students with real research. A student picks a research interest and a coarse location, sees nearby researchers on a list and a map ranked by match and distance, opens details in place, saves them, and searches papers tuned to their interest. Tagline: "Where students become scholars."
 - Audience is teenagers: plain language, helpful empty and error states, privacy that feels safe, not scary.
-- The UI says "researchers" (one constant), never "professors": OpenAlex cannot confirm titles. Results are suggestions, not guaranteed opportunities.
-- Data comes from OpenAlex only. Never scrape faculty pages. Never show or store emails or phone numbers.
+- The UI says "researchers" by default (one constant). "Professors" is allowed where context makes it accurate (e.g. About copy, email composer). OpenAlex cannot confirm titles, so results are suggestions, not guaranteed opportunities.
+- Data comes from OpenAlex only (plus Wikipedia/Wikidata photos only when the license allows reuse, with attribution). Never scrape faculty pages. Never show or store researcher emails or phone numbers we did not get from the user: the email composer takes the recipient address typed by the student. Emails are sent only through the student's own Gmail sign-in, or copied/drafted locally.
 
 ## 2. Stack and conventions
 - Next.js App Router (TypeScript), Supabase (auth + Postgres + RLS), OpenAlex (server-side only), MapTiler + maplibre-gl 6 (worker copied to public/maplibre by postinstall), TanStack Query, Playwright. No new dependency unless a feature brief names it.
@@ -69,4 +69,4 @@ Pool of 25 per page (max 4 pages), cached 24h with PAPERS_VERSION in the key. Th
 - Below 900px Find uses List/Map tabs (map.resize() when shown); the dashboard sidebar becomes a bottom bar below 768px.
 
 ## 9. Out of scope for now
-Researcher accounts, messaging, embeddings, native app, custom map styling. Planned as separate briefs: saved-researcher notes and status, cold-email helper.
+Researcher accounts, messaging, embeddings, native app, custom map styling. Planned as separate briefs: saved-researcher notes and status. (Cold-email composer is now in scope: see docs/features/PLAN.md.)

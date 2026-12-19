@@ -13,17 +13,17 @@ Link out to other websites only when unavoidable.
 ## Navigation
 - Pill-shaped top nav. Public: `Home · About · Research`. In-app: `Dashboard · Researchers · Papers` + a `Log in` pill top-right, logo top-left.
 - Active item is a filled (blue/violet) pill highlight.
-- On hover over the nav, the menu slides/rapidly shifts (the scrambled words "rapidly change" back to the initial hero bar). **(?)** exact effect.
+- On hover over the nav, the menu slides/rapidly shifts (the scrambled words "rapidly change" back to the initial hero bar). Confirmed: applies site-wide, also as the loading effect (text rapidly "deciphers" while content appears).
 
 ## 1. Home (hero)
 - Concept: the page looks like a **scientific paper a student can't understand** — lines of scribbles/gibberish text, with only "Scholarly" (blue) and "Where students become scholars" readable.
 - Footer line: "Join us to understand all of this jargon".
 - Scroll/log-in/interaction effect: as the user logs in, sends emails, looks at papers, the words on the homescreen gradually become **decipherable** (random words become more relevant to their research field). Once a user has used the site enough, a message from the founder: *"You've learnt so much in this journey, us at Scholarly couldn't be prouder to be a stepping stone to such a future scientist."*
-- Needs: per-user "progress" signal (events: login, emails composed, papers opened) stored locally when logged out and in the DB when logged in. **(?)** thresholds/what counts.
+- Needs: per-user "progress" signal (events: login, emails composed, papers opened) stored locally when logged out and in the DB when logged in. Counts: account created, email sent via the app, several papers read. Founder message after sustained use (~2+ months with active usage).
 
 ## 2. About
 - Founder section: avatar, "Hey, I'm Jeremías Branger, an aspiring physics researcher, & here is why I began Scholarly."
-- Scroll down: past experiences and why each feature exists (local mailing, research scholarly (use of ISEF, etc.)). **(?)** photo + exact experience text to be supplied (never use owner photo without supplying one; placeholder meanwhile).
+- Scroll down: past experiences and why each feature exists (local mailing, research scholarly (use of ISEF, etc.)). Photo: public/images/Jeremias-Branger.png. Story text: placeholders for now.
 
 ## 3. Dashboard / Research (login optional, recommended)
 - **Not logged in:** everything saved on-device (localStorage). Personalized research field, professor contacts, etc. are only available when logged in (synced).
