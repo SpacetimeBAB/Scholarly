@@ -49,7 +49,7 @@ test('Saved views use their own data and controls', async ({ page }) => {
     await page.getByRole('button', { name: 'Back to results' }).click();
   }
 
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByTestId('saved-researcher-count')).toHaveText('3');
   const homeResearcherCount = Number(await page.getByTestId('saved-researcher-count').textContent());
   await page.getByRole('link', { name: 'Open saved researchers' }).click();
@@ -69,7 +69,7 @@ await expect(page.getByLabel('Map preview')).toHaveAttribute(
   await page.getByRole('button', { name: 'Back to results' }).click();
   expect(await page.getByLabel('Map preview').getAttribute('data-origin')).toBe(savedOrigin);
   const firstSavedResponseCount = savedResponses.length;
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await page.getByRole('link', { name: 'Open saved researchers' }).click();
   expect(openAlexBrowserRequests.length - firstSavedOpenAlexCount).toBe(0);
   expect(savedResponses.length - firstSavedResponseCount).toBe(0);
@@ -80,7 +80,7 @@ await expect(page.getByLabel('Map preview')).toHaveAttribute(
   const rowBeforeUnsave = page.locator('[data-testid="saved-researcher-row"]').first();
   await rowBeforeUnsave.getByRole('button', { name: 'Unsave' }).click();
   await expect(page.locator('[data-testid="saved-researcher-row"]')).toHaveCount(homeResearcherCount - 1);
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByTestId('saved-researcher-count')).toHaveText(String(homeResearcherCount - 1));
 
   await page.getByRole('link', { name: 'Open saved researchers' }).click();
@@ -127,13 +127,13 @@ await expect(page.getByLabel('Map preview')).toHaveAttribute(
   await page.getByRole('button', { name: 'Back to results' }).click();
 
   const query = 'recents regression';
-  await page.getByRole('link', { name: 'Search papers' }).click();
+  await page.getByRole('link', { name: 'Papers', exact: true }).click();
   await page.getByLabel('Search OpenAlex papers').fill(query);
   await expect(page.locator('.paperResults')).toBeVisible({ timeout: 30_000 });
   await page.getByLabel('Search OpenAlex papers').fill(query);
   await page.waitForTimeout(800);
   expect(deleteRequests).toHaveLength(0);
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await expect(page.locator('.searchTrail a').first()).toHaveText(query);
 
   console.log(JSON.stringify({ savedResponses, firstSavedOpenAlexCount, consoleErrors }));

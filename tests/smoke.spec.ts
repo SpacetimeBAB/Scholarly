@@ -34,7 +34,7 @@ test('authenticated dashboard and Find navigation smoke test', async ({ page }) 
   await page.goto('/dashboard');
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Find researchers' }).click();
+  await page.getByRole('link', { name: 'Researchers', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Find researchers' })).toBeVisible();
   await expect(page.locator('[class*="researcherList"] button').first()).toBeVisible({ timeout: 30_000 });
   expect(await page.locator('[class*="researcherList"] button').count()).toBeGreaterThan(0);
@@ -56,15 +56,15 @@ test('authenticated dashboard and Find navigation smoke test', async ({ page }) 
   await page.waitForTimeout(500);
   expect(recommendationRequests).toBe(0);
   await page.getByRole('button', { name: 'Back to results' }).click();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
   for (let visit = 0; visit < 5; visit += 1) {
-    await page.getByRole('link', { name: 'Find researchers' }).click();
+    await page.getByRole('link', { name: 'Researchers', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Find researchers' })).toBeVisible();
     await expect(page.locator('[class*="researcherList"] button').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('.maplibregl-canvas')).toBeVisible({ timeout: 30_000 });
     expect(await page.locator('.maplibregl-canvas').count()).toBe(1);
-    await page.getByRole('link', { name: 'Home', exact: true }).click();
+    await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
     await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
   }
   await page.waitForTimeout(500);

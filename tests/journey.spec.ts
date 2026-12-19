@@ -27,7 +27,7 @@ test('student journey from place selection to saved researcher', async ({ page }
   await page.locator('[data-researcher-id]').first().click();
   await expect(page.getByText('Last seen at')).toBeVisible();
   await page.getByRole('button', { name: 'Save researcher' }).click();
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await expect(page.getByTestId('saved-researcher-count')).toHaveText('1');
   await page.getByRole('link', { name: 'Open saved researchers' }).click();
   await expect(page.getByTestId('saved-researcher-row')).toHaveCount(1);

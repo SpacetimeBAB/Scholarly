@@ -50,12 +50,12 @@ test('saved location renders on reload and dashboard navigation without writes o
   await page.reload();
   await expectSavedLocation(page);
 
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   await page.getByRole('link', { name: 'Open saved researchers' }).click();
   await expectSavedLocation(page);
   await page.getByTestId('saved-view').getByRole('link', { name: 'Find researchers' }).click();
   await expectSavedLocation(page);
-  await page.getByRole('link', { name: 'Search papers' }).click();
+  await page.getByRole('link', { name: 'Papers', exact: true }).click();
   await page.locator('a[href="/dashboard/researchers"]').first().click();
   await expectSavedLocation(page);
 
@@ -94,8 +94,8 @@ test('renders saved map data after a delayed style load', async ({ page }) => {
   await expectSavedLocation(page);
   await page.reload();
   await expectSavedLocation(page);
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByRole('link', { name: 'Find researchers' }).click();
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
+  await page.getByRole('link', { name: 'Researchers', exact: true }).click();
   await expectSavedLocation(page);
 });
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import Navigation from '@/components/Navigation';
+import PillNav from '@/components/PillNav';
 import styles from './page.module.css';
 
 export default function Home() {
@@ -65,7 +65,7 @@ export default function Home() {
 
   return (
     <>
-      <Navigation />
+      <PillNav />
       <div className={styles.entrance}>
         <h1 ref={heroTitleRef} className={styles.heroTitle}>
           Scholarly
