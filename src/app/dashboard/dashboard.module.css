@@ -906,3 +906,10 @@
     padding: 20px;
   }
 }
+
+/* Heading above a group of result cards (e.g. foundational papers) */
+.sectionTitle {
+  margin: 32px 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+}

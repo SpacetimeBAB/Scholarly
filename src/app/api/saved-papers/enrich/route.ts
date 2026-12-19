@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
 import { mapWork, normalizeWorkId, type Work } from '../../../../lib/papers/mapper';
-import { requireApiUser } from '../../../../lib/api/guard';
+import { requireApiAccess } from '../../../../lib/api/guard';
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser('saved-papers-enrich');
+  const auth = await requireApiAccess('saved-papers-enrich');
   if (auth.response) return auth.response;
   let body: { ids?: unknown };
   try {

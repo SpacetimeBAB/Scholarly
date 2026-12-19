@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import { addRecentSearch, savePaper, unsavePaper } from '../../lib/data/library';
@@ -167,7 +168,7 @@ export function PaperCard({ paper, saved = false, onSave, degraded = false, abst
     {degraded && <p className={styles.muted} role="status">Some details are temporarily unavailable.</p>}
     {abstractLoading && <span className={styles.abstractSkeleton} aria-label="Loading abstract" />}
     {paper.abstract && <AbstractPreview text={paper.abstract} />}
-    <div className={styles.resultActions}>{links.map(([kind, href]) => <a className={styles.resultLink} title={kind === 'arxiv' ? 'Open arXiv preprint' : undefined} key={href} href={href} target="_blank" rel="noopener noreferrer">{labels[kind]}</a>)}{showSave && <button className={styles.resultSave} type="button" onClick={onSave}>{saved ? 'Saved' : 'Save'}</button>}</div>
+    <div className={styles.resultActions}>{paper.id && <Link className={styles.resultLink} href={`/dashboard/papers/read/${encodeURIComponent(paper.id)}`}>Read here</Link>}{links.map(([kind, href]) => <a className={styles.resultLink} title={kind === 'arxiv' ? 'Open arXiv preprint' : undefined} key={href} href={href} target="_blank" rel="noopener noreferrer">{labels[kind]}</a>)}{showSave && <button className={styles.resultSave} type="button" onClick={onSave}>{saved ? 'Saved' : 'Save'}</button>}</div>
   </article>;
 }
 

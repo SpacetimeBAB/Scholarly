@@ -2,9 +2,13 @@ type CspOptions = {
   nonce: string;
   isDev: boolean;
   supabaseUrl: string;
+  /** Who may frame the page: 'none' everywhere except the reader's PDF route. */
+  frameAncestors?: string;
+  /** 'none' everywhere except the reader page, whose PDF viewer needs 'self'. */
+  objectSrc?: string;
 };
 
-export function buildCsp({ nonce, isDev, supabaseUrl }: CspOptions): string {
+export function buildCsp({ nonce, isDev, supabaseUrl, frameAncestors = "'none'", objectSrc = "'none'" }: CspOptions): string {
   const supabaseOrigin = new URL(supabaseUrl).origin;
   const connectSources = [
     "'self'",
@@ -21,9 +25,10 @@ export function buildCsp({ nonce, isDev, supabaseUrl }: CspOptions): string {
     "font-src 'self'",
     `connect-src ${connectSources.join(" ")}`,
     "worker-src 'self'",
-    "object-src 'none'",
+    "frame-src 'self' blob:",
+    `object-src ${objectSrc}`,
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors}`,
   ].join("; ");
 }

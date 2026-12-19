@@ -13,7 +13,7 @@ test('debug gate is disabled in production', () => {
 test('unauthenticated requests to personal API routes return JSON 401', async ({ playwright }) => {
   const request = await playwright.request.newContext({ storageState: { cookies: [], origins: [] } });
   // Personal data stays account-only; the research read endpoints are open for local-only mode (see next test).
-  const routes = ['/api/saved-researchers', '/api/saved-papers/enrich'];
+  const routes = ['/api/saved-researchers'];
   for (const route of routes) {
     const response = await request.get(route);
     expect(response.status(), route).toBe(401);
