@@ -34,20 +34,27 @@ export default function Hero() {
     }
     if (block.kind === 'hero') {
       return (
-        // The one readable paragraph: everything else around it stays redacted
-        <div key={block.id} className={styles.paragraph}>
-          <Bars tokens={block.before} />
-          <h1 className={styles.title}>Scholarly</h1>
-          <Bars tokens={block.afterTitle} />
-          <p className={styles.tagline}>Where students become <span className={styles.accent}>scholars</span></p>
-          <Bars tokens={block.afterTagline} />
-          <Link href="/research" className={styles.cta}>Explore research <span aria-hidden="true">→</span></Link>
-          <Bars tokens={block.afterButton} />
-          {founderUnlocked(progress) && (
-            <span className={styles.founder} role="note">
-              You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist. <em>Jeremías Branger, founder</em>
-            </span>
-          )}
+        <div key={block.id}>
+          {/* Moment 1: "Scholarly" and the tagline together, inline with redacted bars */}
+          <div className={styles.paragraph}>
+            <Bars tokens={block.before} />
+            <h1 className={styles.title}>Scholarly</h1>
+            <Bars tokens={block.afterTitle} />
+            <p className={styles.tagline}>Where students become <span className={styles.accent}>scholars</span></p>
+            <Bars tokens={block.afterTagline} />
+          </div>
+          {/* Moment 2: about two lines of redacted text, then the button on its own line with bars beside and below it */}
+          <div className={styles.paragraph}>
+            <Bars tokens={block.lead} />
+            <span className={styles.newLine} aria-hidden="true" />
+            <Link href="/research" className={styles.cta}>Explore research <span aria-hidden="true">→</span></Link>
+            <Bars tokens={block.afterButton} />
+            {founderUnlocked(progress) && (
+              <span className={styles.founder} role="note">
+                You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist. <em>Jeremías Branger, founder</em>
+              </span>
+            )}
+          </div>
         </div>
       );
     }

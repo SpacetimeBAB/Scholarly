@@ -37,7 +37,7 @@ export default defineConfig({
   projects: [
     {
       name: 'unit',
-      testMatch: /(reader|progress)\.spec\.ts/,
+      testMatch: /(reader|progress|preferences)\.spec\.ts/,
       use: { storageState: { cookies: [], origins: [] } },
     },
     {

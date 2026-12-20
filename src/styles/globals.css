@@ -13,6 +13,7 @@ body {
 h1, h2, h3, p { margin: 0; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
+button, a, input, label { touch-action: manipulation; } /* no double-tap zoom delay */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .sr-only {

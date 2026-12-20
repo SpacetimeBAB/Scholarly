@@ -7,7 +7,7 @@ export type Block =
   | { id: string; kind: 'paragraph'; tokens: Token[]; faint: boolean }
   | { id: string; kind: 'heading'; tokens: Token[]; faint: boolean }
   | { id: string; kind: 'equation'; variant: number }
-  | { id: string; kind: 'hero'; before: Token[]; afterTitle: Token[]; afterTagline: Token[]; afterButton: Token[] };
+  | { id: string; kind: 'hero'; before: Token[]; afterTitle: Token[]; afterTagline: Token[]; lead: Token[]; afterButton: Token[] };
 export type Column = { id: string; blocks: Block[] };
 
 export const COLUMNS = 4;
@@ -34,7 +34,7 @@ export function buildPaper(field: string | null, fraction: number): Column[] {
       const roll = random();
       const faint = c === COLUMNS - 1 && b < 2; // the top of column 4 fades out, like the mockup
       if (c === HERO_COLUMN && b === HERO_BLOCK) {
-        blocks.push({ id, kind: 'hero', before: bars(5, `${id}-a`), afterTitle: bars(3, `${id}-b`), afterTagline: bars(2, `${id}-c`), afterButton: bars(24, `${id}-d`) });
+        blocks.push({ id, kind: 'hero', before: bars(5, `${id}-a`), afterTitle: bars(0, `${id}-b`), afterTagline: bars(2, `${id}-c`), lead: bars(8, `${id}-e`), afterButton: bars(24, `${id}-d`) });
       } else if (b >= 2 && roll < 0.11 && blocks[blocks.length - 1].kind !== 'equation') {
         blocks.push({ id, kind: 'equation', variant: Math.floor(random() * 3) });
       } else if (roll < 0.3) {
@@ -64,7 +64,7 @@ export function buildPaper(field: string | null, fraction: number): Column[] {
   for (const column of columns) {
     for (const block of column.blocks) {
       if (block.kind === 'paragraph' || block.kind === 'heading') decide(block.tokens);
-      else if (block.kind === 'hero') { decide(block.before); decide(block.afterTitle); decide(block.afterTagline); decide(block.afterButton); }
+      else if (block.kind === 'hero') { decide(block.before); decide(block.afterTitle); decide(block.afterTagline); decide(block.lead); decide(block.afterButton); }
     }
   }
   return columns;

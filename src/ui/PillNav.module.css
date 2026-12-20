@@ -25,9 +25,7 @@
 /* Floating frosted pill: glass is reserved for this and modals. */
 .pill {
   position: absolute;
-  left: 50%;
   top: 0;
-  transform: translateX(-50%);
   padding: 4px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-pill);
@@ -66,16 +64,17 @@
   cursor: pointer;
 }
 
-/* App variant: hidden until the logo opens it. */
-.pill[aria-hidden="true"] {
-  opacity: 0;
-  transform: translateX(-50%) translateY(-6px) scale(0.98);
-  pointer-events: none;
-}
-.pill {
-  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
-}
+.center { left: 50%; transform: translateX(-50%); }
+
+/* Secondary pill: slides out from the logo (left) and tucks back in */
+.secondary { left: 64px; transform-origin: left center; transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out); }
+.secondary.hiddenPill { opacity: 0; transform: translateX(-12px) scale(0.96); pointer-events: none; }
 
 @media (max-width: 640px) {
   .link { padding: 8px 12px; font-size: 14px; }
+}
+/* Narrow screens: the app pill moves to its own row under the logo and Log in; the secondary pill opens on a third row, never covering the main pill */
+@media (max-width: 760px) {
+  .appMain { top: 56px; }
+  .secondary { left: 0; top: 104px; }
 }
