@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
-import { AI_DAILY_LIMIT, aiRemaining, emptyPreferences, makeInterest, readPreferences, toggleActive, PREFERENCES_KEY, type Preferences } from '../src/storage/preferences';
+import { AI_DAILY_LIMIT, aiRemaining, emptyPreferences, makeInterest, readPreferences, setActive, PREFERENCES_KEY, type Preferences } from '../src/storage/preferences';
 
 const memory = (value?: string) => ({ getItem: () => value ?? null, setItem: () => {} });
 const withAreas = (): Preferences => {
   const a = makeInterest('Physics', 'Cosmology');
   const b = makeInterest('Biology', 'Genetics');
-  return { ...emptyPreferences(), onboarded: true, interests: [a, b], activeIds: [a.id, b.id] };
+  return { ...emptyPreferences(), onboarded: true, interests: [a, b], activeId: a.id };
 };
 
 test('new visitors have no areas and the full AI allowance', () => {
@@ -15,11 +15,11 @@ test('new visitors have no areas and the full AI allowance', () => {
   expect(aiRemaining(prefs, new Date('2026-05-01'))).toBe(AI_DAILY_LIMIT);
 });
 
-test('several areas can be active but the last one cannot be switched off', () => {
-  let prefs = withAreas();
-  prefs = toggleActive(prefs, prefs.interests[0].id);
-  expect(prefs.activeIds).toEqual([prefs.interests[1].id]);
-  expect(toggleActive(prefs, prefs.interests[1].id)).toBe(prefs);
+test('only one area is active at a time and unknown ids are ignored', () => {
+  const prefs = withAreas();
+  const next = setActive(prefs, prefs.interests[1].id);
+  expect(next.activeId).toBe(prefs.interests[1].id);
+  expect(setActive(next, 'nope')).toBe(next);
 });
 
 test('the AI allowance counts down and resets on a new day', () => {
@@ -28,10 +28,11 @@ test('the AI allowance counts down and resets on a new day', () => {
   expect(aiRemaining(prefs, new Date('2026-05-02T12:00:00Z'))).toBe(AI_DAILY_LIMIT);
 });
 
-test('saved data survives a read, bad data resets, and stale active ids are dropped', () => {
-  const prefs = { ...withAreas(), activeIds: ['gone', 'physics/cosmology'] };
-  const read = readPreferences(memory(JSON.stringify(prefs)));
-  expect(read.activeIds).toEqual(['physics/cosmology']);
+test('saved data survives a read, bad data resets, and older saves keep their first valid active area', () => {
+  const prefs = withAreas();
+  expect(readPreferences(memory(JSON.stringify(prefs))).activeId).toBe('physics/cosmology');
+  const legacy = { ...prefs, activeId: undefined, activeIds: ['gone', 'biology/genetics'] };
+  expect(readPreferences(memory(JSON.stringify(legacy))).activeId).toBe('biology/genetics');
   expect(readPreferences(memory('{nope')).interests).toEqual([]);
   expect(PREFERENCES_KEY).toBe('scholarly.preferences.v1');
 });

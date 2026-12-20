@@ -10,4 +10,11 @@ export const TAXONOMY: Array<{ field: string; subfields: string[] }> = [
   { field: 'Earth and environment', subfields: ['Climate science', 'Geology', 'Oceanography', 'Sustainability'] },
   { field: 'Psychology', subfields: ['Cognitive psychology', 'Developmental psychology', 'Neuroscience of behavior'] },
   { field: 'Economics', subfields: ['Behavioral economics', 'Econometrics', 'Development economics'] },
+  { field: 'Astronomy and space', subfields: ['Exoplanets', 'Galaxies', 'Black holes', 'Space exploration'] },
+  { field: 'Materials science', subfields: ['Nanomaterials', 'Semiconductors', 'Polymers', 'Superconductors'] },
+  { field: 'Data science and statistics', subfields: ['Statistics', 'Data mining', 'Bioinformatics', 'Natural language processing'] },
+  { field: 'Energy', subfields: ['Solar energy', 'Batteries', 'Nuclear energy', 'Fusion energy'] },
+  { field: 'Agriculture and food', subfields: ['Plant science', 'Food science', 'Soil science', 'Aquaculture'] },
+  { field: 'Social sciences', subfields: ['Sociology', 'Political science', 'Anthropology', 'Education research'] },
+  { field: 'Linguistics', subfields: ['Computational linguistics', 'Language acquisition', 'Phonetics'] },
 ];

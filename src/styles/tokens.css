@@ -1,4 +1,4 @@
-/* Design tokens: taken only from the owner's sketches (white paper, black ink, periwinkle highlight, blue handwriting). */
+/* Design tokens: taken only from the owner's sketches (white paper, black ink, periwinkle highlight, blue accents). */
 :root {
   --page: #f7f7f8;
   --panel: #ffffff;
@@ -7,7 +7,7 @@
   --hairline: rgba(20, 20, 20, 0.1);
   --highlight: #9aa0f7;      /* the periwinkle nav highlight in the sketches */
   --highlight-soft: rgba(154, 160, 247, 0.28);
-  --blue: #3052d6;           /* blue handwriting: "Scholarly", links */
+  --blue: #3052d6;           /* links, focus ring */
   --cobalt: #2a4fb8;         /* "Scholarly" headline and the call to action */
   --cobalt-deep: #1f3478;    /* the tagline, a darker blue */
   --redact: #dcdee4;         /* soft cool-grey redaction bars */
@@ -26,7 +26,6 @@
 
   --font-ui: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-serif: var(--font-serif-loaded), Georgia, serif;
-  --font-hand: var(--font-hand-loaded), "Caveat", cursive;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --glass: rgba(255, 255, 255, 0.72); /* frosted glass: only floating nav and modals */

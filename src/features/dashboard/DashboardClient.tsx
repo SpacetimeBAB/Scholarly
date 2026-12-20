@@ -14,7 +14,7 @@ export default function DashboardClient() {
   const prefs = usePreferences();
   const [editing, setEditing] = useState(false);
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false); // false on the server and first paint, so saved data never mismatches
-  const active = prefs.interests.filter((i) => prefs.activeIds.includes(i.id));
+  const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
   // Ask for areas on the first visit (after hydration the saved flag is known), or when the student chooses "Edit areas".
   const showOnboarding = editing || (hydrated && !prefs.onboarded);
 
@@ -25,10 +25,10 @@ export default function DashboardClient() {
         <div className={styles.left}>
           <Assistant prefs={prefs} />
           <hr className="divider" />
-          <Reads interests={active} />
+          <Reads interest={active} />
         </div>
         <div className={styles.right}>
-          <Nearby interests={active} location={prefs.location} />
+          <Nearby interest={active} location={prefs.location} />
         </div>
       </div>
       <Onboarding key={String(showOnboarding)} open={showOnboarding} onClose={() => setEditing(false)} />

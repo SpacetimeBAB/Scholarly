@@ -42,7 +42,7 @@ export default function Assistant({ prefs }: { prefs: Preferences }) {
     <section className={styles.block} aria-labelledby="assistant-title">
       <h2 id="assistant-title" className="sr-only">Ask a question</h2>
       <form onSubmit={send} className={styles.ask}>
-        <input className={styles.askInput} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Anything on your mind?" aria-label="Anything on your mind?" disabled={!unlimited && left === 0} />
+        <input className={styles.askInput} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} name="question" autoComplete="off" placeholder="Anything on your mind?" aria-label="Anything on your mind?" disabled={!unlimited && left === 0} />
         <button type="submit" className={styles.askSend} disabled={busy || !text.trim() || (!unlimited && left === 0)}>{busy ? 'Thinking…' : 'Ask'}</button>
       </form>
       <p className={styles.meta}>
@@ -52,7 +52,7 @@ export default function Assistant({ prefs }: { prefs: Preferences }) {
       {keyOpen && (
         <div className={styles.keyBox}>
           <label htmlFor="byo-key" className={styles.meta}>Your AI key</label>
-          <input id="byo-key" type="password" autoComplete="off" spellCheck={false} className={styles.keyInput} value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder={prefs.byoKey ? 'Saved on this device' : 'Paste your key'} />
+          <input id="byo-key" name="byo-key" type="password" autoComplete="off" spellCheck={false} className={styles.keyInput} value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder={prefs.byoKey ? 'Saved on this device' : 'Paste your key'} />
           <p className={styles.meta}>Kept only in this browser, never on our servers. Anyone using this device could read it, so only use a device you trust.</p>
           <div className={styles.row}>
             <button type="button" className={styles.small} disabled={!keyDraft.trim()} onClick={() => { updatePreferences((p) => ({ ...p, byoKey: keyDraft.trim() })); setKeyDraft(''); setKeyOpen(false); }}>Save key</button>

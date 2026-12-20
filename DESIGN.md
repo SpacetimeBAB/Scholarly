@@ -5,7 +5,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 ## Hard rules
 1. **No fake or mock data.** Every list, number and name comes from a real source. When data is missing, loading or broken, show a real loading, empty or error state. No placeholder people, papers or counts.
 2. **No dark mode.** One light theme only.
-3. **No handwriting fonts anywhere.** (Caveat and `--font-hand` are being removed; the About page still uses them until the Step 2 sweep.)
+3. **No handwriting fonts anywhere.** (Caveat and `--font-hand` are removed.)
 4. **Unified white panels with hairline dividers.** One surface split by `1px` hairlines, never stacks of bordered cards.
 5. **Frosted glass only** on the floating pill navs and modals. Nothing else is translucent or blurred.
 6. Researchers are called "researchers" or "professors" by context. Never store or show emails or phone numbers. Photos only with usage rights, otherwise initials.

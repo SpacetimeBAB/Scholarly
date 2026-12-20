@@ -4,18 +4,18 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 ## Screens
 - [x] Shell: tokens, sliding pill nav, logo menu, Scramble
-- [x] Homescreen: full-page redacted paper, inline "Scholarly" block (needs Step 2 fixes for 2-col and 1-col)
-- [x] About / Founder (still uses a handwriting font: fix in Step 2)
+- [x] Homescreen: full-page redacted paper; "Scholarly" + tagline inline at ~45% height on 4, 2 and 1 columns; two redacted lines, then "Explore research →" (left-aligned) with bars beside and below
+- [x] About / Founder (serif and sans; story text is still placeholder until he writes it)
 - [ ] Login / Sign-up: globe with flying paper icons, email and password, Google sign-in, Turnstile. Currently an honest "not built" stub, not a dead-end redirect.
-- [~] Dashboard / Research: first version built (PR #2); Step 4 fixes pending (single active area, 5 results, spacing, reason lines, more fields and custom interest, wireframe layout)
+- [x] Dashboard / Research: full-width panel, 17 fields plus custom interest, single active area, 5 nearby results, citation line for signed-in users. Open: one-line AI reason once a provider is connected
 - [ ] Researchers (People list + Map): ranked list, profile, map with MapLibre/MapTiler, "still at the university" check, in-app email composer
 - [ ] Papers: search, foundational reads, in-app reader, abstract-only when paywalled
 
 ## Cross-cutting
 - [x] Local-first progress and preferences stores (this device only)
-- [ ] Routing: Research and "Explore research" go straight to `/dashboard`; login optional (Step 3)
-- [ ] Always-visible app pill + secondary Home/About/Research pill from the logo (Step 3)
-- [ ] Remove handwriting font everywhere (Step 2)
+- [x] Routing: Research and "Explore research" go straight to `/dashboard`; login optional
+- [x] Always-visible app pill + secondary Home/About/Research pill from the logo
+- [x] Remove handwriting font everywhere
 - [ ] AI provider choice (box shows "not connected" until then)
 
 ## Phase 2: Supabase, security, real tests

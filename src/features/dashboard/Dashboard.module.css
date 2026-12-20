@@ -1,4 +1,4 @@
-.page { max-width: 1120px; margin: 0 auto; padding: 88px 20px 48px; }
+.page { padding: 88px 28px 32px; } /* full width like the sketch: the panel spans the page */
 
 /* "Researching: ▾" row above the panel */
 .researching { position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -17,7 +17,7 @@
 .menuEdit:hover { background: var(--highlight-soft); }
 
 /* One unified white panel, two columns split by a hairline */
-.panel { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); overflow: hidden; }
+.panel { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); min-height: calc(100dvh - 176px); overflow: hidden; }
 .left { border-right: 1px solid var(--hairline); }
 .block { padding: 24px; }
 .heading { font-family: var(--font-serif); font-weight: 500; font-size: 20px; color: var(--cobalt); margin-bottom: 12px; }
@@ -60,3 +60,10 @@
 .places { list-style: none; margin: 0; padding: 0; width: 100%; }
 .place { width: 100%; min-height: 40px; text-align: left; border: 0; background: none; border-top: 1px solid var(--hairline); cursor: pointer; font-size: 14px; padding: 0 4px; }
 .place:hover { background: var(--highlight-soft); }
+
+.near { font-size: 13px; color: var(--ink-soft); margin: 0 0 16px; }
+.reason { font-size: 13px; color: var(--cobalt); margin-top: 4px; }
+
+/* Phone: the app pill sits on its own row, so the page starts lower */
+@media (max-width: 760px) { .page { padding: 136px 16px 24px; } .panel { min-height: 0; } }
+.locate form { width: 100%; }

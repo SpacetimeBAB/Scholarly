@@ -11,8 +11,8 @@ export type StoredLocation = { geohash: string; label: string };
 export type Preferences = {
   onboarded: boolean;
   interests: Interest[];
-  /** Ids of the areas currently being researched (a subset of interests, never empty when interests exist). */
-  activeIds: string[];
+  /** The one area being researched right now (an id from `interests`; null only when there are none). */
+  activeId: string | null;
   /** Optional free text about what excites the student. Personal data: stays on this device. */
   note: string;
   location: StoredLocation | null;
@@ -26,7 +26,7 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 export const today = (now = new Date()) => now.toISOString().slice(0, 10);
 
 export function emptyPreferences(now = new Date()): Preferences {
-  return { onboarded: false, interests: [], activeIds: [], note: '', location: null, ai: { day: today(now), used: 0 }, byoKey: null };
+  return { onboarded: false, interests: [], activeId: null, note: '', location: null, ai: { day: today(now), used: 0 }, byoKey: null };
 }
 
 export function interestId(field: string, subfield: string | null): string {
@@ -46,12 +46,15 @@ export function readPreferences(storage: StorageLike | null, now = new Date()): 
     const parsed = JSON.parse(raw) as Partial<Preferences>;
     const interests = Array.isArray(parsed.interests) ? parsed.interests.filter((i) => typeof i?.id === 'string' && typeof i.label === 'string') : [];
     const ids = new Set(interests.map((i) => i.id));
-    const activeIds = (Array.isArray(parsed.activeIds) ? parsed.activeIds : []).filter((id) => ids.has(id));
+    // Older saves kept a list of active ids; the first valid one becomes the single active area.
+    const legacy = (parsed as { activeIds?: unknown }).activeIds;
+    const saved = typeof parsed.activeId === 'string' ? parsed.activeId : Array.isArray(legacy) ? legacy.find((id) => typeof id === 'string' && ids.has(id)) : null;
+    const activeId = saved && ids.has(saved) ? saved : interests[0]?.id ?? null;
     const ai = parsed.ai && typeof parsed.ai.day === 'string' && typeof parsed.ai.used === 'number' ? parsed.ai : base.ai;
     return {
       onboarded: parsed.onboarded === true,
       interests,
-      activeIds: activeIds.length || !interests.length ? activeIds : [interests[0].id],
+      activeId,
       note: typeof parsed.note === 'string' ? parsed.note : '',
       location: parsed.location && typeof parsed.location.geohash === 'string' && typeof parsed.location.label === 'string' ? parsed.location : null,
       ai,
@@ -67,11 +70,9 @@ export function aiRemaining(prefs: Preferences, now = new Date()): number {
   return prefs.ai.day === today(now) ? Math.max(0, AI_DAILY_LIMIT - prefs.ai.used) : AI_DAILY_LIMIT;
 }
 
-/** Toggles one area on or off; the last active area cannot be turned off. */
-export function toggleActive(prefs: Preferences, id: string): Preferences {
-  const on = prefs.activeIds.includes(id);
-  if (on && prefs.activeIds.length === 1) return prefs;
-  return { ...prefs, activeIds: on ? prefs.activeIds.filter((x) => x !== id) : [...prefs.activeIds, id] };
+/** Makes one saved area the active one (ignored when it isn't saved). */
+export function setActive(prefs: Preferences, id: string): Preferences {
+  return prefs.interests.some((i) => i.id === id) ? { ...prefs, activeId: id } : prefs;
 }
 
 // ---- browser binding (React reads this through usePreferences) ----
