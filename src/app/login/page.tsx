@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import NotBuilt from '../../ui/NotBuilt';
 
 export default function LoginPage() {
-	redirect('/login/email-password');
+  return <NotBuilt title="Sign up / Log in" screen="the sign-up screen (after Screen 1)" />;
 }

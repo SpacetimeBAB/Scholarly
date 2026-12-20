@@ -7,7 +7,7 @@ export async function GET(request: Request) {
 
     if (!code) {
         return NextResponse.redirect(
-            new URL("/login/email-password?error=invalid_confirmation", requestUrl.origin)
+            new URL("/login?error=invalid_confirmation", requestUrl.origin)
         );
     }
 
@@ -16,9 +16,9 @@ export async function GET(request: Request) {
 
     if (error) {
         return NextResponse.redirect(
-            new URL("/login/email-password?error=confirmation_failed", requestUrl.origin)
+            new URL("/login?error=confirmation_failed", requestUrl.origin)
         );
     }
 
-    return NextResponse.redirect(new URL("/auth/confirmed", requestUrl.origin));
+    return NextResponse.redirect(new URL("/dashboard", requestUrl.origin));
 }

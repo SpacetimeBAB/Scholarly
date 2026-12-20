@@ -1,0 +1,29 @@
+/* Design tokens: taken only from the owner's sketches (white paper, black ink, periwinkle highlight, blue handwriting). */
+:root {
+  --page: #f7f7f8;
+  --panel: #ffffff;
+  --ink: #141414;
+  --ink-soft: #5c5c66;
+  --hairline: rgba(20, 20, 20, 0.1);
+  --highlight: #9aa0f7;      /* the periwinkle nav highlight in the sketches */
+  --highlight-soft: rgba(154, 160, 247, 0.28);
+  --blue: #3052d6;           /* blue handwriting: "Scholarly", links */
+  --focus: #3052d6;
+  --error: #b3261e;
+
+  --radius-panel: 20px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --font-ui: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-hand: var(--font-hand-loaded), "Caveat", cursive;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --glass: rgba(255, 255, 255, 0.72); /* frosted glass: only floating nav and modals */
+}
