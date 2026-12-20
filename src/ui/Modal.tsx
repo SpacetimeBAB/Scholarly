@@ -16,7 +16,7 @@ export default function Modal({ open, title, onClose, children }: { open: boolea
   }, [open]);
 
   return (
-    <dialog ref={ref} className={styles.dialog} aria-label={title} onCancel={(e) => { if (!onClose) e.preventDefault(); else onClose(); }}>
+    <dialog ref={ref} className={styles.dialog} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose?.(); }} /* Escape never closes natively: the parent closes it through `open` */>
       {open ? children : null}
     </dialog>
   );

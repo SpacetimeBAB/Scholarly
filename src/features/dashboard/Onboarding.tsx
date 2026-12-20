@@ -3,19 +3,21 @@
 // Onboarding: pick big fields (or add your own), then subfields, then an optional note about what excites the student.
 import { useState } from 'react';
 import Modal from '../../ui/Modal';
-import { makeInterest, updatePreferences } from '../../storage/preferences';
+import { makeInterest, updatePreferences, type Preferences } from '../../storage/preferences';
 import { TAXONOMY } from './taxonomy';
 import styles from './Onboarding.module.css';
 
 const NOTE_MAX = 300;
 const CUSTOM_MAX = 60;
 
-export default function Onboarding({ open, onClose }: { open: boolean; onClose?: () => void }) {
+export default function Onboarding({ open, editing, prefs, onClose }: { open: boolean; editing: boolean; prefs: Preferences; onClose?: () => void }) {
+  // When editing, start from what the student already saved so nothing is lost.
+  const saved = editing ? prefs.interests : [];
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [fields, setFields] = useState<string[]>([]);
-  const [subs, setSubs] = useState<Array<{ field: string; sub: string }>>([]);
-  const [note, setNote] = useState('');
-  const [customs, setCustoms] = useState<string[]>([]); // interests the student typed themselves
+  const [fields, setFields] = useState<string[]>(() => [...new Set(saved.filter((i) => i.subfield).map((i) => i.field))]);
+  const [subs, setSubs] = useState<Array<{ field: string; sub: string }>>(() => saved.filter((i) => i.subfield).map((i) => ({ field: i.field, sub: i.subfield! })));
+  const [note, setNote] = useState(editing ? prefs.note : '');
+  const [customs, setCustoms] = useState<string[]>(() => saved.filter((i) => !i.subfield).map((i) => i.label)); // interests the student typed themselves
   const [draft, setDraft] = useState('');
 
   const toggle = <T,>(list: T[], item: T, same: (a: T, b: T) => boolean) => (list.some((x) => same(x, item)) ? list.filter((x) => !same(x, item)) : [...list, item]);
@@ -23,7 +25,8 @@ export default function Onboarding({ open, onClose }: { open: boolean; onClose?:
   // Saves the choices on this device and closes onboarding.
   const finish = (skipped: boolean) => {
     updatePreferences((p) => {
-      const interests = skipped ? [] : [...subs.map((s) => makeInterest(s.field, s.sub)), ...customs.map((c) => makeInterest(c, null))];
+      // Only subfields of fields that are still selected are kept.
+      const interests = skipped ? [] : [...subs.filter((s) => fields.includes(s.field)).map((s) => makeInterest(s.field, s.sub)), ...customs.map((c) => makeInterest(c, null))];
       const activeId = interests.find((i) => i.id === p.activeId)?.id ?? interests[0]?.id ?? null;
       return { ...p, onboarded: true, interests, activeId, note: skipped ? '' : note.trim() };
     });
@@ -95,12 +98,12 @@ export default function Onboarding({ open, onClose }: { open: boolean; onClose?:
           </>
         )}
         <div className={styles.actions}>
-          {step !== 2 && <button type="button" className={styles.ghost} onClick={() => (step === 1 ? finish(true) : finish(false))}>Skip</button>}
+          {step !== 2 && <button type="button" className={styles.ghost} onClick={() => (editing ? onClose?.() : step === 1 ? finish(true) : finish(false))}>{editing ? 'Cancel' : 'Skip'}</button>}
           {step > 1 && <button type="button" className={styles.ghost} onClick={back}>Back</button>}
           <button
             type="button"
             className={styles.primary}
-            disabled={(step === 1 && fields.length + customs.length === 0) || (step === 2 && subs.length + customs.length === 0)}
+            disabled={(step === 1 && fields.length + customs.length === 0) || (step === 2 && subs.filter((s) => fields.includes(s.field)).length === 0)}
             onClick={() => (step === 3 ? finish(false) : next())}
           >{step === 3 ? 'Done' : 'Next'}</button>
         </div>

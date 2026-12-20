@@ -59,7 +59,7 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
   const useMyLocation = () => {
     if (!navigator.geolocation) { setError('This browser cannot share its location. Type a ZIP or city instead.'); return; }
     navigator.geolocation.getCurrentPosition(
-      (pos) => setSource({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+      (pos) => { setError(null); setSource({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); },
       () => setError('Location was not shared. Type a ZIP or city instead.'),
       { maximumAge: 600_000, timeout: 15_000 },
     );
@@ -93,7 +93,7 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
           </form>
           {places && (places.length === 0
             ? <p className={styles.empty}>No place matched.</p>
-            : <ul className={styles.places}>{places.slice(0, 6).map((p) => <li key={p.id}><button type="button" className={styles.place} onClick={() => { setPlaces(null); setSource({ placeId: p.id }); }}>{p.label}</button></li>)}</ul>)}
+            : <ul className={styles.places}>{places.slice(0, 6).map((p) => <li key={p.id}><button type="button" className={styles.place} onClick={() => { setPlaces(null); setError(null); setSource({ placeId: p.id }); }}>{p.label}</button></li>)}</ul>)}
         </div>
       )}
       {!interest && <p className={styles.empty}>Choose a research area to see researchers nearby.</p>}

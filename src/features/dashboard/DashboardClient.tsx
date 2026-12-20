@@ -31,7 +31,7 @@ export default function DashboardClient() {
           <Nearby interest={active} location={prefs.location} />
         </div>
       </div>
-      <Onboarding key={String(showOnboarding)} open={showOnboarding} onClose={() => setEditing(false)} />
+      <Onboarding key={String(showOnboarding)} open={showOnboarding} editing={editing} prefs={prefs} onClose={() => setEditing(false)} />
     </main>
   );
 }

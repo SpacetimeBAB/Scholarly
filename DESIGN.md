@@ -32,7 +32,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 | `--cobalt-deep` | `#1f3478` | tagline, primary hover |
 | `--redact` | `#dcdee4` | redaction bars, skeletons |
 | `--error` | `#b3261e` | errors |
-| `--glass` | `rgba(255,255,255,.72)` | pill nav glass (modals use .88 white) |
+| `--glass` | `rgba(255,255,255,.72)` | pill nav glass (modals use .88 white; legibility under review) |
 
 ## Spacing, radius, motion
 - Spacing scale: `4 8 12 16 24 32 48` (`--space-1`..`--space-12`). Panel padding 24. Page gutter 20 (28 on Home).

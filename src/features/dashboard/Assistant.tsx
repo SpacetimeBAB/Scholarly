@@ -15,7 +15,7 @@ export default function Assistant({ prefs }: { prefs: Preferences }) {
   const [keyOpen, setKeyOpen] = useState(false);
   const [keyDraft, setKeyDraft] = useState('');
   const left = aiRemaining(prefs);
-  const unlimited = Boolean(prefs.byoKey);
+  const unlimited = false; // a saved key lifts the limit only once a provider can use it (none is connected yet)
 
   // Sends the question to our assistant endpoint and shows the real answer or the real error.
   const send = async (event: React.FormEvent) => {
@@ -46,14 +46,14 @@ export default function Assistant({ prefs }: { prefs: Preferences }) {
         <button type="submit" className={styles.askSend} disabled={busy || !text.trim() || (!unlimited && left === 0)}>{busy ? 'Thinking…' : 'Ask'}</button>
       </form>
       <p className={styles.meta}>
-        {unlimited ? 'Using your own key: no daily limit.' : `${left} of ${AI_DAILY_LIMIT} free messages left today.`}{' '}
+        {`${left} of ${AI_DAILY_LIMIT} free messages left today.`}{' '}
         <button type="button" className={styles.linkButton} onClick={() => setKeyOpen((o) => !o)}>{prefs.byoKey ? 'Change key' : 'Use your own key'}</button>
       </p>
       {keyOpen && (
         <div className={styles.keyBox}>
           <label htmlFor="byo-key" className={styles.meta}>Your AI key</label>
           <input id="byo-key" name="byo-key" type="password" autoComplete="off" spellCheck={false} className={styles.keyInput} value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} placeholder={prefs.byoKey ? 'Saved on this device' : 'Paste your key'} />
-          <p className={styles.meta}>Kept only in this browser, never on our servers. Anyone using this device could read it, so only use a device you trust.</p>
+          <p className={styles.meta}>Kept only in this browser, never on our servers, and used once the assistant is connected. Anyone using this device could read it, so only use a device you trust.</p>
           <div className={styles.row}>
             <button type="button" className={styles.small} disabled={!keyDraft.trim()} onClick={() => { updatePreferences((p) => ({ ...p, byoKey: keyDraft.trim() })); setKeyDraft(''); setKeyOpen(false); }}>Save key</button>
             {prefs.byoKey && <button type="button" className={styles.linkButton} onClick={() => { updatePreferences((p) => ({ ...p, byoKey: null })); setKeyOpen(false); }}>Remove key</button>}
