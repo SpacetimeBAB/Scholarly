@@ -2,6 +2,14 @@
 .page { height: 100dvh; min-height: 520px; overflow: hidden; background: var(--panel); }
 .paper { height: 100%; box-sizing: border-box; padding: 76px 28px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(20px, 2.6vw, 36px); overflow: hidden; grid-auto-rows: max-content; align-content: start; }
 .column { min-width: 0; overflow: hidden; }
+/* Desktop: the headline column is a flex stack so the headline sits at a fixed share of the screen height (about 45%) whatever the screen size */
+.above { display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.above > :last-child { margin-bottom: 12px; }
+@media (min-width: 901px) {
+  .paper { grid-template-rows: minmax(0, 1fr); }
+  .heroColumn { display: flex; flex-direction: column; height: 100%; }
+  .above { flex: 0 0 calc(45% - 83px); }
+}
 
 /* A paragraph is a wrapping row of inline pieces: bars, words, and (in column 3) the headline */
 .paragraph { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; margin: 0 0 26px; }
@@ -28,6 +36,7 @@
 @media (max-width: 900px) {
   .paper { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 20px; }
   .heroColumn { order: -1; }
+  .above { display: none; } /* on small screens the headline paragraph starts the column so it stays near the top */
 }
 /* Phone: one column with the headline paragraph near the top */
 @media (max-width: 560px) {

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 import { deciphered, founderUnlocked } from '../../storage/progress';
 import { useProgress } from '../../storage/useProgress';
-import { buildPaper, HERO_COLUMN, type Token } from './layout';
+import { buildPaper, HERO_BLOCK, HERO_COLUMN, type Block, type Token } from './layout';
 import styles from './Hero.module.css';
 
 const EQUATIONS = [
@@ -27,40 +27,49 @@ export default function Hero() {
   const fraction = deciphered(progress);
   const columns = useMemo(() => buildPaper(progress.field, fraction), [progress.field, fraction]);
 
+  // One paragraph, heading or equation of the paper
+  const renderBlock = (block: Block) => {
+    if (block.kind === 'equation') {
+      return <p key={block.id} className={styles.equation} aria-hidden="true">{EQUATIONS[block.variant]}</p>;
+    }
+    if (block.kind === 'hero') {
+      return (
+        // The one readable paragraph: everything else around it stays redacted
+        <div key={block.id} className={styles.paragraph}>
+          <Bars tokens={block.before} />
+          <h1 className={styles.title}>Scholarly</h1>
+          <Bars tokens={block.afterTitle} />
+          <p className={styles.tagline}>Where students become <span className={styles.accent}>scholars</span></p>
+          <Bars tokens={block.afterTagline} />
+          <Link href="/research" className={styles.cta}>Explore research <span aria-hidden="true">→</span></Link>
+          <Bars tokens={block.afterButton} />
+          {founderUnlocked(progress) && (
+            <span className={styles.founder} role="note">
+              You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist. <em>Jeremías Branger, founder</em>
+            </span>
+          )}
+        </div>
+      );
+    }
+    return (
+      <div key={block.id} className={`${styles.paragraph} ${block.kind === 'heading' ? styles.heading : ''} ${block.faint ? styles.faint : ''}`} aria-hidden="true">
+        <Bars tokens={block.tokens} />
+      </div>
+    );
+  };
+
   return (
     <main className={styles.page}>
       <div className={styles.paper}>
         {columns.map((column, c) => (
           <div key={column.id} className={`${styles.column} ${c === HERO_COLUMN ? styles.heroColumn : ''}`}>
-            {column.blocks.map((block) => {
-              if (block.kind === 'equation') {
-                return <p key={block.id} className={styles.equation} aria-hidden="true">{EQUATIONS[block.variant]}</p>;
-              }
-              if (block.kind === 'hero') {
-                return (
-                  // The one readable paragraph: everything else around it stays redacted
-                  <div key={block.id} className={styles.paragraph}>
-                    <Bars tokens={block.before} />
-                    <h1 className={styles.title}>Scholarly</h1>
-                    <Bars tokens={block.afterTitle} />
-                    <p className={styles.tagline}>Where students become <span className={styles.accent}>scholars</span></p>
-                    <Bars tokens={block.afterTagline} />
-                    <Link href="/research" className={styles.cta}>Explore research <span aria-hidden="true">→</span></Link>
-                    <Bars tokens={block.afterButton} />
-                    {founderUnlocked(progress) && (
-                      <span className={styles.founder} role="note">
-                        You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist. <em>Jeremías Branger, founder</em>
-                      </span>
-                    )}
-                  </div>
-                );
-              }
-              return (
-                <div key={block.id} className={`${styles.paragraph} ${block.kind === 'heading' ? styles.heading : ''} ${block.faint ? styles.faint : ''}`} aria-hidden="true">
-                  <Bars tokens={block.tokens} />
-                </div>
-              );
-            })}
+            {c === HERO_COLUMN ? (
+              <>
+                {/* Redacted text above the headline: anchored to the headline so there is never a gap, cut off at the top of the screen */}
+                <div className={styles.above}>{column.blocks.slice(0, HERO_BLOCK).map(renderBlock)}</div>
+                {column.blocks.slice(HERO_BLOCK).map(renderBlock)}
+              </>
+            ) : column.blocks.map(renderBlock)}
           </div>
         ))}
       </div>

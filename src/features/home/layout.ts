@@ -12,7 +12,8 @@ export type Column = { id: string; blocks: Block[] };
 
 export const COLUMNS = 4;
 export const HERO_COLUMN = 2; // Column 3 (zero-based) holds the paragraph with the headline
-const BLOCKS_PER_COLUMN = 14;
+const BLOCKS_PER_COLUMN = 16;
+export const HERO_BLOCK = 8; // blocks above the headline paragraph; Hero positions them by screen height, not by count
 
 export function buildPaper(field: string | null, fraction: number): Column[] {
   const random = seeded(2026);
@@ -32,12 +33,7 @@ export function buildPaper(field: string | null, fraction: number): Column[] {
       const id = `c${c}-b${b}`;
       const roll = random();
       const faint = c === COLUMNS - 1 && b < 2; // the top of column 4 fades out, like the mockup
-      if (c === HERO_COLUMN && b === 0) {
-        blocks.push({ id, kind: 'heading', tokens: bars(3, id), faint });
-      } else if (c === HERO_COLUMN && b === 1) {
-        blocks.push({ id, kind: 'paragraph', tokens: bars(26, id), faint });
-      } else if (c === HERO_COLUMN && b === 2) {
-        // Kept short and near the top so the headline sits where the eye lands, also on phones
+      if (c === HERO_COLUMN && b === HERO_BLOCK) {
         blocks.push({ id, kind: 'hero', before: bars(5, `${id}-a`), afterTitle: bars(3, `${id}-b`), afterTagline: bars(2, `${id}-c`), afterButton: bars(24, `${id}-d`) });
       } else if (b >= 2 && roll < 0.11 && blocks[blocks.length - 1].kind !== 'equation') {
         blocks.push({ id, kind: 'equation', variant: Math.floor(random() * 3) });
