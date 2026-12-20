@@ -1,52 +1,69 @@
 'use client';
 
-// Hero: the homepage "scientific paper". Unread text is scribbles; real words from the visitor's field appear as they use Scholarly.
+// Hero: the whole homepage is one redacted scientific paper. Every grey bar is a real inline element that turns into a real word as the visitor uses Scholarly.
 import Link from 'next/link';
 import { useMemo } from 'react';
 import { deciphered, founderUnlocked } from '../../storage/progress';
 import { useProgress } from '../../storage/useProgress';
-import Scramble from '../../ui/Scramble';
-import { buildPaper, type Token } from './layout';
-import { SCRIBBLE_HEIGHT, scribblePath } from './scribble';
+import { buildPaper, HERO_COLUMN, type Token } from './layout';
 import styles from './Hero.module.css';
 
-function Scribble({ token }: { token: Token }) {
-  return (
-    <svg className={styles.scribble} width={token.width} height={SCRIBBLE_HEIGHT} viewBox={`0 0 ${token.width} ${SCRIBBLE_HEIGHT}`} aria-hidden="true">
-      <path d={scribblePath(token.width, token.seed)} />
-    </svg>
-  );
+const EQUATIONS = [
+  <>E<sub>X</sub> = ∫<sub>0</sub><sup>∞</sup> (c²uδ)/(x − o²) ( − ta²r<sub>1</sub> ) dx</>,
+  <>∇ · B = 0 &nbsp; ∂<sub>t</sub>ψ = −(i/ħ) Ĥψ</>,
+  <>Σ<sub>n</sub> a<sub>n</sub>x<sup>n</sup> = (1 − x)<sup>−1</sup></>,
+];
+
+// A redacted bar, or a real word once it has been deciphered
+function Bar({ token }: { token: Token }) {
+  return token.kind === 'word'
+    ? <span className={styles.word}>{token.text}</span>
+    : <span className={styles.bar} style={{ width: token.width }} />;
 }
+const Bars = ({ tokens }: { tokens: Token[] }) => <>{tokens.map((t) => <Bar key={t.id} token={t} />)}</>;
 
 export default function Hero() {
   const progress = useProgress();
   const fraction = deciphered(progress);
-  const lines = useMemo(() => buildPaper(progress.field, fraction), [progress.field, fraction]);
+  const columns = useMemo(() => buildPaper(progress.field, fraction), [progress.field, fraction]);
 
   return (
     <main className={styles.page}>
-      {/* The full-page paper: scribbles and deciphered words cover the whole screen */}
-      <div className={styles.paper} aria-hidden="true">
-        {lines.map((line) => (
-          <div key={line.id} className={styles.line}>
-            {line.tokens.map((token) => token.kind === 'word'
-              ? <span key={token.id} className={styles.word}>{token.text}</span>
-              : <Scribble key={token.id} token={token} />)}
+      <div className={styles.paper}>
+        {columns.map((column, c) => (
+          <div key={column.id} className={`${styles.column} ${c === HERO_COLUMN ? styles.heroColumn : ''}`}>
+            {column.blocks.map((block) => {
+              if (block.kind === 'equation') {
+                return <p key={block.id} className={styles.equation} aria-hidden="true">{EQUATIONS[block.variant]}</p>;
+              }
+              if (block.kind === 'hero') {
+                return (
+                  // The one readable paragraph: everything else around it stays redacted
+                  <div key={block.id} className={styles.paragraph}>
+                    <Bars tokens={block.before} />
+                    <h1 className={styles.title}>Scholarly</h1>
+                    <Bars tokens={block.afterTitle} />
+                    <p className={styles.tagline}>Where students become <span className={styles.accent}>scholars</span></p>
+                    <Bars tokens={block.afterTagline} />
+                    <Link href="/research" className={styles.cta}>Explore research <span aria-hidden="true">→</span></Link>
+                    <Bars tokens={block.afterButton} />
+                    {founderUnlocked(progress) && (
+                      <span className={styles.founder} role="note">
+                        You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist. <em>Jeremías Branger, founder</em>
+                      </span>
+                    )}
+                  </div>
+                );
+              }
+              return (
+                <div key={block.id} className={`${styles.paragraph} ${block.kind === 'heading' ? styles.heading : ''} ${block.faint ? styles.faint : ''}`} aria-hidden="true">
+                  <Bars tokens={block.tokens} />
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
-      {/* Title, tagline and call to action sit in the middle of the paper */}
-      <section className={styles.center} aria-label="Scholarly">
-        <h1 className={styles.title}><Scramble text="Scholarly" duration={700} /></h1>
-        <p className={styles.tagline}><Scramble text="Where students become scholars" duration={900} /></p>
-        <Link href="/research" className={styles.join}>Join us to understand all of this jargon</Link>
-        {founderUnlocked(progress) && (
-          <div className={`panel ${styles.founder}`} role="note" aria-label="A note from the founder">
-            <p>You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist.</p>
-            <p className={styles.sign}>Jeremías Branger, founder</p>
-          </div>
-        )}
-      </section>
     </main>
   );
 }

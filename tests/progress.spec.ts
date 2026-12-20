@@ -1,9 +1,15 @@
 import { test, expect } from '@playwright/test';
 import { FULL_SCORE, deciphered, emptyProgress, founderUnlocked, readProgress, score, PROGRESS_KEY } from '../src/storage/progress';
-import { buildPaper } from '../src/features/home/layout';
+import { buildPaper, type Block, type Token } from '../src/features/home/layout';
 import { vocabularyFor } from '../src/features/home/vocabulary';
-import { scribblePath } from '../src/features/home/scribble';
 import { scrambled } from '../src/ui/Scramble';
+
+// Every bar/word token on the page, in order
+const allTokens = (columns: ReturnType<typeof buildPaper>): Token[] => columns.flatMap((column) => column.blocks.flatMap((block: Block) => {
+  if (block.kind === 'paragraph' || block.kind === 'heading') return block.tokens;
+  if (block.kind === 'hero') return [...block.before, ...block.afterTitle, ...block.afterTagline, ...block.afterButton];
+  return [];
+}));
 
 const memory = (value?: string) => ({ getItem: () => value ?? null, setItem: () => {} });
 
@@ -12,14 +18,14 @@ test('a new visitor has nothing deciphered and no founder message', () => {
   expect(score(progress)).toBe(0);
   expect(deciphered(progress)).toBe(0);
   expect(founderUnlocked(progress, new Date('2027-01-01'))).toBe(false);
-  expect(buildPaper(null, 0).flatMap((line) => line.tokens).some((token) => token.kind === 'word')).toBe(false);
+  expect(allTokens(buildPaper(null, 0)).some((token) => token.kind === 'word')).toBe(false);
 });
 
 test('using the site deciphers words from the visitor field', () => {
   const some = { ...emptyProgress(new Date('2026-01-01')), counts: { account: 1, email: 0, paper_read: 3, search: 0 }, field: 'dark energy' };
   const fraction = deciphered(some);
   expect(fraction).toBeGreaterThan(0);
-  const words = buildPaper(some.field, fraction).flatMap((line) => line.tokens).filter((token) => token.kind === 'word').map((token) => token.text);
+  const words = allTokens(buildPaper(some.field, fraction)).filter((token) => token.kind === 'word').map((token) => token.text);
   expect(words.length).toBeGreaterThan(0);
   expect(words.every((word) => vocabularyFor('physics').includes(word))).toBe(true);
 });
@@ -39,10 +45,11 @@ test('stored progress round-trips and corrupt data resets', () => {
   expect(PROGRESS_KEY).toBe('scholarly.progress.v1');
 });
 
-test('the paper layout and scribbles are deterministic', () => {
+test('the paper layout is deterministic and has four columns with one headline paragraph', () => {
   expect(buildPaper('physics', 0.5)).toEqual(buildPaper('physics', 0.5));
-  expect(scribblePath(80, 5)).toBe(scribblePath(80, 5));
-  expect(scribblePath(80, 5)).not.toBe(scribblePath(80, 6));
+  const columns = buildPaper(null, 0);
+  expect(columns).toHaveLength(4);
+  expect(columns.flatMap((column) => column.blocks).filter((block) => block.kind === 'hero')).toHaveLength(1);
 });
 
 test('scramble keeps spaces and reveals from the left', () => {

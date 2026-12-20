@@ -31,7 +31,11 @@
   -webkit-backdrop-filter: saturate(180%) blur(18px);
   backdrop-filter: saturate(180%) blur(18px);
 }
-.pill ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pill ul { position: relative; display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pill li { position: relative; z-index: 1; }
+/* Sliding highlight behind the active link */
+.pill .indicator { position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: 0; opacity: 0; border-radius: var(--radius-pill); background: var(--highlight); pointer-events: none; }
+.pill .slide { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 150ms var(--ease-out); }
 
 .link {
   display: block;
@@ -44,7 +48,7 @@
   transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
 }
 .link:hover { color: var(--ink); }
-.current { background: var(--highlight); color: var(--ink); }
+.current { color: var(--ink); }
 
 .account {
   padding: 8px 18px;

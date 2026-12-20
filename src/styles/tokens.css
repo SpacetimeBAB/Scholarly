@@ -8,6 +8,9 @@
   --highlight: #9aa0f7;      /* the periwinkle nav highlight in the sketches */
   --highlight-soft: rgba(154, 160, 247, 0.28);
   --blue: #3052d6;           /* blue handwriting: "Scholarly", links */
+  --cobalt: #2a4fb8;         /* "Scholarly" headline and the call to action */
+  --cobalt-deep: #1f3478;    /* the tagline, a darker blue */
+  --redact: #dcdee4;         /* soft cool-grey redaction bars */
   --focus: #3052d6;
   --error: #b3261e;
 
@@ -22,6 +25,7 @@
   --space-12: 48px;
 
   --font-ui: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-serif-loaded), Georgia, serif;
   --font-hand: var(--font-hand-loaded), "Caveat", cursive;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
