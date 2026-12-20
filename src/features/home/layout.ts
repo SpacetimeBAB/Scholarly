@@ -5,9 +5,9 @@ import { vocabularyFor } from './vocabulary';
 export type Token = { id: string; kind: 'scribble' | 'word'; text: string; width: number; seed: number };
 export type Line = { id: string; tokens: Token[] };
 
-const LINES = 11;
-const TOKENS_PER_LINE = 8;
-// Lines that hold the readable title and tagline (always real, always blue) are inserted by the page, not generated here.
+const LINES = 34; // enough lines to fill a tall screen; the page clips the overflow
+const TOKENS_PER_LINE = 18;
+// The title, tagline and join link are laid over the paper by Hero, not generated here.
 
 export function buildPaper(field: string | null, fraction: number): Line[] {
   const random = seeded(2026);

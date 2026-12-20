@@ -22,32 +22,31 @@ export default function Hero() {
   const progress = useProgress();
   const fraction = deciphered(progress);
   const lines = useMemo(() => buildPaper(progress.field, fraction), [progress.field, fraction]);
-  const titleAfter = 4; // the title and tagline sit between scribble lines, like the sketch
-
-  const renderLine = (index: number) => (
-    <div key={lines[index].id} className={styles.line} aria-hidden="true">
-      {lines[index].tokens.map((token) => token.kind === 'word'
-        ? <span key={token.id} className={styles.word}>{token.text}</span>
-        : <Scribble key={token.id} token={token} />)}
-    </div>
-  );
 
   return (
     <main className={styles.page}>
-      <section className={`panel ${styles.paper}`} aria-label="Scholarly">
-        {lines.slice(0, titleAfter).map((_, i) => renderLine(i))}
+      {/* The full-page paper: scribbles and deciphered words cover the whole screen */}
+      <div className={styles.paper} aria-hidden="true">
+        {lines.map((line) => (
+          <div key={line.id} className={styles.line}>
+            {line.tokens.map((token) => token.kind === 'word'
+              ? <span key={token.id} className={styles.word}>{token.text}</span>
+              : <Scribble key={token.id} token={token} />)}
+          </div>
+        ))}
+      </div>
+      {/* Title, tagline and call to action sit in the middle of the paper */}
+      <section className={styles.center} aria-label="Scholarly">
         <h1 className={styles.title}><Scramble text="Scholarly" duration={700} /></h1>
         <p className={styles.tagline}><Scramble text="Where students become scholars" duration={900} /></p>
-        {lines.slice(titleAfter).map((_, i) => renderLine(titleAfter + i))}
-        <hr className="divider" />
         <Link href="/research" className={styles.join}>Join us to understand all of this jargon</Link>
+        {founderUnlocked(progress) && (
+          <div className={`panel ${styles.founder}`} role="note" aria-label="A note from the founder">
+            <p>You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist.</p>
+            <p className={styles.sign}>Jeremías Branger, founder</p>
+          </div>
+        )}
       </section>
-      {founderUnlocked(progress) && (
-        <section className={`panel ${styles.founder}`} aria-label="A note from the founder">
-          <p>You&apos;ve learnt so much on this journey. Us at Scholarly couldn&apos;t be prouder to be a stepping stone to such a future scientist.</p>
-          <p className={styles.sign}>Jeremías Branger, founder</p>
-        </section>
-      )}
     </main>
   );
 }
