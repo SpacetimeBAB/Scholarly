@@ -13,7 +13,12 @@ export function buildPaper(field: string | null, fraction: number): Line[] {
   const random = seeded(2026);
   const vocab = vocabularyFor(field);
   const total = LINES * TOKENS_PER_LINE;
-  const order = Array.from({ length: total }, (_, i) => i).sort(() => random() - 0.5);
+  // Fisher-Yates shuffle: identical on server and browser (a random sort comparator is engine-dependent and broke hydration)
+  const order = Array.from({ length: total }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
   const revealCount = Math.floor(fraction * Math.min(vocab.length * 3, total));
   const revealed = new Set(order.slice(0, revealCount));
   let vocabIndex = 0;
@@ -27,7 +32,7 @@ export function buildPaper(field: string | null, fraction: number): Line[] {
         vocabIndex += 1;
         return { id: `t-${index}`, kind: 'word', text, width: 0, seed };
       }
-      return { id: `t-${index}`, kind: 'scribble', text: '', width: 28 + Math.floor(random() * 90), seed };
+      return { id: `t-${index}`, kind: 'scribble', text: '', width: 28 + Math.floor(seeded(seed)() * 90), seed };
     }),
   }));
 }
