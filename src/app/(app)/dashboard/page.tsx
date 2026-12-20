@@ -1,5 +1,7 @@
-import NotBuilt from '../../../ui/NotBuilt';
+import DashboardClient from '../../../features/dashboard/DashboardClient';
+
+export const metadata = { title: 'Dashboard · Scholarly' };
 
 export default function Page() {
-  return <NotBuilt title="Dashboard" screen="Screen 2" />;
+  return <DashboardClient />;
 }
