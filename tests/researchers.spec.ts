@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { authorNameKey } from '../src/lib/recommendations/matching';
 import { settleBatches } from '../src/lib/recommendations/batches';
 import { checkRateLimit } from '../src/lib/rate-limit';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
@@ -75,4 +76,12 @@ test('a weighted rate limit refuses what does not fit without using it up', () =
   expect(checkRateLimit(key, 10, 60_000, 8)).toBe(true);
   expect(checkRateLimit(key, 10, 60_000, 8)).toBe(false);
   expect(checkRateLimit(key, 10, 60_000, 2)).toBe(true);
+});
+
+test('different people with accented or non-Latin names are not merged', () => {
+  const key = (name: string) => authorNameKey(name, 'I1');
+  expect(key('José Peña')).not.toBe(key('Jorge Acuña'));
+  expect(key('王伟')).not.toBe(key('李娜'));
+  expect(key('Иван Петров')).not.toBe(key('Анна Смирнова'));
+  expect(key('Jürgen Müller')).toBe(key('J. Muller'));
 });

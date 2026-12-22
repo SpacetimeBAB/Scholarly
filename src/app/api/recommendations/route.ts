@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
-import { interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
+import { authorNameKey, interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
 import type { ResolvedLocation } from '../../../lib/recommendations/location';
@@ -83,11 +83,6 @@ function institutionForAuthor(
     .map((institution) => selected.get(openAlexId(institution.id ?? '')))
     .filter((institution): institution is IndexedInstitution => Boolean(institution))
     .sort((first, second) => second.works_count - first.works_count)[0] ?? null;
-}
-
-function authorNameKey(name: string, institutionId: string): string {
-  const parts = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  return `${institutionId}:${parts.at(-1) ?? ''}:${parts[0]?.[0] ?? ''}`;
 }
 
 // Fetches recent works from the nearby institutions (up to two pages)

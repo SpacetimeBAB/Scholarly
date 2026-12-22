@@ -10,7 +10,7 @@ export type RecommendationCandidate = ResearcherCandidate & { interestProfile: I
 export type Recommendation = ResearcherSummary;
 
 export const MATCH_SCORE_CONFIG = {
-  algorithmVersion: 'pass-5c',
+  algorithmVersion: 'pass-5d',
   interest: 0.55,
   recency: 0.2,
   impact: 0.1,
@@ -66,6 +66,13 @@ export function topicFilterForInterest(profile: InterestProfile): string | null 
     ...hierarchy.subfieldIds.map((id) => `primary_topic.subfield.id:${id}`),
   ];
   return filters.join('|');
+}
+
+// Spots the same author listed twice at one university: same last name and first initial.
+// Letters from every alphabet count, so accented and non-Latin names are not mistaken for each other.
+export function authorNameKey(name: string, institutionId: string): string {
+  const parts = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+  return `${institutionId}:${parts.at(-1) ?? ''}:${parts[0]?.[0] ?? ''}`;
 }
 
 export function normalizeTopic(value: string): string {
