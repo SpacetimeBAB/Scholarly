@@ -2,18 +2,12 @@ import { test, expect } from '@playwright/test';
 import { FULL_SCORE, PROGRESS_KEY, SCORE_WEIGHTS, addEntries, claimProgress, deciphered, itemCode, markWordsSeen, wordsSeen, emptyProgress, founderUnlocked, keyFor, readProgress, score, topField, type Entry, type Progress, type ProgressEvent } from '../src/storage/progress';
 import { unlockLabel, unlockedBy } from '../src/features/home/unlocks';
 import { makeInterest } from '../src/storage/preferences';
+import { TAXONOMY } from '../src/features/dashboard/taxonomy';
 import { createSync } from '../src/features/progress/sync';
-import { buildPaper, type Block, type Token } from '../src/features/home/layout';
-import { vocabularyFor, vocabularyKey } from '../src/features/home/vocabulary';
+import { buildPaper } from '../src/features/home/layout';
+import { allowed, wordCount, wordText } from '../src/features/home/place';
+import { MAX_WORDS, VOCABULARY, vocabularyFor, vocabularyKey } from '../src/features/home/vocabulary';
 import { scrambled } from '../src/ui/Scramble';
-
-// Every bar/word token on the page, in order
-const allTokens = (columns: ReturnType<typeof buildPaper>): Token[] => columns.flatMap((column) => column.blocks.flatMap((block: Block) => {
-  if (block.kind === 'paragraph' || block.kind === 'heading') return block.tokens;
-  if (block.kind === 'hero') return [...block.before, ...block.afterTitle, ...block.afterTagline, ...block.lead, ...block.afterButton];
-  return [];
-}));
-
 
 const day = '2026-01-01T00:00:00.000Z';
 const entry = (event: ProgressEvent, item: string, field = 'physics', at = day): Entry => ({ event, item, field, at });
@@ -30,14 +24,13 @@ test('a new visitor has nothing deciphered and no founder message', () => {
   expect(deciphered(progress)).toBe(0);
   expect(topField(progress)).toBeNull();
   expect(founderUnlocked(progress, new Date('2027-01-01'))).toBe(false);
-  expect(allTokens(buildPaper(null, 0)).some((token) => token.kind === 'word')).toBe(false);
+  expect(wordCount(deciphered(progress))).toBe(0);
 });
 
 test('one search is enough for the first word, from that field', () => {
   const some = done(entry('search', 'a'));
-  const words = allTokens(buildPaper(topField(some), deciphered(some))).filter((token) => token.kind === 'word');
-  expect(words.length).toBeGreaterThan(0);
-  expect(words.every((word) => vocabularyFor('physics').includes(word.text))).toBe(true);
+  expect(wordCount(deciphered(some))).toBe(1);
+  expect(vocabularyFor('physics')).toContain(wordText(topField(some), 0));
 });
 
 test('repeating one thing, or one kind of thing, does not unlock everything', () => {
@@ -88,8 +81,6 @@ test('each word says which action unlocked it, in the order things were done', (
   const area = makeInterest('Physics', 'Plasma physics');
   const search = { ...entry('search', 'a'), item: itemCode(area.id), at: '2026-12-22T12:00:00.000Z' };
   expect(unlockLabel(search, [area])).toBe('Unlocked by searching Plasma physics · Dec 22');
-  const words = allTokens(buildPaper('physics', deciphered(some))).filter((t) => t.kind === 'word');
-  expect(words.map((t) => t.rank).sort((a, b) => a! - b!)).toEqual(words.map((_, i) => i));
 });
 
 test('words already shown are remembered for each account, and move with signed-out progress', () => {
@@ -137,10 +128,49 @@ test('without the table, progress stays on the device', async () => {
 });
 
 test('the paper layout is deterministic and has four columns with one headline paragraph', () => {
-  expect(buildPaper('physics', 0.5)).toEqual(buildPaper('physics', 0.5));
-  const columns = buildPaper(null, 0);
+  expect(buildPaper()).toEqual(buildPaper());
+  const columns = buildPaper();
   expect(columns).toHaveLength(4);
   expect(columns.flatMap((column) => column.blocks).filter((block) => block.kind === 'hero')).toHaveLength(1);
+});
+
+test('no word appears more than twice, in any field', () => {
+  for (const [field, list] of Object.entries(VOCABULARY)) {
+    expect(new Set(list).size, field).toBe(list.length);
+    const shown = Array.from({ length: MAX_WORDS }, (_, rank) => wordText(field, rank));
+    for (const word of shown) expect(shown.filter((other) => other === word).length, word).toBeLessThanOrEqual(2);
+  }
+});
+
+test('every onboarding field has words of its own or a close neighbour\'s', () => {
+  for (const { field, subfields } of TAXONOMY) {
+    for (const subfield of subfields) expect(vocabularyKey(field, subfield), `${field} / ${subfield}`).not.toBe('general');
+  }
+  expect(vocabularyKey('dark energy')).toBe('physics');
+  expect(vocabularyKey('Energy', 'Batteries')).toBe('energy');
+});
+
+test('a database without the newer fields still takes the other rows', async () => {
+  const rows: Array<Record<string, string>> = [];
+  const client = { from: () => ({
+    select: () => ({ eq: () => ({ limit: async () => ({ data: [], error: null }) }) }),
+    upsert: async (added: Array<Record<string, string>>) => {
+      if (added.some((row) => row.field === 'energy')) return { error: { message: 'check constraint' } };
+      rows.push(...added); return { error: null };
+    },
+  }) } as unknown as Parameters<typeof createSync>[0];
+  await createSync(client, device(done(entry('search', 'a'), entry('search', 'b', 'energy')))).pull();
+  expect(rows.map((row) => row.field)).toEqual(['physics']);
+});
+
+test('words keep their distance from each other and from the headline', () => {
+  const screen = { left: 0, top: 0, right: 800, bottom: 600 };
+  const at = (left: number, top: number) => ({ box: { left, top, right: left + 60, bottom: top + 14 }, within: screen });
+  expect(allowed([at(0, 0), at(70, 0)], [])).toBe(false); // right beside
+  expect(allowed([at(0, 0), at(0, 26)], [])).toBe(false); // the row below
+  expect(allowed([at(0, 0), at(160, 0), at(0, 60)], [])).toBe(true);
+  expect(allowed([at(100, 100)], [{ left: 90, top: 90, right: 200, bottom: 140 }])).toBe(false);
+  expect(allowed([at(780, 0)], [])).toBe(false); // cut off by the edge
 });
 
 test('scramble keeps spaces and reveals from the left', () => {

@@ -1,17 +1,14 @@
 // Says which of the student's actions unlocked each deciphered word. Worked out from what progress already stores.
 import { FULL_SCORE, SCORE_WEIGHTS, itemCode, type Entry, type Progress } from '../../storage/progress';
 import type { Interest } from '../../storage/preferences';
-import { vocabularyFor } from './vocabulary';
-
-/** How many words are readable at a full score. */
-const MOST_WORDS = vocabularyFor(null).length * 4;
+import { MAX_WORDS } from './vocabulary';
 
 /** The action that unlocked the word with this rank: points are spent on words in the order things were done. */
 export function unlockedBy(progress: Progress, rank: number): Entry | null {
   let points = 0;
   for (const entry of [...progress.entries].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     points += SCORE_WEIGHTS[entry.event];
-    if (Math.floor(Math.min(1, points / FULL_SCORE) * MOST_WORDS) > rank) return entry;
+    if (Math.floor(Math.min(1, points / FULL_SCORE) * MAX_WORDS) > rank) return entry;
   }
   return null;
 }

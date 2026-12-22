@@ -107,6 +107,17 @@ export function markWordsSeen(owner: string | null, count: number, storage: Pick
   try { storage.setItem(seenKey(owner), String(count)); } catch { /* blocked: the words just reveal again next time */ }
 }
 
+// Whether the founder's message has already made its entrance for this owner (kept on this device only).
+const founderKey = (owner: string | null) => (owner ? `scholarly.progress.founder.v1:${owner}` : 'scholarly.progress.founder.v1');
+
+export function founderSeen(owner: string | null): boolean {
+  try { return window.localStorage.getItem(founderKey(owner)) !== null; } catch { return false; }
+}
+
+export function markFounderSeen(owner: string | null) {
+  try { window.localStorage.setItem(founderKey(owner), '1'); } catch { /* blocked: it plays again next time */ }
+}
+
 /** Moves what was done signed out into the account that signs in, so the next account doesn't get it too. */
 export function claimProgress(storage: StorageLike, owner: string) {
   const anonymous = readProgress(storage);

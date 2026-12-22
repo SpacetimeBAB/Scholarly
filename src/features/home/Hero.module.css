@@ -1,5 +1,5 @@
 /* Home: one continuous 4-column redacted paper filling the viewport. */
-.page { height: 100dvh; min-height: 520px; overflow: hidden; background: var(--panel); }
+.page { position: relative; height: 100dvh; min-height: 520px; overflow: hidden; background: var(--panel); }
 .paper { height: 100%; box-sizing: border-box; padding: 76px 28px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(20px, 2.6vw, 36px); overflow: hidden; grid-auto-rows: max-content; align-content: start; }
 .column { min-width: 0; overflow: hidden; }
 /* Desktop: the headline column is a flex stack so the headline sits at a fixed share of the screen height (about 45%) whatever the screen size */
@@ -16,8 +16,8 @@
 .heading { margin-bottom: 26px; }
 .faint { opacity: 0.45; }
 .bar { flex: none; height: 7px; border-radius: 2px; background: var(--redact); }
-/* A deciphered word: bold ink so it stands out from the grey bars */
-.word { position: relative; flex: none; margin: 0; padding: 0; border: 0; border-radius: 3px; background: transparent; font: 600 12px/14px var(--font-ui); color: var(--ink); cursor: help; }
+/* A deciphered word: bold ink so it stands out from the grey bars. It takes a bar's height, so rows never move apart. */
+.word { position: relative; flex: none; margin: -3.5px 0; padding: 0; border: 0; border-radius: 3px; background: transparent; font: 600 12px/14px var(--font-ui); color: var(--ink); cursor: help; }
 .word::after { content: ''; position: absolute; inset: -6px -4px; } /* easier to tap */
 
 /* Newly unlocked: the bar fades away as the word sharpens, glows briefly, then settles */
@@ -51,7 +51,8 @@
 .cta { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--radius-pill); background: var(--cobalt); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
 .cta:hover { background: var(--cobalt-deep); }
 .cta:active { transform: scale(0.97); }
-.founder { flex-basis: 100%; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.founder { position: absolute; z-index: 5; margin: 0; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); font-size: 14px; line-height: 1.5; color: var(--ink); visibility: hidden; opacity: 0; transform: scale(0.97); }
+.founderShown { visibility: visible; opacity: 1; transform: none; transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); }
 .founder em { display: block; margin-top: 4px; font-style: normal; color: var(--ink-soft); }
 
 @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
