@@ -15,8 +15,8 @@ function keepOutZones(page: HTMLElement): Box[] {
   return zones;
 }
 
-export function useWords(paper: RefObject<HTMLDivElement | null>, field: string | null, count: number, noteAt: string, wordClass: string) {
-  const [words, setWords] = useState<Map<string, number> | null>(null); // null until first worked out
+export function useWords(paper: RefObject<HTMLDivElement | null>, owner: string | null | undefined, field: string | null, count: number, noteAt: string, wordClass: string) {
+  const [placed, setPlaced] = useState<{ owner: string | null | undefined; words: Map<string, number> } | null>(null); // null until first worked out
   const [size, setSize] = useState(0);
 
   // Redoes the placing after a resize, or once the fonts arrive (they change word widths).
@@ -33,8 +33,9 @@ export function useWords(paper: RefObject<HTMLDivElement | null>, field: string 
     if (!el) return;
     // Measuring the screen has to happen after layout, so this sets state from an effect on purpose.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setWords(placeWords(el, field, count, keepOutZones(el.parentElement!), wordClass));
-  }, [paper, field, count, noteAt, size, wordClass]);
+    setPlaced({ owner, words: placeWords(el, field, count, keepOutZones(el.parentElement!), wordClass) });
+  }, [paper, owner, field, count, noteAt, size, wordClass]);
 
-  return words;
+  // Right after an account switch the old account's words are still here: they must not be counted as the new one's
+  return placed && placed.owner === owner ? placed.words : null;
 }

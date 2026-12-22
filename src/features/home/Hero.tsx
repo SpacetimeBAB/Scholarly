@@ -36,7 +36,7 @@ export default function Hero() {
   const unlocked = founderUnlocked(progress);
   const [noteAt, setNoteAt] = useState(''); // where the founder's note sits, so no word goes under it
   const placeNote = useCallback((where: string) => setNoteAt(where), []);
-  const words = useWords(paper, field, wordCount(fraction), noteAt, styles.word);
+  const words = useWords(paper, owner, field, wordCount(fraction), noteAt, styles.word);
   const newFrom = useNewWords(words?.size ?? 0);
 
   // A redacted bar, or a real word once it has been deciphered

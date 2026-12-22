@@ -30,19 +30,27 @@ export function itemCode(text: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Adds entries, skipping repeats and anything past the limit for its kind. Returns the same object if nothing was new. */
+/** Adds entries, skipping anything past the limit for its kind. A repeat only counts if it is older: the first time is the real one. Returns the same object if nothing changed. */
 export function addEntries(progress: Progress, added: Entry[]): Progress {
-  const seen = new Set(progress.entries.map(entryKey));
+  const entries = [...progress.entries];
+  const at = new Map(entries.map((entry, i) => [entryKey(entry), i]));
   const counts: Partial<Record<ProgressEvent, number>> = {};
-  for (const { event } of progress.entries) counts[event] = (counts[event] ?? 0) + 1;
-  const fresh = added.filter((entry) => {
+  for (const { event } of entries) counts[event] = (counts[event] ?? 0) + 1;
+  let changed = false;
+  for (const entry of added) {
+    const known = at.get(entryKey(entry));
+    if (known !== undefined) {
+      if (Date.parse(entry.at) < Date.parse(entries[known].at)) { entries[known] = entry; changed = true; }
+      continue;
+    }
     const count = counts[entry.event] ?? 0;
-    if (seen.has(entryKey(entry)) || count >= LIMITS[entry.event]) return false;
-    seen.add(entryKey(entry));
+    if (count >= LIMITS[entry.event]) continue;
+    at.set(entryKey(entry), entries.length);
     counts[entry.event] = count + 1;
-    return true;
-  });
-  return fresh.length ? { entries: [...progress.entries, ...fresh] } : progress;
+    entries.push(entry);
+    changed = true;
+  }
+  return changed ? { entries } : progress;
 }
 
 export const isEntry = (value: unknown): value is Entry => {
@@ -142,9 +150,20 @@ export function getProgress(): Progress {
 }
 export const getOwner = () => owner;
 
+// Another tab saved progress: read it again, so this tab's next save doesn't erase it
+function otherTabSaved(event: StorageEvent) {
+  if (owner === undefined || event.key !== keyFor(owner)) return;
+  cache = null;
+  emit();
+}
+
 export function subscribeProgress(listener: () => void): () => void {
+  if (!listeners.size) window.addEventListener('storage', otherTabSaved);
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) window.removeEventListener('storage', otherTabSaved);
+  };
 }
 
 /** Adds to the current owner's copy (used for new actions and for what arrives from the account). */

@@ -5,14 +5,17 @@ import styles from './Hero.module.css';
 
 type Place = { left: number; width: number; top: number };
 
-// Second column on screen, level with the headline; on phones (one column) at the bottom of it
+// Second column on screen, level with the headline; on phones (one column) at the bottom of it,
+// or above the headline on a phone too short to fit it under the button
 function placeFor(page: HTMLElement, height: number): Place {
   const columns = [...page.querySelectorAll<HTMLElement>('[data-column]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0).sort((a, b) => a.left - b.left);
   const origin = page.getBoundingClientRect();
   const column = columns[1] ?? columns[0];
   const title = page.querySelector('h1')!.getBoundingClientRect();
   const lowest = origin.height - height - 16;
-  return { left: column.left - origin.left, width: column.width, top: columns[1] ? Math.min(title.top - origin.top, lowest) : lowest };
+  const under = Math.max(...[...page.querySelectorAll('[data-hero]')].map((el) => el.getBoundingClientRect().bottom)) - origin.top;
+  const phone = lowest > under + 8 ? lowest : title.top - origin.top - height - 16;
+  return { left: column.left - origin.left, width: column.width, top: columns[1] ? Math.min(title.top - origin.top, lowest) : phone };
 }
 
 export default function FounderNote({ page, owner, ready, onPlaced }: {
