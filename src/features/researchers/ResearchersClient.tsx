@@ -10,6 +10,7 @@ import ResearchingMenu from '../dashboard/ResearchingMenu';
 import dash from '../dashboard/Dashboard.module.css';
 import { updatePreferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
+import { recordProgress } from '../../storage/progress';
 import { DEFAULT_MILES, PAGE_SIZE, kmFromMiles } from './helpers';
 import LocationPicker from './LocationPicker';
 import PeopleView from './PeopleView';
@@ -49,7 +50,10 @@ export default function ResearchersClient() {
   const list: ListProps = {
     researchers: state.results,
     selectedId,
-    onSelect: (r) => { setSelectedId(r.id); setFocusId(null); setOpenedId(null); },
+    onSelect: (r) => {
+      setSelectedId(r.id); setFocusId(null); setOpenedId(null);
+      if (view === 'people') recordProgress('profile', r.id); // on the map a click only moves the map
+    },
     radius,
     onRadius: setRadius,
     shown,
@@ -69,6 +73,7 @@ export default function ResearchersClient() {
 
   // Map to profile: the searched area and radius stay as they are, so "Map" leads back to the same search.
   const openProfile = (r: ResearcherSummary) => {
+    recordProgress('profile', r.id);
     revealRow(r.id);
     setSelectedId(r.id);
     setOpenedId(r.id);

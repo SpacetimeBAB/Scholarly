@@ -1,5 +1,6 @@
 // Account saving in the real pages: a signed-in student's areas and draft follow them to a new browser. Supabase is faked.
 import { test, expect, type Page } from '@playwright/test';
+import { VOCABULARY } from '../src/features/home/vocabulary';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -70,4 +71,20 @@ test('two different drafts: the student picks one and the other is backed up', a
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Written on the laptop.');
   expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.backup.v1:u1'))).toContain('Written on the phone.');
+});
+
+test('Home picks its words from the areas saved on the account', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', { updated_at: '2026-01-01T00:00:00.000Z', content: { onboarded: true, interests: [{ id: 'biology/genetics', field: 'Biology', subfield: 'Genetics', label: 'Genetics' }], activeId: 'biology/genetics', note: '' } }]]);
+  await signedIn(page, rows);
+  await page.route((url) => url.pathname === '/rest/v1/progress_events', (route) =>
+    route.fulfill({ status: route.request().method() === 'GET' ? 200 : 201, headers: cors, json: [] }));
+  await page.goto('/');
+  // Signing in itself deciphers a few words; they should come from the Biology list.
+  const words = page.locator('[data-word]');
+  await expect.poll(() => words.count()).toBeGreaterThan(0);
+  await expect.poll(async () => {
+    const shown = await words.allTextContents();
+    const biology = VOCABULARY.biology.map((w) => w.toLowerCase());
+    return shown.filter((w) => biology.includes(w.toLowerCase())).length;
+  }).toBeGreaterThan(0);
 });

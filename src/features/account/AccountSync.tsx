@@ -1,6 +1,7 @@
 'use client';
 
 // AccountSync: watches who is signed in and what they change, and saves it to their account. Shows nothing.
+import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import { subscribePreferences } from '../../storage/preferences';
@@ -12,7 +13,11 @@ import { setSync, signedOutState } from './syncStore';
 const PAUSE = 1500; // waits for typing to stop
 
 export default function AccountSync() {
+  // Emailed-link pages read their address first; starting the sign-in client there could disturb that.
+  const paused = usePathname().startsWith('/auth/');
+
   useEffect(() => {
+    if (paused) return;
     const timers: Partial<Record<SaveKind, number>> = {};
     const later = (kind: SaveKind) => () => {
       if (!changed(kind)) return;
@@ -44,6 +49,6 @@ export default function AccountSync() {
       document.removeEventListener('visibilitychange', refresh);
       Object.values(timers).forEach((timer) => window.clearTimeout(timer));
     };
-  }, []);
+  }, [paused]);
   return null;
 }

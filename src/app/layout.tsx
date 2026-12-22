@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Inter, Newsreader } from "next/font/google";
 import AccountSync from "../features/account/AccountSync";
+import ProgressSync from "../features/progress/ProgressSync";
 import "../styles/globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -23,6 +24,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         {/* Saves a signed-in student's interests and profile draft to their account */}
         <AccountSync />
+        {/* Keeps each student's progress (the deciphering homepage) with their account */}
+        <ProgressSync />
       </body>
     </html>
   );

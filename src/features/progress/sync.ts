@@ -1,0 +1,43 @@
+// Copies progress between this browser and the student's account (table `progress_events`).
+// If the table can't be reached, progress simply stays on this device and is sent another time.
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '../../../lib/supabase/database.types';
+import { entryKey, isEntry, type Entry, type Progress } from '../../storage/progress';
+
+type Store = {
+  getOwner: () => string | null | undefined;
+  getProgress: () => Progress;
+  keepEntries: (entries: Entry[]) => void;
+};
+
+export function createSync(supabase: SupabaseClient<Database>, store: Store) {
+  let loaded: string | null = null; // the account whose saved progress has been fetched
+  let saved = new Set<string>(); // what that account already has
+
+  // Sends actions the account doesn't have yet.
+  async function push() {
+    const owner = store.getOwner();
+    if (!owner || owner !== loaded) return;
+    const fresh = store.getProgress().entries.filter((entry) => !saved.has(entryKey(entry)));
+    if (!fresh.length) return;
+    fresh.forEach((entry) => saved.add(entryKey(entry)));
+    const rows = fresh.map(({ event, item, field, at }) => ({ user_id: owner, event, item, field, created_at: at }));
+    const { error } = await supabase.from('progress_events').upsert(rows, { onConflict: 'user_id,event,item', ignoreDuplicates: true });
+    if (error) fresh.forEach((entry) => saved.delete(entryKey(entry))); // try again with the next action
+  }
+
+  // Brings in what was done on other devices, then sends what was only done here.
+  async function pull() {
+    const owner = store.getOwner();
+    if (!owner) return;
+    const { data, error } = await supabase.from('progress_events').select('event,item,field,created_at').eq('user_id', owner).limit(200);
+    if (error || store.getOwner() !== owner) return;
+    const entries = data.map((row) => ({ event: row.event, item: row.item, field: row.field, at: row.created_at })).filter(isEntry);
+    saved = new Set(entries.map(entryKey));
+    loaded = owner;
+    store.keepEntries(entries);
+    await push();
+  }
+
+  return { pull, push };
+}

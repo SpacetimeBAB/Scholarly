@@ -22,8 +22,13 @@ const RULES: Array<[RegExp, string]> = [
   [/sociolog|econom|anthropolog|political|social/, 'sociology'],
 ];
 
+const match = (text: string | null) => RULES.find(([pattern]) => pattern.test((text ?? '').toLowerCase()))?.[1];
+
+/** Which word list a research area belongs to: by its field, else by its subfield, else the general one. */
+export function vocabularyKey(field: string | null, subfield: string | null = null): string {
+  return match(field) ?? match(subfield) ?? 'general';
+}
+
 export function vocabularyFor(field: string | null): string[] {
-  const text = (field ?? '').toLowerCase();
-  const key = RULES.find(([pattern]) => pattern.test(text))?.[1] ?? 'general';
-  return VOCABULARY[key];
+  return VOCABULARY[vocabularyKey(field)];
 }
