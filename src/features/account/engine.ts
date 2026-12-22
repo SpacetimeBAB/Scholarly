@@ -2,7 +2,7 @@
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import type { Json } from '../../../lib/supabase/database.types';
 import { fingerprint, syncOnce, unsaved, type Local, type Mark, type MarkStore, type Remote, type SaveKind, type SyncResult } from '../../storage/accountSync';
-import { claimPreferences, getPreferences, mergeResearch, noResearch, researchOf, setPreferencesOwner, updatePreferences, type Research } from '../../storage/preferences';
+import { backupDrafts, claimPreferences, getPreferences, mergeResearch, noResearch, replacedDrafts, researchOf, setPreferencesOwner, updatePreferences, type Research } from '../../storage/preferences';
 import { backupPaper, noPaper, paperOf, readPaper, setOwner, writePaper, type Paper } from '../../storage/profile';
 import { getSync, setSync, signedOutState } from './syncStore';
 
@@ -34,15 +34,21 @@ function apply(write: () => void) {
 }
 
 // The browser copies
+const areasOf = ({ interests, activeId, note }: Research) => fingerprint({ interests, activeId, note });
 const research = (owner: string): Local<Research> => ({
   get: () => researchOf(getPreferences()),
   set: (value) => apply(() => updatePreferences((p) => ({ ...p, ...value }))),
   clean: researchOf,
   isEmpty: noResearch,
-  merge(device, account) {
+  baseOf: areasOf,
+  merge(device, account, base) {
+    // Writing an email draft here doesn't count as changing the areas or note: the account's newer ones stay.
+    const merged = mergeResearch(device, account);
+    backupDrafts(window.localStorage, owner, { ...replacedDrafts(account.drafts, merged.drafts), ...replacedDrafts(device.drafts, merged.drafts) });
+    if (base === areasOf(device)) return { ...account, drafts: merged.drafts };
     // Only one note fits, so a different one from the account is kept as a backup in this browser.
     if (account.note && account.note !== device.note) window.localStorage.setItem(`scholarly.preferences.note-backup.v1:${owner}`, account.note);
-    return mergeResearch(device, account);
+    return merged;
   },
 });
 const paper = (owner: string): Local<Paper> => ({
