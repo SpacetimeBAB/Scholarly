@@ -37,7 +37,7 @@ export default defineConfig({
   projects: [
     {
       name: 'unit',
-      testMatch: /(reader|progress|preferences|profile|researchers|accountSync)\.spec\.ts/,
+      testMatch: /(places|reader|progress|preferences|profile|researchers|accountSync)\.spec\.ts/,
       use: { storageState: { cookies: [], origins: [] } },
     },
     // Needs the dev server but no test account.

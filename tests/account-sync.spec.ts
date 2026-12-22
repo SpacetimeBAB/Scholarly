@@ -140,3 +140,17 @@ test('the coarse place saved on the account is used on a new browser', async ({ 
   await page.getByRole('button', { name: 'Change' }).click();
   await expect.poll(() => asked.some((a) => a.removed)).toBe(true);
 });
+
+test('a saved place outside the US comes back on a new browser', async ({ page }) => {
+  await signedIn(page, new Map([['research', researchRow()]]));
+  await page.route((url) => url.pathname === '/rest/v1/profiles', (route) =>
+    route.fulfill({ headers: cors, json: [{ has_completed_onboarding: true, location_geohash: 'gcpvj', location_label: 'London, United Kingdom' }] }));
+  const asked: Array<Record<string, unknown>> = [];
+  await page.route((url) => url.pathname === '/api/recommendations', (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: { recommendations: [] } });
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByText('Near: London, United Kingdom')).toBeVisible();
+  await expect.poll(() => asked[0]).toMatchObject({ geohash: 'gcpvj' });
+});
