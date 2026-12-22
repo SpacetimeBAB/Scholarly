@@ -46,7 +46,7 @@ export async function syncOnce<T>(local: Local<T>, remote: Remote, marks: MarkSt
   const push = async (value: T, expected: string | null): Promise<SyncResult<T>> => {
     const at = await remote.write(value, expected);
     if (at === null) throw new Error('The account copy changed while saving.'); // tried again by the caller
-    if (stillCurrent()) marks.set({ at, hash: fingerprint(value) });
+    marks.set({ at, hash: fingerprint(value) }); // kept per account, so right even if they have just signed out
     return saved;
   };
 

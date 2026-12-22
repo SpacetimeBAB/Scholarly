@@ -5,6 +5,7 @@
 export const PROFILE_KEY = 'scholarly.profile.v1';
 export const FIGURES_KEY = 'scholarly.profile.figures.v1';
 export const MAX_FIGURES = 3;
+const BACKUP_KEY = 'scholarly.profile.backup.v1';
 
 export type Affiliation = { id: string; school: string; detail: string };
 export type Project = { id: string; name: string; summary: string };
@@ -146,7 +147,7 @@ export function writePaper(storage: StorageLike, owner: string | null, paper: Pa
 
 /** Keeps the version a student didn't choose, so nothing they wrote is lost. */
 export function backupPaper(storage: Pick<Storage, 'setItem'>, owner: string, paper: Paper) {
-  storage.setItem(keyFor('scholarly.profile.backup.v1', owner), JSON.stringify(paper));
+  storage.setItem(keyFor(BACKUP_KEY, owner), JSON.stringify(paper));
 }
 
 // ---- whose paper is it ----
@@ -243,6 +244,7 @@ export function updateFigures(change: (current: Figure[]) => Figure[]) {
 export function clearProfile() {
   window.localStorage.removeItem(keyFor(PROFILE_KEY, owner));
   window.localStorage.removeItem(keyFor(FIGURES_KEY, owner));
+  if (owner) window.localStorage.removeItem(keyFor(BACKUP_KEY, owner));
   profileCache = emptyProfile();
   figureCache = [];
   emit();

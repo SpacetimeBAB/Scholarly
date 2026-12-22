@@ -9,6 +9,14 @@ import { getSync, setSync, signedOutState } from './syncStore';
 const KINDS: SaveKind[] = ['research', 'paper'];
 const markKey = (owner: string, kind: SaveKind) => `scholarly.sync.v1:${owner}:${kind}`;
 const editedKey = (owner: string) => `scholarly.sync.v1:${owner}:paper-edited`;
+// A change of place the account hasn't taken yet: 'save' or 'forget'
+const placeKey = (owner: string) => `scholarly.sync.v1:${owner}:place`;
+const setPlacePending = (owner: string, pending: 'save' | 'forget' | null) => {
+  try {
+    if (pending) window.localStorage.setItem(placeKey(owner), pending);
+    else window.localStorage.removeItem(placeKey(owner));
+  } catch { /* storage blocked: nothing to retry later */ }
+};
 
 // Where the two copies of one kind last agreed
 const marks = (owner: string, kind: SaveKind): MarkStore => ({
@@ -84,6 +92,7 @@ export function sync(kind: SaveKind): Promise<void> {
       const owner = getSync().account;
       if (!owner || (kind === 'paper' && getSync().choice)) return;
       const current = () => getSync().account === owner;
+      const wasReady = getSync()[`${kind}Ready`];
       try {
         const pass = (): Promise<SyncResult<unknown>> => kind === 'research'
           ? syncOnce(research(owner), remote(owner, kind), marks(owner, kind), current)
@@ -94,7 +103,10 @@ export function sync(kind: SaveKind): Promise<void> {
           const { device, account, accountAt } = result as Extract<SyncResult<Paper>, { status: 'conflict' }>;
           setSync({ choice: { device, account, accountAt, deviceAt: window.localStorage.getItem(editedKey(owner)) } });
         }
-        setSync({ [kind]: 'saved', [`${kind}Ready`]: true });
+        // Something changed while this was saving. Before the first pass no timer is waiting for it, so go again.
+        const behind = result.status === 'saved' && unsaved((kind === 'research' ? research(owner) : paper(owner)) as Local<unknown>, marks(owner, kind).get());
+        if (behind && !wasReady) again[kind] = true;
+        setSync({ [kind]: behind ? 'saving' : 'saved', [`${kind}Ready`]: true });
       } catch {
         if (current()) setSync({ [kind]: 'failed', [`${kind}Ready`]: true });
       }
@@ -105,21 +117,50 @@ export function sync(kind: SaveKind): Promise<void> {
 
 export const syncAll = () => Promise.all(KINDS.map(sync));
 
+/** Saves what is still waiting before signing out, without keeping the student waiting long. */
+export const saveBeforeLeaving = () => Promise.race([syncAll(), new Promise((resolve) => window.setTimeout(resolve, 3000))]);
+
 // The coarse place saved on the account (a 5-character geohash and a name, never coordinates).
 async function loadLocation(owner: string) {
+  let pending: string | null = null;
+  try { pending = window.localStorage.getItem(placeKey(owner)); } catch { /* storage blocked */ }
+  if (pending === 'forget') {
+    // Forgotten earlier but the account didn't hear: try again, unless another place has been picked since.
+    if (!getPreferences().location) return deletePlace(owner);
+    setPlacePending(owner, null);
+  }
   const before = JSON.stringify(getPreferences().location);
-  const { data } = await getSupabaseClient().from('profiles').select('location_geohash, location_label').eq('id', owner).maybeSingle();
-  if (!data?.location_geohash || !data.location_label) return;
+  const { data, error } = await getSupabaseClient().from('profiles').select('location_geohash, location_label').eq('id', owner).maybeSingle();
   // Not if the student has signed out or picked another place while this was loading.
-  if (getSync().account !== owner || JSON.stringify(getPreferences().location) !== before) return;
-  const location = { geohash: data.location_geohash, label: data.location_label };
-  apply(() => updatePreferences((p) => ({ ...p, location })));
+  if (error || getSync().account !== owner || JSON.stringify(getPreferences().location) !== before) return;
+  if (data?.location_geohash && data.location_label) {
+    const location = { geohash: data.location_geohash, label: data.location_label };
+    apply(() => updatePreferences((p) => ({ ...p, location })));
+    setPlacePending(owner, null);
+    return;
+  }
+  // A place picked signed out moves to an account that has none.
+  const mine = getPreferences().location;
+  if (pending !== 'save' || !mine) return;
+  const { error: notSaved } = await getSupabaseClient().from('profiles')
+    .update({ location_geohash: mine.geohash, location_label: mine.label, location_consent_at: new Date().toISOString() })
+    .eq('id', owner);
+  if (!notSaved) setPlacePending(owner, null);
+}
+
+async function deletePlace(owner: string) {
+  try {
+    if ((await fetch('/api/recommendations', { method: 'DELETE' })).ok) setPlacePending(owner, null);
+  } catch { /* offline: tried again at the next sign-in or page load */ }
 }
 
 // "Change": forgets the place here and on the account.
 export function forgetLocation() {
   updatePreferences((p) => ({ ...p, location: null }));
-  if (getSync().account) void fetch('/api/recommendations', { method: 'DELETE' }).catch(() => {});
+  const owner = getSync().account;
+  if (!owner) return;
+  setPlacePending(owner, 'forget');
+  void deletePlace(owner);
 }
 
 // Called when someone signs in or out.
@@ -137,7 +178,10 @@ export async function switchAccount(owner: string | null) {
   if (getSync().account !== owner) return;
   if (theirs === null) {
     try {
-      if (claimPreferences(window.localStorage, owner)) setPreferencesOwner(owner);
+      if (claimPreferences(window.localStorage, owner)) {
+        setPreferencesOwner(owner);
+        if (getPreferences().location) setPlacePending(owner, 'save');
+      }
     } catch { /* storage full or blocked: it stays signed out */ }
   }
   if (getSync().account !== owner) return;

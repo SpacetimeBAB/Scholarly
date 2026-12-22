@@ -154,3 +154,93 @@ test('a saved place outside the US comes back on a new browser', async ({ page }
   await expect(page.getByText('Near: London, United Kingdom')).toBeVisible();
   await expect.poll(() => asked[0]).toMatchObject({ geohash: 'gcpvj' });
 });
+
+const newYork = { geohash: 'dr5ru', label: 'New York, NY' };
+const quietSearch = (page: Page) => page.route((url) => url.pathname === '/api/recommendations', (route) =>
+  route.fulfill({ status: route.request().method() === 'DELETE' ? 500 : 200, json: { recommendations: [] } }));
+
+test('a place picked signed out moves to the account that takes it', async ({ page }) => {
+  await signedIn(page, new Map());
+  await quietSearch(page);
+  const saved: Array<Record<string, unknown>> = [];
+  await page.route((url) => url.pathname === '/rest/v1/profiles', (route) => {
+    if (route.request().method() === 'PATCH') saved.push(route.request().postDataJSON());
+    return route.fulfill({ status: route.request().method() === 'GET' ? 200 : 204, headers: cors, json: [{ has_completed_onboarding: true, location_geohash: null, location_label: null }] });
+  });
+  await page.addInitScript((value) => window.localStorage.setItem('scholarly.preferences.v1', value),
+    JSON.stringify({ ...researchRow().content, location: newYork }));
+  await page.goto('/dashboard');
+  await expect.poll(() => saved.find((body) => 'location_geohash' in body)).toMatchObject({ location_geohash: 'dr5ru', location_label: 'New York, NY' });
+});
+
+test('a place forgotten while the account could not be reached does not come back', async ({ page }) => {
+  await signedIn(page, new Map([['research', researchRow()]]));
+  await quietSearch(page);
+  await page.route((url) => url.pathname === '/rest/v1/profiles', (route) =>
+    route.fulfill({ headers: cors, json: [{ has_completed_onboarding: true, location_geohash: 'dr5ru', location_label: 'New York, NY' }] }));
+  await page.goto('/dashboard');
+  const failed = page.waitForResponse((response) => response.request().method() === 'DELETE');
+  await page.getByRole('button', { name: 'Change' }).click();
+  await failed;
+  const retried = page.waitForRequest((request) => request.method() === 'DELETE');
+  await page.reload();
+  await retried;
+  await expect(page.getByRole('button', { name: 'Use my location' })).toBeVisible();
+  await expect(page.getByText('Near: New York, NY')).toBeHidden();
+});
+
+test('an area switched while the first save is still running reaches the account', async ({ page }) => {
+  const rows = new Map<string, Row>();
+  await signedIn(page, rows);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let writing = false;
+  await page.route((url) => url.pathname === '/rest/v1/student_saves', async (route) => {
+    if (route.request().method() === 'POST') { writing = true; await held; }
+    return route.fallback();
+  });
+  const two = researchRow().content;
+  (two.interests as object[]).push({ id: 'biology/genetics', field: 'Biology', subfield: 'Genetics', label: 'Genetics' });
+  await page.addInitScript((value) => window.localStorage.setItem('scholarly.preferences.v1', value), JSON.stringify(two));
+  await page.goto('/dashboard');
+  await expect.poll(() => writing).toBe(true);
+  await page.getByRole('button', { name: /Optics/ }).first().click();
+  await page.getByRole('radio', { name: /Genetics/ }).check();
+  release();
+  await expect.poll(() => rows.get('research')?.content.activeId).toBe('biology/genetics');
+});
+
+test('words typed just before signing out are saved', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await page.goto('/profile');
+  await page.getByRole('textbox', { name: 'Abstract' }).fill('Last words.');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(JSON.stringify(rows.get('paper')?.content)).toContain('Last words.');
+});
+
+test('signing out does not ask the leaving student to pick an area', async ({ page }) => {
+  await signedIn(page, new Map([['research', researchRow()]]));
+  await quietSearch(page);
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('dialog[open]')) window.sessionStorage.setItem('asked', '1');
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('button', { name: /Optics/ }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await page.evaluate(() => window.sessionStorage.getItem('asked'))).toBeNull();
+});
+
+test('starting over also removes the backup of the other draft', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()], ['paper', paperRow('Ada', 'Kept.')]]);
+  await signedIn(page, rows);
+  await page.addInitScript(() => window.localStorage.setItem('scholarly.profile.backup.v1:u1', 'old draft'));
+  await page.goto('/profile');
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('button', { name: 'Delete paper' }).click();
+  expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.backup.v1:u1'))).toBeNull();
+});
