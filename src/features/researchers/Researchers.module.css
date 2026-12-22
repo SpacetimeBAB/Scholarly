@@ -13,6 +13,16 @@
 .row { display: flex; align-items: center; gap: 8px; }
 .actions { flex-wrap: wrap; white-space: nowrap; }
 
+/* Save status: a turning ring while saving, then a checkmark that draws itself */
+.saveState { display: flex; align-items: center; gap: 6px; margin: 0 0 0 auto; font-size: 13px; color: var(--ink-soft); }
+.saveFailed { flex-basis: 100%; justify-content: flex-end; white-space: normal; text-align: right; color: var(--error); }
+.spinner { width: 14px; height: 14px; border: 2px solid var(--hairline); border-top-color: var(--cobalt); border-radius: 50%; animation: spin 800ms linear infinite; }
+.check { width: 16px; height: 16px; fill: none; stroke: var(--cobalt); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.check path { stroke-dasharray: 1; animation: draw 220ms var(--ease-out); }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@media (prefers-reduced-motion: reduce) { .spinner, .check path { animation: none; } }
+
 /* People/Map switch: one highlight slides (transform only) */
 .switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; margin-bottom: 14px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); }
 .switchMark { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: var(--radius-pill); background: var(--select-tint); transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }

@@ -10,7 +10,8 @@ import type { SaveKind } from '../../storage/accountSync';
 import { changed, switchAccount, sync, syncAll } from './engine';
 import { setSync, signedOutState } from './syncStore';
 
-const PAUSE = 1500; // waits for typing to stop
+// How long typing has to stop before saving to the account. Email drafts, areas and the note wait longer.
+const PAUSE: Record<SaveKind, number> = { research: 3000, paper: 1500 };
 
 export default function AccountSync() {
   // Emailed-link pages read their address first; starting the sign-in client there could disturb that.
@@ -22,10 +23,19 @@ export default function AccountSync() {
     const later = (kind: SaveKind) => () => {
       if (!changed(kind)) return;
       window.clearTimeout(timers[kind]);
-      timers[kind] = window.setTimeout(() => void sync(kind), PAUSE);
+      timers[kind] = window.setTimeout(() => { delete timers[kind]; void sync(kind); }, PAUSE[kind]);
     };
     // Looks again when the student comes back or reconnects, to pick up changes from other devices.
     const refresh = () => { if (document.visibilityState === 'visible') void syncAll(); };
+    // Leaving or hiding the page saves what is still waiting for its pause.
+    const flush = () => {
+      for (const kind of Object.keys(timers) as SaveKind[]) {
+        window.clearTimeout(timers[kind]);
+        delete timers[kind];
+        void sync(kind);
+      }
+    };
+    const visibility = () => (document.visibilityState === 'visible' ? refresh() : flush());
 
     let stopAuth = () => {};
     try {
@@ -40,13 +50,15 @@ export default function AccountSync() {
     const stopPreferences = subscribePreferences(later('research'));
     const stopProfile = subscribeProfile(later('paper'));
     window.addEventListener('online', refresh);
-    document.addEventListener('visibilitychange', refresh);
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('pagehide', flush);
     return () => {
       stopAuth();
       stopPreferences();
       stopProfile();
       window.removeEventListener('online', refresh);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pagehide', flush);
       Object.values(timers).forEach((timer) => window.clearTimeout(timer));
     };
   }, [paused]);
