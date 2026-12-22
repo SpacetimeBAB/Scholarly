@@ -10,7 +10,7 @@ export type RecommendationCandidate = ResearcherCandidate & { interestProfile: I
 export type Recommendation = ResearcherSummary;
 
 export const MATCH_SCORE_CONFIG = {
-  algorithmVersion: 'pass-5d',
+  algorithmVersion: 'pass-5e',
   interest: 0.55,
   recency: 0.2,
   impact: 0.1,
@@ -56,16 +56,15 @@ export function keywordsForInterest(profile: InterestProfile): string[] {
 
 export const interestKeywords = keywordsForInterest;
 
+// Builds the OpenAlex topic filter. "Or" only works inside one filter (`key:A|B`); repeating the key is rejected.
 export function topicFilterForInterest(profile: InterestProfile): string | null {
-  if (profile.resolvedTopicIds?.length) return profile.resolvedTopicIds.map((id) => `primary_topic.id:${id}`).join('|');
+  if (profile.resolvedTopicIds?.length) return `primary_topic.id:${profile.resolvedTopicIds.join('|')}`;
   if (!profile.presetSlug) return null;
   const hierarchy = PRESET_TOPIC_HIERARCHY[profile.presetSlug];
   if (!hierarchy) return null;
-  const filters = [
-    ...hierarchy.fieldIds.map((id) => `primary_topic.field.id:${id}`),
-    ...hierarchy.subfieldIds.map((id) => `primary_topic.subfield.id:${id}`),
-  ];
-  return filters.join('|');
+  // A preset's subfields sit inside its fields, so the field filter alone already covers them.
+  if (hierarchy.fieldIds.length) return `primary_topic.field.id:${hierarchy.fieldIds.join('|')}`;
+  return `primary_topic.subfield.id:${hierarchy.subfieldIds.join('|')}`;
 }
 
 // Spots the same author listed twice at one university: same last name and first initial.
