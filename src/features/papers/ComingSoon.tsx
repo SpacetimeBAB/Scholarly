@@ -8,6 +8,9 @@ import styles from './Papers.module.css';
 
 type State = { paper: Paper | null; error: string | null };
 
+// Whether Back would stay inside Scholarly; older browsers can only say whether there is any page to go back to.
+const canGoBack = () => (window as { navigation?: { canGoBack: boolean } }).navigation?.canGoBack ?? window.history.length > 1;
+
 // The original, preferring a free copy.
 const original = ({ links }: Paper) => links.arxiv ?? links.pdf ?? links.publisher;
 
@@ -22,7 +25,7 @@ export default function ComingSoon({ id, title }: { id: string | null; title: st
     const controller = new AbortController();
     (async () => {
       const response = await fetch(`/api/papers/${id}`, { signal: controller.signal });
-      const data = await response.json() as { paper?: Paper; error?: string };
+      const data = await response.json().catch((e: unknown) => { if (controller.signal.aborted) throw e; return {}; }) as { paper?: Paper; error?: string };
       if (!response.ok || !data.paper) throw new Error(data.error ?? 'Paper details are temporarily unavailable.');
       setState({ paper: data.paper, error: null });
     })().catch((e: unknown) => {
@@ -36,7 +39,8 @@ export default function ComingSoon({ id, title }: { id: string | null; title: st
   return (
     <main className={styles.page}>
       <article className={`panel ${styles.paper}`} aria-busy={Boolean(id) && !paper && !error}>
-        <button type="button" className={styles.back} onClick={() => router.back()}>← Back</button>
+        {/* A paper opened directly has nowhere to go back to */}
+        <button type="button" className={styles.back} onClick={() => (canGoBack() ? router.back() : router.push('/dashboard'))}>← Back</button>
         <h1 className={styles.title}>{paper?.title.replace(/<[^>]*>/g, '') || title || 'Paper'}</h1>
         {paper && <p className={styles.meta}>{[paper.authors, paper.year, paper.venue].filter(Boolean).join(' · ')}</p>}
         <p className={styles.soon} role="status">The reader is coming soon.</p>

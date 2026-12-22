@@ -7,6 +7,7 @@ test('questions are tidied and length checked', () => {
   expect(cleanQuestion('a')).toBeNull();
   expect(cleanQuestion('x'.repeat(301))).toBeNull();
   expect(cleanQuestion(42)).toBeNull();
+  expect(cleanQuestion('?!?')).toBeNull();
 });
 
 test('answers are reused for a day, whatever the capitals', () => {

@@ -12,10 +12,11 @@ export const DAILY_SEARCHES = { account: 30, anonymous: 15 };
 const FILTER = 'type:article|review|book-chapter,language:en,has_abstract:true,is_retracted:false';
 const SELECT = 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index';
 
-// Tidies what was typed; null if it is too short or too long to search.
+// Tidies what was typed; null if it is too short, too long, or has no letters or numbers to search for.
 export function cleanQuestion(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const question = value.replace(/\s+/g, ' ').trim();
+  if (!/[\p{L}\p{N}]/u.test(question)) return null; // "???" would match unrelated famous papers
   return question.length >= MIN_QUESTION && question.length <= MAX_QUESTION ? question : null;
 }
 

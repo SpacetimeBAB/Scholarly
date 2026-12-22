@@ -5,8 +5,11 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const paper = (n: number) => ({ id: `W${n}`, title: `Paper ${n}`, year: 2020, authors: 'A. Writer', abstract: 'About it.', links: { arxiv: `https://arxiv.org/abs/${n}` }, citedBy: 1, interestMatch: 0 });
 
+// Areas already picked, so the first-visit question doesn't cover the page
+const onboard = (page: Page) => page.addInitScript(() => window.localStorage.setItem('scholarly.preferences.v1', JSON.stringify({ onboarded: true, interests: [{ id: 'physics', field: 'Physics', subfield: null, label: 'Physics' }], activeId: 'physics' })));
+
 const open = async (page: Page) => {
-  await page.addInitScript(() => window.localStorage.setItem('scholarly.preferences.v1', JSON.stringify({ onboarded: true, interests: [{ id: 'physics', field: 'Physics', subfield: null, label: 'Physics' }], activeId: 'physics' })));
+  await onboard(page);
   await page.route((url) => url.pathname === '/api/papers/foundational', (route) => route.fulfill({ json: { results: [] } }));
   await page.goto('/dashboard');
 };
@@ -64,4 +67,27 @@ test('a failed search says why', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Anything on your mind?' }).fill('black holes');
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByText('searches are used up')).toBeVisible();
+});
+
+test('a failed retry keeps both choices, even when the server answers with a web page', async ({ page }) => {
+  let calls = 0;
+  await page.route((url) => url.pathname === '/api/ask', (route) => (++calls === 1
+    ? route.fulfill({ status: 503, json: { busy: true, retryAfter: 1 } })
+    : route.fulfill({ status: 504, contentType: 'text/html', body: '<h1>Gateway timeout</h1>' })));
+  await open(page);
+  await page.getByRole('textbox', { name: 'Anything on your mind?' }).fill('black holes');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByText('Could not search papers.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Match words (less accurate)' })).toBeVisible();
+});
+
+test('Back on a paper opened directly goes to the Dashboard', async ({ page }) => {
+  await onboard(page);
+  await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: false } }));
+  await page.route((url) => url.pathname === '/api/papers/foundational', (route) => route.fulfill({ json: { results: [] } }));
+  await page.goto('/papers?id=W2');
+  await expect(page.getByRole('heading', { name: 'Paper 2' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
 });

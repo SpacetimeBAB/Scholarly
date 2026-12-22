@@ -39,10 +39,12 @@ export default function Ask({ prefs }: { prefs: Preferences }) {
 
   // Searches papers when the student asks (never while typing, since each search costs money).
   const search = async (question: string, mode?: 'words') => {
+    const choosing = refused?.question === question; // trying again after a busy reply
     setBusy(true); setError(null); setRefused(null); last = null;
     try {
       const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, mode }) });
-      const data = await response.json() as { results?: Paper[]; matched?: 'words'; error?: string; busy?: boolean; retryAfter?: number };
+      // A crashed or timed-out server answers with a web page, not JSON
+      const data = await response.json().catch(() => ({})) as { results?: Paper[]; matched?: 'words'; error?: string; busy?: boolean; retryAfter?: number };
       if (data.busy) {
         const wait = data.retryAfter ?? 30;
         setRefused({ question, wait, left: wait });
@@ -53,7 +55,7 @@ export default function Ask({ prefs }: { prefs: Preferences }) {
       if (data.results.length && prefs.activeId) recordProgress('search', prefs.activeId); // counts once per research area, like other searches
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not search papers.');
-      if (mode) setRefused({ question, wait: 0, left: 0 }); // word matching failed: keep both choices open
+      if (mode || choosing) setRefused({ question, wait: 0, left: 0 }); // the chosen search failed: keep both choices open
     } finally {
       setBusy(false);
     }

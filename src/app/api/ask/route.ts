@@ -30,19 +30,22 @@ export async function POST(request: Request) {
 
   // Busy: nothing was searched, so the try doesn't count and the student chooses what to do next
   const busy = (retryAfter: number) => {
-    refundRateLimit(dayKey);
     return NextResponse.json({ error: 'OpenAlex is currently busy.', busy: true, retryAfter }, { status: 503 });
   };
 
   try {
     if (byWords) return NextResponse.json({ results: await searchByWords(question), matched: 'words' }); // not cached as an answer by meaning
     const wait = bookSlot(); // null: our own queue for searches by meaning is full
-    if (wait === null) return busy(QUEUE_RETRY_SECONDS);
+    if (wait === null) {
+      refundRateLimit(dayKey);
+      return busy(QUEUE_RETRY_SECONDS);
+    }
     await new Promise((resolve) => setTimeout(resolve, wait));
     const results = await searchByMeaning(question);
     keepAnswer(question, results);
     return NextResponse.json({ results });
   } catch (error) {
+    refundRateLimit(dayKey); // a search that gave the student nothing doesn't count against their day
     const known = error instanceof OpenAlexError ? error : null;
     if (!byWords && known?.kind === 'rate_limited' && !known.outOfBudget) return busy(known.retryAfter ?? QUEUE_RETRY_SECONDS);
     const failure = searchFailure(known);
