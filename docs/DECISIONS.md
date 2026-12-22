@@ -21,6 +21,11 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Google OAuth verification is in progress on his side; Turnstile comes later. Show an honest "not configured" state until keys exist.
 - Login is only needed for AI, sync and personalization. Wait for his profile wireframe before building user profiles.
 
+## Student profile
+- The profile is a preprint the student fills in: "Aspiring [field] Researcher: [name] researches [goal]", education, abstract and keywords, skills/tools/projects, figures, references (classes and reading). Button: Publish, with the paper flying off the Earth.
+- Private by default. The student can download it, or create a share link to send to professors or post (LinkedIn). Professor accounts that see student profiles come later; do not build them yet.
+- Share link safeguards (minors): off until created, unguessable, can be turned off (deletes the server copy), not indexed, and publishing is blocked while the paper holds an email address or phone number.
+
 ## Researchers and Papers
 - "Still at university": affiliation seen on a paper in the last 2 years, shown as a "verified recently" badge.
 - Photos only where reuse rights are clear (for example Wikimedia Commons, with attribution), otherwise initials.

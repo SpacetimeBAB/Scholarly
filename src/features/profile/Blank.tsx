@@ -25,6 +25,7 @@ export default function Blank({ label, value, onChange, placeholder, maxLength, 
         rows={1}
         cols={1}
         aria-label={label}
+        autoComplete="off"
         value={value}
         placeholder={placeholder}
         maxLength={maxLength}

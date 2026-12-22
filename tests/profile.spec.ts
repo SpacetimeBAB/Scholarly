@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { escapeLatex, toLatex } from '../src/features/profile/latex';
+import { cleanShared } from '../src/features/profile/shared';
 import { emptyProfile, hasContactDetails, missingForPublish, publish, readFigures, readProfile, signature, type Profile } from '../src/storage/profile';
 
 const memory = (value?: string) => ({ getItem: () => value ?? null, setItem: () => {} });
@@ -37,4 +38,14 @@ test('LaTeX export escapes special characters', () => {
   expect(tex).toContain('\\title{Aspiring Physics Researcher: Ada researches dark energy}');
   expect(tex).toContain('C\\#');
   expect(tex).not.toContain('itemize');
+});
+
+test('only a complete, published paper without contact details can be shared', () => {
+  expect(cleanShared({ profile: filled() })).toHaveProperty('problem');
+  const done = publish(filled(), []);
+  const shared = cleanShared({ profile: { ...done, secret: 'x' }, figures: [{ id: 'a', image: 'data:image/svg+xml;base64,AAAA' }] });
+  expect(shared).not.toHaveProperty('problem');
+  expect(shared).toMatchObject({ figures: [], profile: { name: 'Ada', published: { signature: '' } } });
+  expect(JSON.stringify(shared)).not.toContain('secret');
+  expect(cleanShared({ profile: { ...done, goal: 'ada@example.com' } })).toHaveProperty('problem');
 });

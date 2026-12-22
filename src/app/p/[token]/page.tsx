@@ -1,0 +1,27 @@
+// The page a share link opens: one student's paper, read-only, hidden from search engines.
+import Link from 'next/link';
+import { createSupabaseServerClient } from '../../../../lib/supabase/server-client';
+import PaperView from '../../../features/profile/PaperView';
+import { cleanShared } from '../../../features/profile/shared';
+import styles from '../../../features/profile/Profile.module.css';
+
+export const metadata = { title: 'Student preprint · Scholarly', robots: { index: false, follow: false }, referrer: 'no-referrer' as const };
+
+export default async function SharedPaperPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  let paper: ReturnType<typeof cleanShared> | null = null;
+  if (/^[0-9a-f]{32}$/.test(token)) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc('get_shared_profile', { p_token: token });
+    if (!error && data) paper = cleanShared(data);
+  }
+
+  return (
+    <main className={styles.page}>
+      {paper && !('problem' in paper)
+        ? <PaperView profile={paper.profile} figures={paper.figures} />
+        : <p className={styles.gone}>This paper isn’t available. The link may have been turned off.</p>}
+      <p className={styles.gone}><Link href="/">Made with Scholarly</Link></p>
+    </main>
+  );
+}

@@ -1,17 +1,19 @@
 'use client';
 
 // ProfilePaper: the student's profile, written as a preprint they fill in and publish.
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { usePreferences } from '../../storage/usePreferences';
 import {
   clearProfile, emptyProfile, getFigures, getProfile, hasContactDetails, missingForPublish, publish, signature,
   subscribeProfile, updateProfile, type Figure, type Profile, type Reference,
 } from '../../storage/profile';
+import PaperLaunch from '../../ui/earth/PaperLaunch';
 import Modal from '../../ui/Modal';
 import Blank from './Blank';
 import Figures from './Figures';
-import { titleOf, toLatex } from './latex';
-import PublishFlight from './PublishFlight';
+import { toLatex } from './latex';
+import PaperView from './PaperView';
+import ShareDialog, { shareRequest } from './ShareDialog';
 import Tags from './Tags';
 import styles from './Profile.module.css';
 
@@ -37,8 +39,9 @@ export default function ProfilePaper() {
   const interests = usePreferences().interests;
   const [notice, setNotice] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
-  const [flying, setFlying] = useState(false);
-  const [dialog, setDialog] = useState<'published' | 'clear' | null>(null);
+  const [launch, setLaunch] = useState<{ from: DOMRect } | null>(null); // set while the publish animation plays
+  const [dialog, setDialog] = useState<'published' | 'clear' | 'share' | null>(null);
+  const sheet = useRef<HTMLElement>(null);
 
   // Saves every keystroke on this device.
   function edit(change: Partial<Profile>) {
@@ -74,7 +77,16 @@ export default function ProfilePaper() {
       return;
     }
     setNotice('');
-    setFlying(true);
+    setLaunch({ from: sheet.current!.getBoundingClientRect() });
+    void refreshShared();
+  }
+
+  // If a share link is on, publishing also updates what it shows.
+  async function refreshShared() {
+    const current = await shareRequest('GET');
+    if (current.status !== 'ready' || !current.token) return;
+    const updated = await shareRequest('POST', { profile: getProfile(), figures });
+    if (updated.status !== 'ready') setNotice('Your share link still shows the old version. Open Share to check it.');
   }
 
   async function copyLatex() {
@@ -90,7 +102,7 @@ export default function ProfilePaper() {
 
   return (
     <main className={styles.page}>
-      <article className={`${styles.paper} ${flying ? styles.sending : ''}`} aria-label="Your profile paper">
+      <article ref={sheet} className={`${styles.paper} ${styles.editor}`} aria-label="Your profile paper">
         <p className={styles.stamp}>
           Scholarly preprint · Student profile · {published ? `v${published.version}, ${longDate(published.at)}` : 'Draft'}
         </p>
@@ -175,24 +187,31 @@ export default function ProfilePaper() {
         <div className={styles.foot}>
           <p role="status">
             {saveFailed ? <span className={styles.error}>This browser couldn’t save your changes.</span>
-              : notice || (changed ? 'You have changes that aren’t published yet.' : 'Saved on this device. Only you can see it.')}
+              : notice || (changed ? 'You have changes that aren’t published yet.' : 'Saved on this device. Private unless you share it.')}
           </p>
           <button type="button" className={styles.ghost} onClick={() => setDialog('clear')}>Start over</button>
           <button type="button" className={styles.ghost} onClick={() => void copyLatex()}>Copy LaTeX</button>
-          <button type="button" className={styles.primary} disabled={flying || (published !== null && !changed)} onClick={submit}>
+          <button type="button" className={styles.ghost} onClick={() => window.print()}>Download PDF</button>
+          <button type="button" className={styles.ghost} onClick={() => setDialog('share')}>Share</button>
+          <button type="button" className={styles.primary} disabled={launch !== null || (published !== null && !changed)} onClick={submit}>
             {published === null ? 'Publish' : changed ? `Publish v${published.version + 1}` : 'Published'}
           </button>
         </div>
       </article>
 
-      {flying && <PublishFlight title={titleOf(profile)} onDone={() => { setFlying(false); setDialog('published'); }} />}
+      {/* The clean copy that "Download PDF" prints */}
+      <div className={styles.printOnly}><PaperView profile={profile} figures={figures} /></div>
 
-      <Modal open={dialog !== null} title={dialog === 'clear' ? 'Start over' : 'Published'} onClose={() => setDialog(null)}>
+      {/* The paper is sent off from the Earth */}
+      {launch && <PaperLaunch from={launch.from} paper={<PaperView profile={profile} figures={figures} />} onDone={() => { setLaunch(null); setDialog('published'); }} />}
+
+      <Modal open={dialog !== null} title={dialog === 'clear' ? 'Start over' : dialog === 'share' ? 'Share' : 'Published'} onClose={() => setDialog(null)}>
+        {dialog === 'share' ? <ShareDialog profile={profile} figures={figures} ready={published !== null && !changed} onClose={() => setDialog(null)} /> : (
         <div className={styles.dialog}>
           {dialog === 'clear' ? (
             <>
               <h2>Delete this paper?</h2>
-              <p>Everything you wrote and your pictures will be removed from this device. This can’t be undone.</p>
+              <p>Everything you wrote and your pictures will be removed from this device. This can’t be undone. A share link stays on until you turn it off under Share.</p>
               <div>
                 <button type="button" className={styles.ghost} onClick={() => setDialog(null)}>Keep it</button>
                 <button type="button" className={styles.primary} onClick={() => { clearProfile(); setNotice(''); setDialog(null); }}>Delete paper</button>
@@ -201,11 +220,12 @@ export default function ProfilePaper() {
           ) : (
             <>
               <h2>{published?.version === 1 ? 'You published your first paper.' : `Version ${published?.version} is published.`}</h2>
-              <p>For now it’s saved on this device and only you can see it. You can keep editing and publish new versions any time.</p>
+              <p>It’s private unless you share it. Download the PDF or make a share link to send it to professors. You can keep editing and publish new versions any time.</p>
               <div><button type="button" className={styles.primary} onClick={() => setDialog(null)}>Back to my paper</button></div>
             </>
           )}
         </div>
+        )}
       </Modal>
     </main>
   );
