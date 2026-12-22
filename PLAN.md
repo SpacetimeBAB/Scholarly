@@ -14,7 +14,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.
-- [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results show 3 at a time and open at `/papers?id=…&q=…`, a page with the paper's details until the reader is built (it links to the original). When OpenAlex turns free searches by meaning away, words are matched instead and the results say so.
+- [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results show 3 at a time and open at `/papers?id=…&q=…`, a page with the paper's details until the reader is built (it links to the original). When OpenAlex turns a free search by meaning away, the student chooses: try again after a countdown, or match words (the results say so).
 - [ ] Papers: search, foundational reads, in-app reader, abstract-only when paywalled. Screen 4 replaces the "coming soon" paper page and must read `id` and `q`.
   - Jeremías's ideas (Dec 22): AI explanations of a paper, limited to 5 a day; the student can highlight text in a paper and have it explained.
 

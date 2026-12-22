@@ -2,7 +2,7 @@
 
 // Ask: the "Anything on your mind?" box. A question finds real papers by meaning; nothing is written by AI.
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
 import { MAX_QUESTION, MIN_QUESTION } from '../../lib/papers/question';
 import { updatePreferences, type Preferences } from '../../storage/preferences';
@@ -22,25 +22,38 @@ export default function Ask({ prefs }: { prefs: Preferences }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // OpenAlex turned a search away: the student picks between trying again and matching words
+  const [refused, setRefused] = useState<{ question: string; wait: number; left: number } | null>(null);
+  const counting = (refused?.left ?? 0) > 0;
   const [, setVersion] = useState(0); // redraws after `last` changes
   const answer = busy ? null : kept?.answer ?? null;
   const shown = kept?.shown ?? PAGE;
   const ready = text.trim().length >= MIN_QUESTION && !busy;
 
-  // Searches papers when the student submits (never while typing, since each search costs money).
-  const search = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!ready) return;
-    const question = text.trim();
-    setBusy(true); setError(null); last = null;
+  // Counts down to when "Try again" opens.
+  useEffect(() => {
+    if (!counting) return;
+    const timer = setInterval(() => setRefused((r) => r && { ...r, left: Math.max(0, r.left - 1) }), 1000);
+    return () => clearInterval(timer);
+  }, [counting]);
+
+  // Searches papers when the student asks (never while typing, since each search costs money).
+  const search = async (question: string, mode?: 'words') => {
+    setBusy(true); setError(null); setRefused(null); last = null;
     try {
-      const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) });
-      const data = await response.json() as { results?: Paper[]; matched?: 'words'; error?: string };
+      const response = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, mode }) });
+      const data = await response.json() as { results?: Paper[]; matched?: 'words'; error?: string; busy?: boolean; retryAfter?: number };
+      if (data.busy) {
+        const wait = data.retryAfter ?? 30;
+        setRefused({ question, wait, left: wait });
+        return;
+      }
       if (!response.ok || !data.results) throw new Error(data.error ?? 'Could not search papers.');
       last = { owner, answer: { question, papers: data.results, byWords: data.matched === 'words' }, shown: PAGE };
       if (data.results.length && prefs.activeId) recordProgress('search', prefs.activeId); // counts once per research area, like other searches
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not search papers.');
+      if (mode) setRefused({ question, wait: 0, left: 0 }); // word matching failed: keep both choices open
     } finally {
       setBusy(false);
     }
@@ -49,7 +62,7 @@ export default function Ask({ prefs }: { prefs: Preferences }) {
   return (
     <section className={styles.block} aria-labelledby="ask-title">
       <h2 id="ask-title" className="sr-only">Search papers with a question</h2>
-      <form onSubmit={search} className={styles.ask}>
+      <form onSubmit={(event) => { event.preventDefault(); if (ready) void search(text.trim()); }} className={styles.ask}>
         <input className={styles.askInput} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_QUESTION} name="question" autoComplete="off" placeholder="Anything on your mind?" aria-label="Anything on your mind?" />
         <button type="submit" className={styles.askSend} disabled={!ready}>{busy ? 'Searching…' : 'Search'}</button>
       </form>
@@ -57,12 +70,21 @@ export default function Ask({ prefs }: { prefs: Preferences }) {
       {/* A key saved earlier for AI can still be removed; nothing uses it yet */}
       {prefs.byoKey && <p className={styles.meta}>An AI key is saved on this device. <button type="button" className={styles.linkButton} onClick={() => updatePreferences((p) => ({ ...p, byoKey: null }))}>Remove key</button></p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
+      {refused && (
+        <div className={styles.answer}>
+          <p role="status" className={styles.near}>OpenAlex is currently busy. {refused.wait > 0 ? `Consider trying again in about ${refused.wait} seconds, or match words (less accurate).` : 'You can try again, or match words (less accurate).'}</p>
+          <div className={styles.choices}>
+            <button type="button" className={styles.small} disabled={counting} onClick={() => void search(refused.question)}>{counting ? `Try again in ${refused.left}s` : 'Try again'}</button>
+            <button type="button" className={styles.linkButton} onClick={() => void search(refused.question, 'words')}>Match words (less accurate)</button>
+          </div>
+        </div>
+      )}
       <div aria-live="polite" aria-busy={busy}>
         {busy && <ul className={`${styles.list} ${styles.answer}`}>{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
         {answer && (
           <div className={styles.answer}>
             <p className={styles.near}>{answer.papers.length ? `Papers related to “${answer.question}”` : 'No papers found. Try asking it another way.'}</p>
-            {answer.byWords && <p className={styles.near}>Search by meaning is busy, so these were matched by the words in your question.</p>}
+            {answer.byWords && <p className={styles.near}>These were matched by the words in your question, which is less accurate.</p>}
             <ul className={styles.list}>
               {answer.papers.slice(0, shown).map((p) => (
                 <li key={p.id} className={styles.item}>

@@ -22,7 +22,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - AI comes later as explanations of papers, with the 5 a day limit: on the Papers screen, including explaining text the student highlights (Dec 22). No provider chosen; `src/lib/ai/provider.ts` is the seam.
 - Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge." The key box is off screen until AI exists.
 - Results show 3 first, then "Show more", and paper links stay inside Scholarly (Dec 22).
-- No hidden fallbacks (Dec 22): if words are matched because search by meaning is busy, the results say so, and they are not cached as answers by meaning.
+- No hidden fallbacks (Dec 22): when OpenAlex is busy the student chooses to try again (countdown) or match words (less accurate). Neither runs until picked. Word results say so and are not cached; refused tries don't count toward the daily limit.
 - Search guards (starting values, easy to change): 30 new questions a day per account (15 signed out), answers cached in server memory for a day, preprints and retracted papers left out. Questions are not stored.
 
 ## Email

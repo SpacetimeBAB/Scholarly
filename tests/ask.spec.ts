@@ -35,12 +35,27 @@ test('a question is sent on submit and shows papers, three at a time', async ({ 
   expect(asked).toEqual([{ question: 'why do galaxies spin so fast?' }]);
 });
 
-test('results matched by words say so', async ({ page }) => {
-  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { results: [paper(1)], matched: 'words' } }));
+test('a busy search waits for the student to choose', async ({ page }) => {
+  const asked: { mode?: string }[] = [];
+  await page.route((url) => url.pathname === '/api/ask', (route) => {
+    const body = route.request().postDataJSON() as { mode?: string };
+    asked.push(body);
+    return body.mode === 'words' ? route.fulfill({ json: { results: [paper(1)], matched: 'words' } }) : route.fulfill({ status: 503, json: { busy: true, retryAfter: 2 } });
+  });
   await open(page);
-  await page.getByRole('textbox', { name: 'Anything on your mind?' }).fill('black holes');
+  const box = page.getByRole('textbox', { name: 'Anything on your mind?' });
+  await box.fill('black holes');
   await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByText('Consider trying again in about 2 seconds')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Try again in/ })).toBeDisabled();
+  expect(asked).toHaveLength(1); // nothing else runs by itself
+  await page.getByRole('button', { name: 'Try again', exact: true }).click(); // opens when the countdown ends
+  await expect(page.getByText('Consider trying again')).toBeVisible(); // refused again: same choice
+  expect(asked).toHaveLength(2);
+  await page.getByRole('button', { name: 'Match words (less accurate)' }).click();
   await expect(page.getByText('matched by the words in your question')).toBeVisible();
+  await expect(box).toHaveValue('black holes');
+  expect(asked[2].mode).toBe('words');
 });
 
 test('a failed search says why', async ({ page }) => {

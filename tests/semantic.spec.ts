@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { checkRateLimit, refundRateLimit } from '../src/lib/rate-limit';
 import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, questionWords, searchFailure } from '../src/lib/papers/semantic';
 
 test('questions are tidied and length checked', () => {
@@ -33,4 +34,11 @@ test('word matching keeps only the topic words, with no search operators', () =>
   expect(questionWords('Why do galaxies spin faster than they should?')).toBe('galaxies spin faster');
   expect(questionWords('cats AND dogs NOT (birds)*')).toBe('cats dogs birds');
   expect(questionWords('what is this')).toBe('what is this');
+});
+
+test('a refused try is given back to the daily limit', () => {
+  expect(checkRateLimit('refund', 1, 60_000)).toBe(true);
+  refundRateLimit('refund');
+  expect(checkRateLimit('refund', 1, 60_000)).toBe(true);
+  expect(checkRateLimit('refund', 1, 60_000)).toBe(false);
 });
