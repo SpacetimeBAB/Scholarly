@@ -31,7 +31,8 @@
 /* A blank inside a sentence: plain inline text on the same baseline as the words around it */
 .inlineBlank { padding: 0 4px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 160ms var(--ease-out); }
 .inlineBlank:hover, .inlineBlank:focus { background: var(--highlight-soft); }
-.inlineEmpty { background: color-mix(in srgb, var(--redact) 55%, transparent); }
+/* inline-block while empty: a plain inline blank holding only its prompt can't take the cursor when it wraps to a new line */
+.inlineEmpty { display: inline-block; max-width: 100%; background: color-mix(in srgb, var(--redact) 55%, transparent); }
 .inlineEmpty::before { content: attr(data-placeholder); color: var(--ink-soft); font-style: italic; opacity: 0.8; pointer-events: none; }
 /* The title is two phrases, each on its own line; an empty blank's prompt stays in one piece */
 .title .inlineBlank { padding: 0 2px; }
