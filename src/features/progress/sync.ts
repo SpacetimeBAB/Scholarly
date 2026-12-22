@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../../lib/supabase/database.types';
 import { entryKey, isEntry, type Entry, type Progress } from '../../storage/progress';
 
-// Added after the table was created (migration 202612220003)
+// Added after the table was created (migration 202612220004)
 const NEWER_FIELDS = ['earth', 'energy', 'agriculture', 'linguistics'];
 
 type Store = {
