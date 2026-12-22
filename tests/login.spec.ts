@@ -1,5 +1,7 @@
 // Login screen: modes, plain-language errors, password reset and Google's honest state. Supabase is faked at the network.
 import { test, expect, type Page } from '@playwright/test';
+import { authMessage } from '../src/features/auth/errors';
+import { cameFromRecentEmailLink } from '../src/features/auth/recovery';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -72,21 +74,67 @@ test('sign-up and reset emails do not depend on the browser that asked for them'
   expect(JSON.parse(bodies[0]).code_challenge ?? null).toBeNull();
 });
 
+// Fakes Supabase for an opened email link. The dashboard and new-password pages check the sign-in on the server,
+// which the fake can't satisfy, so the landing page is stood in for.
+async function fakeLink(page: Page, landing: string) {
+  const reached = { path: '' };
+  await page.route('**/auth/v1/**', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+    json: { id: 'u1', aud: 'authenticated', email: 'student@example.com' },
+  }));
+  await page.route((url) => url.pathname === landing, (route) => { reached.path = landing; return route.fulfill({ contentType: 'text/html', body: 'ok' }); });
+  return reached;
+}
+
+const signedIn = async (page: Page) => (await page.context().cookies()).some((cookie) => cookie.name.includes('auth-token'));
+const linkHash = (type: string) => `#access_token=${jwt}&refresh_token=r1&expires_in=3600&token_type=bearer&type=${type}`;
+
 for (const [type, next, landing] of [['signup', '', '/dashboard'], ['recovery', '?next=/login/new-password', '/login/new-password']]) {
-  test(`a ${type} link opened in a fresh browser signs in and goes to ${landing}`, async ({ page }) => {
-    await page.route('**/auth/v1/**', (route) => route.fulfill({
-      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
-      json: { id: 'u1', aud: 'authenticated', email: 'student@example.com' },
-    }));
-    // The dashboard and new-password pages check the sign-in on the server, which the fake can't satisfy: stand in for them.
-    let reached = '';
-    await page.route((url) => url.pathname === landing, (route) => { reached = landing; return route.fulfill({ contentType: 'text/html', body: 'ok' }); });
-    await page.goto(`/auth/callback${next}#access_token=${jwt}&refresh_token=r1&expires_in=3600&token_type=bearer&type=${type}`);
-    await expect.poll(() => reached).toBe(landing);
-    const cookies = await page.context().cookies();
-    expect(cookies.some((cookie) => cookie.name.includes('auth-token'))).toBe(true);
+  test(`a ${type} link opened in a fresh browser asks first, then goes to ${landing}`, async ({ page }) => {
+    const reached = await fakeLink(page, landing);
+    await page.goto(`/auth/callback${next}${linkHash(type)}`);
+    await expect(page.getByText('student@example.com')).toBeVisible();
+    expect(await signedIn(page)).toBe(false);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect.poll(() => reached.path).toBe(landing);
+    expect(await signedIn(page)).toBe(true);
   });
 }
+
+test('a link this browser asked for signs in without asking', async ({ page }) => {
+  const reached = await fakeLink(page, '/dashboard');
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('Student@example.com');
+  await page.getByLabel('Password').fill('a-long-password');
+  await page.locator('form').getByRole('button', { name: 'Sign up' }).click();
+  await expect(page.getByRole('status')).toContainText('finish signing up');
+  await page.goto(`/auth/callback${linkHash('signup')}`);
+  await expect.poll(() => reached.path).toBe('/dashboard');
+  expect(await signedIn(page)).toBe(true);
+});
+
+test('turning down someone else’s link leaves the browser signed out', async ({ page }) => {
+  await fakeLink(page, '/dashboard');
+  await page.goto(`/auth/callback${linkHash('signup')}`);
+  await page.getByRole('button', { name: 'That’s not me' }).click();
+  await expect(page).toHaveURL(/\/login\?mode=login/);
+  expect(await signedIn(page)).toBe(false);
+});
+
+test('only a recent email-link sign-in may set a new password', () => {
+  const now = 2_000_000_000_000;
+  const at = (method: string, secondsAgo: number) => [{ method, timestamp: now / 1000 - secondsAgo }];
+  expect(cameFromRecentEmailLink(at('otp', 60), now)).toBe(true);
+  expect(cameFromRecentEmailLink(at('recovery', 60), now)).toBe(true);
+  expect(cameFromRecentEmailLink(at('password', 60), now)).toBe(false);
+  expect(cameFromRecentEmailLink(at('oauth', 60), now)).toBe(false);
+  expect(cameFromRecentEmailLink(at('otp', 7200), now)).toBe(false);
+  expect(cameFromRecentEmailLink(undefined, now)).toBe(false);
+});
+
+test('a too-long password is not reported as a bad email', () => {
+  expect(authMessage({ code: 'validation_failed', message: 'Password cannot be longer than 72 characters' })).toContain('72');
+});
 
 test('an expired email link goes back to log in with a message', async ({ page }) => {
   await fakeAuth(page);

@@ -6,11 +6,12 @@ export function authMessage(error: { code?: string; message?: string; status?: n
     case 'user_already_exists': return 'That email already has an account. Log in instead.';
     case 'weak_password': return error.message || 'Choose a longer password.';
     case 'same_password': return 'Choose a password you haven’t used here before.';
-    case 'email_address_invalid':
-    case 'validation_failed': return 'Check the email address and try again.';
+    case 'email_address_invalid': return 'Check the email address and try again.';
+    // Supabase uses this one for bad passwords too (for example, too long), so show what it said about those.
+    case 'validation_failed': return /password/i.test(error.message ?? '') ? error.message! : 'Check the email address and try again.';
     case 'email_address_not_authorized': return 'We can’t send email to that address yet. Try Continue with Google.';
     case 'signup_disabled': return 'New sign-ups are turned off right now.';
-    case 'over_email_send_rate_limit':
+    case 'over_email_send_rate_limit': return 'Too many emails for now. Wait a while, then try again.';
     case 'over_request_rate_limit': return 'Too many tries. Wait a minute, then try again.';
   }
   if (error.status === 429) return 'Too many tries. Wait a minute, then try again.';

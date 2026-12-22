@@ -4,7 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
-import { emailLinkClient } from './emailLinks';
+import { emailLinkClient, rememberLinkEmail } from './emailLinks';
 import { authMessage } from './errors';
 import styles from './Auth.module.css';
 
@@ -48,12 +48,16 @@ export default function LoginCard({ initialMode, initialError = '' }: { initialM
       if (mode === 'reset') {
         const { error: failed } = await emailLinkClient().resetPasswordForEmail(email, { redirectTo: `${callback}?next=/login/new-password` });
         if (failed) setError(authMessage(failed));
-        else setSent(`If ${email} has an account, a reset link is on its way.`);
+        else { rememberLinkEmail(email); setSent(`If ${email} has an account, a reset link is on its way.`); }
       } else if (mode === 'signup') {
         const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: callback } });
         if (failed) setError(authMessage(failed));
-        else if (data.session) { await auth.setSession(data.session); router.replace('/dashboard'); return; }
-        else setSent(`Check ${email} for a link to finish signing up.`);
+        else if (data.session) {
+          const { error: notSaved } = await auth.setSession(data.session);
+          if (notSaved) setError(authMessage(notSaved));
+          else { router.replace('/dashboard'); return; }
+        }
+        else { rememberLinkEmail(email); setSent(`Check ${email} for a link to finish signing up.`); }
       } else {
         const { error: failed } = await auth.signInWithPassword({ email, password });
         if (failed) setError(authMessage(failed));
@@ -80,8 +84,8 @@ export default function LoginCard({ initialMode, initialError = '' }: { initialM
       {/* Sign up / Log in switch with a sliding highlight */}
       <div className={styles.switch} role="group" aria-label="Sign up or log in">
         <span className={styles.mark} data-side={mode === 'signup' ? 'left' : 'right'} aria-hidden="true" />
-        <button type="button" aria-pressed={mode === 'signup'} onClick={() => switchTo('signup')}>Sign up</button>
-        <button type="button" aria-pressed={mode !== 'signup'} onClick={() => switchTo('login')}>Log in</button>
+        <button type="button" aria-pressed={mode === 'signup'} disabled={busy} onClick={() => switchTo('signup')}>Sign up</button>
+        <button type="button" aria-pressed={mode !== 'signup'} disabled={busy} onClick={() => switchTo('login')}>Log in</button>
       </div>
 
       <h1 id="login-title" className={styles.title}>{mode === 'reset' ? 'Reset your password' : 'Join us to understand all this jargon'}</h1>
