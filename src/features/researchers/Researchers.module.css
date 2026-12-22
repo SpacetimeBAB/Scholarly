@@ -76,8 +76,9 @@
 .chip:hover { background: var(--highlight-soft); }
 
 /* Map */
-.mapCol { position: relative; min-height: 420px; }
-.map { position: absolute; inset: 0; }
+/* MapLibre's stylesheet forces `position: relative` on its container, so the map gets its height from flex, not absolute offsets. */
+.mapCol { position: relative; display: flex; flex-direction: column; min-height: 420px; }
+.map { flex: 1; min-height: 420px; }
 .mapNote { position: absolute; left: 16px; right: 16px; bottom: 16px; padding: 10px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--hairline); font-size: 14px; color: var(--error); }
 .pin { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #fff; background: var(--cobalt); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 8px rgba(20,20,20,0.2); transition: transform 160ms var(--ease-out); }
 .pin:hover { transform: scale(1.08); }
@@ -87,6 +88,6 @@
 @media (max-width: 820px) {
   .people { grid-template-columns: minmax(0, 1fr); }
   .listCol { border-right: 0; border-bottom: 1px solid var(--hairline); max-height: 280px; }
-  .mapCol { min-height: 360px; }
+  .mapCol, .map { min-height: 360px; }
 }
 @media (prefers-reduced-motion: reduce) { .switchMark, .pin, .skeleton { transition: none; animation: none; } }
