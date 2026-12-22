@@ -12,6 +12,8 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 ## Home progress
 - Progress follows the account to other devices (decided Dec 22).
 - Words come from the most used field, starting with the onboarding pick.
+- No word shows more than twice (48 at most). Nothing deciphers around the headline and button, and each word keeps a bar of space to each side and a row above and below. Small screens fit fewer words.
+- The first time the founder's message unlocks (still 40 points and 60 days), the words gather where it appears (second column; bottom of the headline column on phones), then return; the message stays. Reduced motion: it just appears.
 - Deciphered words are bold ink. Newly unlocked ones sharpen out of their bar with a short highlight on the next visit to Home (no motion for reduced-motion users). Hover, keyboard focus or tap says what unlocked a word. Nothing extra is stored on the account for this (decided Dec 22).
 - Points (starting values, easy to change): sign in 6, publish 8, copied email draft 8 (up to 3), paper read 3, profile opened 2 (up to 10), search 1 (up to 10 research areas). The page is fully readable at 40. The same thing done twice counts once.
 

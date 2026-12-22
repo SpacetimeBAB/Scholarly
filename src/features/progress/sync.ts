@@ -4,6 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../../lib/supabase/database.types';
 import { entryKey, isEntry, type Entry, type Progress } from '../../storage/progress';
 
+// Added after the table was created (migration 202612220003)
+const NEWER_FIELDS = ['earth', 'energy', 'agriculture', 'linguistics'];
+
 type Store = {
   getOwner: () => string | null | undefined;
   getProgress: () => Progress;
@@ -21,9 +24,13 @@ export function createSync(supabase: SupabaseClient<Database>, store: Store) {
     const fresh = store.getProgress().entries.filter((entry) => !saved.has(entryKey(entry)));
     if (!fresh.length) return;
     fresh.forEach((entry) => saved.add(entryKey(entry)));
-    const rows = fresh.map(({ event, item, field, at }) => ({ user_id: owner, event, item, field, created_at: at }));
-    const { error } = await supabase.from('progress_events').upsert(rows, { onConflict: 'user_id,event,item', ignoreDuplicates: true });
-    if (error) fresh.forEach((entry) => saved.delete(entryKey(entry))); // try again with the next action
+    // The newer fields go separately: a database that doesn't accept them yet must not hold back the rest.
+    for (const group of [fresh.filter((e) => !NEWER_FIELDS.includes(e.field)), fresh.filter((e) => NEWER_FIELDS.includes(e.field))]) {
+      if (!group.length) continue;
+      const rows = group.map(({ event, item, field, at }) => ({ user_id: owner, event, item, field, created_at: at }));
+      const { error } = await supabase.from('progress_events').upsert(rows, { onConflict: 'user_id,event,item', ignoreDuplicates: true });
+      if (error) group.forEach((entry) => saved.delete(entryKey(entry))); // try again with the next action
+    }
   }
 
   // Brings in what was done on other devices, then sends what was only done here.
