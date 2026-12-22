@@ -1,7 +1,9 @@
 'use client';
 
 // Onboarding: pick big fields (or add your own), then subfields, then an optional note about what excites the student.
-import { useState } from 'react';
+// A first-time student is then invited to start their profile.
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import Modal from '../../ui/Modal';
 import { makeInterest, updatePreferences, type Preferences } from '../../storage/preferences';
 import { TAXONOMY } from './taxonomy';
@@ -10,10 +12,12 @@ import styles from './Onboarding.module.css';
 const NOTE_MAX = 300;
 const CUSTOM_MAX = 60;
 
-export default function Onboarding({ open, editing, prefs, onClose }: { open: boolean; editing: boolean; prefs: Preferences; onClose?: () => void }) {
+export default function Onboarding({ open, editing, prefs, onDone, onClose }: { open: boolean; editing: boolean; prefs: Preferences; onDone: () => void; onClose: () => void }) {
   // When editing, start from what the student already saved so nothing is lost.
   const saved = editing ? prefs.interests : [];
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [invite, setInvite] = useState(false); // the "start your profile" screen
+  const [hasProfilePage, setHasProfilePage] = useState(false);
   const [fields, setFields] = useState<string[]>(() => [...new Set(saved.filter((i) => i.subfield).map((i) => i.field))]);
   const [subs, setSubs] = useState<Array<{ field: string; sub: string }>>(() => saved.filter((i) => i.subfield).map((i) => ({ field: i.field, sub: i.subfield! })));
   const [note, setNote] = useState(editing ? prefs.note : '');
@@ -22,7 +26,13 @@ export default function Onboarding({ open, editing, prefs, onClose }: { open: bo
 
   const toggle = <T,>(list: T[], item: T, same: (a: T, b: T) => boolean) => (list.some((x) => same(x, item)) ? list.filter((x) => !same(x, item)) : [...list, item]);
 
-  // Saves the choices on this device and closes onboarding.
+  // Only invites to the profile if that page exists (remove this check once the profile page has shipped).
+  useEffect(() => {
+    if (!open || editing) return;
+    void fetch('/profile', { method: 'HEAD' }).then((response) => setHasProfilePage(response.ok), () => {});
+  }, [open, editing]);
+
+  // Saves the choices on this device, then shows the profile invite (first time only) or closes.
   const finish = (skipped: boolean) => {
     updatePreferences((p) => {
       // Only subfields of fields that are still selected are kept.
@@ -30,7 +40,9 @@ export default function Onboarding({ open, editing, prefs, onClose }: { open: bo
       const activeId = interests.find((i) => i.id === p.activeId)?.id ?? interests[0]?.id ?? null;
       return { ...p, onboarded: true, interests, activeId, note: skipped ? '' : note.trim() };
     });
-    onClose?.();
+    onDone();
+    if (!editing && !skipped && hasProfilePage) setInvite(true);
+    else onClose();
   };
 
   // Adds a typed interest (no duplicates, trimmed).
@@ -46,7 +58,18 @@ export default function Onboarding({ open, editing, prefs, onClose }: { open: bo
   const chosenFields = TAXONOMY.filter((t) => fields.includes(t.field));
 
   return (
-    <Modal open={open} title="Choose what you research" onClose={onClose}>
+    <Modal open={open} title={invite ? 'Start your profile' : 'Choose what you research'} onClose={onClose}>
+      {invite ? (
+        // Invite to the profile: optional, "Not now" (or Escape) just closes.
+        <div className={styles.body}>
+          <h2 className={styles.title}>Start your profile</h2>
+          <p className={styles.lead}>It reads like a research paper about you. Fill in as much as you like. Only you can see it unless you share it.</p>
+          <div className={styles.actions}>
+            <button type="button" className={styles.ghost} onClick={onClose}>Not now</button>
+            <Link href="/profile" className={styles.primary} onClick={onClose}>Start my profile</Link>
+          </div>
+        </div>
+      ) : (
       <div className={styles.body}>
         <p className={styles.step}>Step {step} of 3</p>
         {step === 1 && (
@@ -98,7 +121,7 @@ export default function Onboarding({ open, editing, prefs, onClose }: { open: bo
           </>
         )}
         <div className={styles.actions}>
-          {step !== 2 && <button type="button" className={styles.ghost} onClick={() => (editing ? onClose?.() : step === 1 ? finish(true) : finish(false))}>{editing ? 'Cancel' : 'Skip'}</button>}
+          {step !== 2 && <button type="button" className={styles.ghost} onClick={() => (editing ? onClose() : step === 1 ? finish(true) : finish(false))}>{editing ? 'Cancel' : 'Skip'}</button>}
           {step > 1 && <button type="button" className={styles.ghost} onClick={back}>Back</button>}
           <button
             type="button"
@@ -108,6 +131,7 @@ export default function Onboarding({ open, editing, prefs, onClose }: { open: bo
           >{step === 3 ? 'Done' : 'Next'}</button>
         </div>
       </div>
+      )}
     </Modal>
   );
 }
