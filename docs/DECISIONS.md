@@ -19,6 +19,9 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 ## Login (wireframe: `Scholarly 2.pdf`)
 - Centered white card over a swaying Earth globe with paper icons flying off; Log in / Sign up toggle; "Join us to understand all this jargon"; email and password; Google sign-in; Cloudflare Turnstile.
 - Google OAuth verification is in progress on his side; Turnstile comes later. Show an honest "not configured" state until keys exist.
+- "Forgot password?" was added beyond the wireframe (coordinator's call, Dec 22): a quiet link in Log in, easy to remove.
+- Email links (confirm, reset) use Supabase's implicit flow so they open in any browser; `/auth/finish` completes them. Google stays PKCE. Supabase's allowed redirect URLs must cover `<site>/auth/callback`. A link this browser didn't ask for shows the email and asks before signing in; the new-password screen only opens within an hour of an email-link sign-in.
+- `PaperLaunch` in `src/ui/earth/` is the shared "send a paper into space" animation.
 - Login is only needed for AI, sync and personalization. Wait for his profile wireframe before building user profiles.
 
 ## Student profile
