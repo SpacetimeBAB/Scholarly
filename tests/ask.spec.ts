@@ -11,7 +11,7 @@ const open = async (page: Page) => {
   await page.goto('/dashboard');
 };
 
-test('a question is sent on submit and shows papers, five at a time', async ({ page }) => {
+test('a question is sent on submit and shows papers, three at a time', async ({ page }) => {
   const asked: unknown[] = [];
   await page.route((url) => url.pathname === '/api/ask', (route) => { asked.push(route.request().postDataJSON()); return route.fulfill({ json: { results: [1, 2, 3, 4, 5, 6, 7].map(paper) } }); });
   await open(page);
@@ -19,11 +19,28 @@ test('a question is sent on submit and shows papers, five at a time', async ({ p
   await box.fill('why do galaxies spin so fast?');
   expect(asked).toEqual([]);
   await box.press('Enter');
-  await expect(page.getByText('Paper 5', { exact: true })).toBeVisible();
-  await expect(page.getByText('Paper 6', { exact: true })).toBeHidden();
-  await page.getByRole('button', { name: 'Show 2 more' }).click();
-  await expect(page.getByRole('link', { name: 'Read on arXiv: Paper 7' })).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.getByText('Paper 3', { exact: true })).toBeVisible();
+  await expect(page.getByText('Paper 4', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Show more' }).click();
+  await expect(page.getByText('Paper 6', { exact: true })).toBeVisible();
+  await expect(page.getByText('matched by the words')).toBeHidden();
+  // The paper opens inside the site, and coming back keeps the results without searching again
+  await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: false } }));
+  await page.getByRole('link', { name: 'Read Paper 2 in Papers' }).click();
+  await expect(page.getByRole('heading', { name: 'Paper 2' })).toBeVisible();
+  await expect(page.getByText('The reader is coming soon.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open the original' })).toHaveAttribute('rel', 'noopener noreferrer');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByText('Paper 6', { exact: true })).toBeVisible();
   expect(asked).toEqual([{ question: 'why do galaxies spin so fast?' }]);
+});
+
+test('results matched by words say so', async ({ page }) => {
+  await page.route((url) => url.pathname === '/api/ask', (route) => route.fulfill({ json: { results: [paper(1)], matched: 'words' } }));
+  await open(page);
+  await page.getByRole('textbox', { name: 'Anything on your mind?' }).fill('black holes');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await expect(page.getByText('matched by the words in your question')).toBeVisible();
 });
 
 test('a failed search says why', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, searchFailure } from '../src/lib/papers/semantic';
+import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, questionWords, searchFailure } from '../src/lib/papers/semantic';
 
 test('questions are tidied and length checked', () => {
   expect(cleanQuestion('  why   is the sky\nblue? ')).toBe('why is the sky blue?');
@@ -27,4 +27,10 @@ test('a spent allowance and a busy service read differently', () => {
   expect(searchFailure({ kind: 'rate_limited', retryAfter: 32, outOfBudget: false }).error).toContain('about 32 seconds');
   expect(searchFailure({ kind: 'rate_limited', retryAfter: null, outOfBudget: true }).error).toContain('used up');
   expect(searchFailure({ kind: 'timeout', retryAfter: null, outOfBudget: false }).status).toBe(504);
+});
+
+test('word matching keeps only the topic words, with no search operators', () => {
+  expect(questionWords('Why do galaxies spin faster than they should?')).toBe('galaxies spin faster');
+  expect(questionWords('cats AND dogs NOT (birds)*')).toBe('cats dogs birds');
+  expect(questionWords('what is this')).toBe('what is this');
 });

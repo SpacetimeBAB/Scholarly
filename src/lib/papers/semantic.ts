@@ -58,10 +58,22 @@ export function searchFailure(error: Pick<OpenAlexError, 'kind' | 'retryAfter' |
   return { error: 'Paper search is temporarily unavailable.', status: 502 };
 }
 
-// Fetches papers that match the meaning of a question. Only the question itself is sent to OpenAlex.
-export async function searchByMeaning(question: string): Promise<Paper[]> {
-  const response = await fetchOpenAlex('semantic', 'works', {
-    'search.semantic': question,
+// Words that say nothing about the topic, dropped before matching by words.
+const FILLER = new Set(('a an the of to in on for and or not is are am be do does did can could would should will how why what when where who which '
+  + 'i my me you your we us they them it its their than so if about with from as at that this these those no like want know understand '
+  + 'something stuff idk there have has had get got make makes really some any more most very just').split(' '));
+
+// The topic words of a question. Lower case and punctuation-free, so nothing is read as a search operator.
+export function questionWords(question: string): string {
+  const words = question.toLowerCase().match(/[\p{L}\p{N}'’-]+/gu) ?? [];
+  const topic = words.filter((word) => !FILLER.has(word));
+  return (topic.length ? topic : words).join(' ');
+}
+
+// Fetches papers from OpenAlex. Only the question (or its topic words) is sent.
+async function fetchPapers(endpoint: 'semantic' | 'works', search: Record<string, string>): Promise<Paper[]> {
+  const response = await fetchOpenAlex(endpoint, 'works', {
+    ...search,
     filter: FILTER,
     per_page: String(RESULTS_PER_QUESTION),
     select: SELECT,
@@ -73,3 +85,9 @@ export async function searchByMeaning(question: string): Promise<Paper[]> {
     return { ...paper, title: paper.title.replace(/<[^>]*>/g, '') };
   });
 }
+
+// Finds papers that match the meaning of a question.
+export const searchByMeaning = (question: string) => fetchPapers('semantic', { 'search.semantic': question });
+
+// Ordinary word matching, for when OpenAlex is turning searches by meaning away.
+export const searchByWords = (question: string) => fetchPapers('works', { search: questionWords(question) });

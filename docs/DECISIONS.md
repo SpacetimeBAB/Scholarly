@@ -21,6 +21,8 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - The Dashboard box is a real paper search by meaning, not an AI chat (Dec 22). Searching does not use any daily AI count.
 - AI comes later as explanations of papers, with the 5 a day limit: on the Papers screen, including explaining text the student highlights (Dec 22). No provider chosen; `src/lib/ai/provider.ts` is the seam.
 - Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge." The key box is off screen until AI exists.
+- Results show 3 first, then "Show more", and paper links stay inside Scholarly (Dec 22).
+- No hidden fallbacks (Dec 22): if words are matched because search by meaning is busy, the results say so, and they are not cached as answers by meaning.
 - Search guards (starting values, easy to change): 30 new questions a day per account (15 signed out), answers cached in server memory for a day, preprints and retracted papers left out. Questions are not stored.
 
 ## Email

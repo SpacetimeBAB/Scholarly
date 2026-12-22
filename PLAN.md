@@ -14,8 +14,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.
-- [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results open the paper outside the site until the Papers screen exists. Open: OpenAlex may ration free searches when busy.
-- [ ] Papers: search, foundational reads, in-app reader, abstract-only when paywalled
+- [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results show 3 at a time and open at `/papers?id=…&q=…`, a page with the paper's details until the reader is built (it links to the original). When OpenAlex turns free searches by meaning away, words are matched instead and the results say so.
+- [ ] Papers: search, foundational reads, in-app reader, abstract-only when paywalled. Screen 4 replaces the "coming soon" paper page and must read `id` and `q`.
   - Jeremías's ideas (Dec 22): AI explanations of a paper, limited to 5 a day; the student can highlight text in a paper and have it explained.
 
 - [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are built but need his approval to run `supabase/migrations/202612220001_profile_share_links.sql`, plus login.
