@@ -6,6 +6,7 @@ export const OPENALEX_TIMEOUTS = {
   authors: 12_000,
   topics: 8_000,
   'work-detail': 10_000,
+  semantic: 15_000,
 } as const;
 
 export type OpenAlexEndpoint = keyof typeof OPENALEX_TIMEOUTS;
@@ -15,13 +16,19 @@ export class OpenAlexError extends Error {
   readonly kind: OpenAlexFailureKind;
   readonly status: number | null;
   readonly endpoint: OpenAlexEndpoint;
+  /** Seconds OpenAlex asked us to wait, when it said. */
+  readonly retryAfter: number | null;
+  /** The day's allowance is spent, as opposed to a short busy spell. */
+  readonly outOfBudget: boolean;
 
-  constructor(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, status: number | null) {
+  constructor(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, status: number | null, retryAfter: number | null = null, outOfBudget = false) {
     super(`OpenAlex ${kind} failure`);
     this.name = 'OpenAlexError';
     this.endpoint = endpoint;
     this.kind = kind;
     this.status = status;
+    this.retryAfter = retryAfter;
+    this.outOfBudget = outOfBudget;
   }
 }
 
@@ -67,6 +74,14 @@ function logFailure(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, statu
   console.error(formatOpenAlexFailureLog(endpoint, kind, status, performance.now() - startedAt, detail));
 }
 
+// Reads how long to wait, and whether the day's allowance is gone, from a "too many requests" reply
+function rateLimitDetails(response: Response): [number | null, boolean] {
+  if (response.status !== 429) return [null, false];
+  const retryAfter = Number(response.headers.get('retry-after')) || null;
+  const remaining = response.headers.get('x-ratelimit-remaining-usd');
+  return [retryAfter, (remaining !== null && Number(remaining) < 0.001) || (retryAfter !== null && retryAfter > 600)];
+}
+
 async function waitForRateLimitRetry() {
   await new Promise((resolve) => setTimeout(resolve, 350 + Math.random() * 100));
 }
@@ -103,11 +118,12 @@ export async function fetchOpenAlex(
         }
       }
       logFailure(endpoint, kind, response.status, startedAt, detail);
-      if (kind === 'rate_limited' && attempt === 0) {
+      // Search by meaning is not retried at once: OpenAlex asks for a wait of half a minute or more.
+      if (kind === 'rate_limited' && attempt === 0 && endpoint !== 'semantic') {
         await waitForRateLimitRetry();
         continue;
       }
-      throw new OpenAlexError(endpoint, kind, response.status);
+      throw new OpenAlexError(endpoint, kind, response.status, ...rateLimitDetails(response));
     } catch (error) {
       if (error instanceof OpenAlexError) throw error;
       const kind = error instanceof DOMException && error.name === 'AbortError' ? 'timeout' : 'network';

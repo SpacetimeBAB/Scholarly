@@ -14,7 +14,9 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.
+- [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results open the paper outside the site until the Papers screen exists. Open: OpenAlex may ration free searches when busy.
 - [ ] Papers: search, foundational reads, in-app reader, abstract-only when paywalled
+  - Jeremías's ideas (Dec 22): AI explanations of a paper, limited to 5 a day; the student can highlight text in a paper and have it explained.
 
 - [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are built but need his approval to run `supabase/migrations/202612220001_profile_share_links.sql`, plus login.
 - [ ] After launch: professor accounts can view profiles of interested students
@@ -26,7 +28,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Always-visible app pill + secondary Home/About/Research pill from the logo
 - [x] Remove handwriting font everywhere
 - [x] Docs trimmed (old Phase 1 and migration notes removed, decisions in `docs/DECISIONS.md`) and a quick code cleanup pass
-- [ ] AI provider choice (box shows "not connected" until then)
+- [ ] AI provider choice (for paper explanations; the Dashboard box is a paper search and uses no AI)
 
 ## Phase 2: Supabase, security, real tests
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits

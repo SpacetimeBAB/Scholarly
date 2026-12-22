@@ -17,9 +17,11 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Deciphered words are bold ink. Newly unlocked ones sharpen out of their bar with a short highlight on the next visit to Home (no motion for reduced-motion users). Hover, keyboard focus or tap says what unlocked a word. Nothing extra is stored on the account for this (decided Dec 22).
 - Points (starting values, easy to change): sign in 6, publish 8, copied email draft 8 (up to 3), paper read 3, profile opened 2 (up to 10), search 1 (up to 10 research areas). The page is fully readable at 40. The same thing done twice counts once.
 
-## AI box
-- 5 free messages a day. No provider chosen: keep a provider-agnostic placeholder. Answers anything appropriate, science-leaning.
-- Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge."
+## "Anything on your mind?" and AI
+- The Dashboard box is a real paper search by meaning, not an AI chat (Dec 22). Searching does not use any daily AI count.
+- AI comes later as explanations of papers, with the 5 a day limit: on the Papers screen, including explaining text the student highlights (Dec 22). No provider chosen; `src/lib/ai/provider.ts` is the seam.
+- Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge." The key box is off screen until AI exists.
+- Search guards (starting values, easy to change): 30 new questions a day per account (15 signed out), answers cached in server memory for a day, preprints and retracted papers left out. Questions are not stored.
 
 ## Email
 - In-app composer: send through the student's own Gmail sign-in, or keep a local draft. The student types the recipient address.
