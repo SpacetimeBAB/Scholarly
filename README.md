@@ -17,7 +17,7 @@ Docs: `SPEC.md` (contract), `DESIGN.md` (look), `PLAN.md` (checklist), `docs/DEC
 
 ## Data
 
-`npm run build:institutions` and `npm run build:places` rebuild the bundled OpenAlex institution and Census place data. `data/zcta.json` comes from `data/source/2026_Gaz_zcta_national.txt` (no script regenerates it yet). `npm install` also copies the MapLibre worker into `public/maplibre`; rerun it if the map worker is missing.
+`npm run build:institutions` and `npm run build:places` rebuild the bundled data: universities worldwide (OpenAlex public snapshot), US places (Census) and other cities (GeoNames, CC BY 4.0). `data/zcta.json` comes from `data/source/2026_Gaz_zcta_national.txt` (no script regenerates it yet). `npm install` also copies the MapLibre worker into `public/maplibre`; rerun it if the map worker is missing.
 
 ## Deploy checklist
 

@@ -8,3 +8,5 @@
 .item { padding: 24px 32px; }
 .item h2 { font-size: 18px; margin-bottom: 6px; }
 .item p { color: var(--ink-soft); }
+.credit { font-size: 13px; color: var(--ink-soft); text-align: center; }
+.credit a { text-decoration: underline; }
