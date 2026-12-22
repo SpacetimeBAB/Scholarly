@@ -1,6 +1,6 @@
 // Preferences store: the student's research areas, optional note, approximate location and daily AI count.
 // Each account (and signed out) has its own copy in this browser, so people sharing a computer don't see each other's.
-// AccountSync also keeps the areas and note on the account. Location, AI count and the AI key never leave the browser.
+// It also holds email drafts to researchers. AccountSync keeps the areas, note and drafts on the account; the AI count and key never leave the browser.
 
 export const PREFERENCES_KEY = 'scholarly.preferences.v1';
 export const AI_DAILY_LIMIT = 5;
@@ -8,6 +8,10 @@ export const AI_DAILY_LIMIT = 5;
 export type Interest = { id: string; field: string; subfield: string | null; label: string };
 // Only a coarse geohash and a place name are ever kept; raw coordinates and ZIPs are never stored.
 export type StoredLocation = { geohash: string; label: string };
+/** An email draft to one researcher. Empty text means it was deleted, so other devices delete it too. */
+export type Draft = { name: string; text: string; at: string };
+export type Drafts = Record<string, Draft>;
+export const DRAFT_MAX = 5000;
 
 export type Preferences = {
   onboarded: boolean;
@@ -17,6 +21,8 @@ export type Preferences = {
   /** Optional free text about what excites the student. Personal data: this device and the student's own account only. */
   note: string;
   location: StoredLocation | null;
+  /** Email drafts by researcher id. Private to the student. */
+  drafts: Drafts;
   ai: { day: string; used: number };
   /** The student's own AI key, kept in this browser only. */
   byoKey: string | null;
@@ -27,7 +33,7 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 export const today = (now = new Date()) => now.toISOString().slice(0, 10);
 
 export function emptyPreferences(now = new Date()): Preferences {
-  return { onboarded: false, interests: [], activeId: null, note: '', location: null, ai: { day: today(now), used: 0 }, byoKey: null };
+  return { onboarded: false, interests: [], activeId: null, note: '', location: null, drafts: {}, ai: { day: today(now), used: 0 }, byoKey: null };
 }
 
 export function interestId(field: string, subfield: string | null): string {
@@ -36,6 +42,15 @@ export function interestId(field: string, subfield: string | null): string {
 
 export function makeInterest(field: string, subfield: string | null): Interest {
   return { id: interestId(field, subfield), field, subfield, label: subfield ?? field };
+}
+
+// Rebuilds saved drafts, sorted by id so two copies compare equal.
+function draftsOf(value: unknown): Drafts {
+  if (typeof value !== 'object' || value === null) return {};
+  return Object.fromEntries(Object.entries(value as Record<string, Partial<Draft> | null>)
+    .filter(([, d]) => typeof d?.text === 'string' && typeof d.at === 'string')
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([id, d]) => [id, { name: typeof d!.name === 'string' ? d!.name : '', text: d!.text as string, at: d!.at as string }]));
 }
 
 export function readPreferences(storage: StorageLike | null, now = new Date(), key = PREFERENCES_KEY): Preferences {
@@ -58,6 +73,7 @@ export function readPreferences(storage: StorageLike | null, now = new Date(), k
       activeId,
       note: typeof parsed.note === 'string' ? parsed.note : '',
       location: parsed.location && typeof parsed.location.geohash === 'string' && typeof parsed.location.label === 'string' ? parsed.location : null,
+      drafts: draftsOf(parsed.drafts),
       ai,
       byoKey: typeof parsed.byoKey === 'string' && parsed.byoKey ? parsed.byoKey : null,
     };
@@ -77,33 +93,98 @@ export function setActive(prefs: Preferences, id: string): Preferences {
 }
 
 // ---- what goes to the account ----
-export type Research = Pick<Preferences, 'onboarded' | 'interests' | 'activeId' | 'note'>;
+export type Research = Pick<Preferences, 'onboarded' | 'interests' | 'activeId' | 'note' | 'drafts'>;
 
 /** The part of the preferences that is saved to the account, rebuilt from known fields only. */
 export function researchOf(value: unknown): Research {
-  const { onboarded, interests, activeId, note } = readPreferences({ getItem: () => JSON.stringify(value ?? {}), setItem: () => {} });
-  return { onboarded, interests: interests.map(({ id, field, subfield, label }) => ({ id, field, subfield, label })), activeId, note };
+  const { onboarded, interests, activeId, note, drafts } = readPreferences({ getItem: () => JSON.stringify(value ?? {}), setItem: () => {} });
+  return { onboarded, interests: interests.map(({ id, field, subfield, label }) => ({ id, field, subfield, label })), activeId, note, drafts };
 }
 
-export const noResearch = (research: Research) => research.interests.length === 0 && !research.note;
+export const noResearch = (research: Research) => research.interests.length === 0 && !research.note && Object.keys(research.drafts).length === 0;
+
+/** One draft per researcher: the one edited last wins. */
+export function mergeDrafts(device: Drafts, account: Drafts): Drafts {
+  const merged = { ...account };
+  for (const [id, draft] of Object.entries(device)) if (!merged[id] || draft.at >= merged[id].at) merged[id] = draft;
+  return draftsOf(merged);
+}
+
+/** Drafts that would be lost when `kept` replaces them. */
+export const replacedDrafts = (from: Drafts, kept: Drafts) => Object.fromEntries(Object.entries(from).filter(([id, d]) => d.text && kept[id]?.text && kept[id].text !== d.text));
 
 /** Both copies changed: keep every area from both. The note typed on this device wins, unless there is none. */
 export function mergeResearch(device: Research, account: Research): Research {
   const interests = [...device.interests, ...account.interests.filter((a) => !device.interests.some((d) => d.id === a.id))];
-  return researchOf({ onboarded: device.onboarded || account.onboarded, interests, activeId: device.activeId ?? account.activeId, note: device.note || account.note });
+  return researchOf({ onboarded: device.onboarded || account.onboarded, interests, activeId: device.activeId ?? account.activeId, note: device.note || account.note, drafts: mergeDrafts(device.drafts, account.drafts) });
 }
 
 // ---- whose preferences are these ----
 type FullStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export const preferencesKey = (owner: string | null) => (owner ? `${PREFERENCES_KEY}:${owner}` : PREFERENCES_KEY);
 
-/** Moves what was chosen signed out into an account that has nothing of its own yet. */
+/** Moves what was chosen signed out into an account that has nothing of its own yet. Drafts stay: the student is asked about them. */
 export function claimPreferences(storage: FullStorage, owner: string): boolean {
   const signedOut = storage.getItem(PREFERENCES_KEY);
   if (signedOut === null || storage.getItem(preferencesKey(owner)) !== null) return false;
-  storage.setItem(preferencesKey(owner), signedOut);
-  storage.removeItem(PREFERENCES_KEY);
+  const prefs = readPreferences(storage);
+  if (!Object.keys(prefs.drafts).length) {
+    storage.setItem(preferencesKey(owner), signedOut);
+    storage.removeItem(PREFERENCES_KEY);
+    return true;
+  }
+  if (!prefs.interests.length && !prefs.note && !prefs.location && !prefs.byoKey) return false;
+  storage.setItem(preferencesKey(owner), JSON.stringify({ ...prefs, drafts: {} }));
+  storage.setItem(PREFERENCES_KEY, JSON.stringify({ ...emptyPreferences(), drafts: prefs.drafts }));
   return true;
+}
+
+// ---- email drafts ----
+const declinedKey = (owner: string) => `scholarly.drafts.notmine.v1:${owner}`;
+const backupKey = (owner: string) => `scholarly.drafts.backup.v1:${owner}`;
+
+/** Keeps drafts that a newer one replaced, so nothing written is lost. */
+export function backupDrafts(storage: FullStorage, owner: string, drafts: Drafts) {
+  if (!Object.keys(drafts).length) return;
+  storage.setItem(backupKey(owner), JSON.stringify({ ...draftsOf(JSON.parse(storage.getItem(backupKey(owner)) ?? '{}')), ...drafts }));
+}
+
+/** Deleting a draft removes its backup too. */
+export function dropBackup(storage: FullStorage, owner: string, researcherId: string) {
+  const kept = draftsOf(JSON.parse(storage.getItem(backupKey(owner)) ?? '{}'));
+  delete kept[researcherId];
+  storage.setItem(backupKey(owner), JSON.stringify(kept));
+}
+
+/** Signed-out drafts to ask a signed-in student about (not ones they already said aren't theirs). */
+export function draftsToClaim(storage: FullStorage, owner: string): Drafts {
+  const declined = storage.getItem(declinedKey(owner));
+  return Object.fromEntries(Object.entries(readPreferences(storage).drafts).filter(([, d]) => d.text && (declined === null || d.at > declined)));
+}
+
+/** "They aren't mine": leaves them where they are and doesn't ask this account about them again. */
+export function declineDrafts(storage: FullStorage, owner: string) {
+  const newest = Object.values(draftsToClaim(storage, owner)).map((d) => d.at).sort().pop();
+  if (newest !== undefined) storage.setItem(declinedKey(owner), newest);
+}
+
+/** After they moved into an account: removes them from the signed-out copy. */
+export function dropSignedOutDrafts(storage: FullStorage) {
+  storage.setItem(PREFERENCES_KEY, JSON.stringify({ ...readPreferences(storage), drafts: {} }));
+}
+
+// Drafts from before they were saved with the preferences join the signed-out ones.
+export function adoptOldDrafts(storage: FullStorage & Pick<Storage, 'length' | 'key'>) {
+  const old = Array.from({ length: storage.length }, (_, i) => storage.key(i)).filter((k): k is string => k?.startsWith('scholarly.draft.') === true);
+  if (!old.length) return;
+  const prefs = readPreferences(storage);
+  const found: Drafts = {};
+  for (const key of old) {
+    const text = storage.getItem(key);
+    if (text) found[key.slice('scholarly.draft.'.length)] = { name: '', text, at: new Date(0).toISOString() };
+  }
+  storage.setItem(PREFERENCES_KEY, JSON.stringify({ ...prefs, drafts: mergeDrafts(prefs.drafts, found) }));
+  old.forEach((key) => storage.removeItem(key));
 }
 
 // ---- browser binding (React reads this through usePreferences) ----
@@ -113,6 +194,7 @@ let cache: Preferences | null = null;
 const emit = () => listeners.forEach((listener) => listener());
 
 export function getPreferences(): Preferences {
+  if (!cache && typeof window !== 'undefined') try { adoptOldDrafts(window.localStorage); } catch { /* storage blocked: they stay where they are */ }
   if (!cache) cache = readPreferences(typeof window === 'undefined' ? null : window.localStorage, new Date(), preferencesKey(owner));
   return cache;
 }

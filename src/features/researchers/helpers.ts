@@ -55,8 +55,6 @@ export function talkingPoints(publications: Publication[], max = 3): string[] {
   return points;
 }
 
-// Draft storage: one note per researcher, kept in this browser only (never sent anywhere).
-export const draftKey = (researcherId: string) => `scholarly.draft.${researcherId}`;
 
 // The outline of a circle around a point, for drawing the search radius on the map.
 export function circleRing(latitude: number, longitude: number, radiusKm: number, steps = 64): [number, number][] {

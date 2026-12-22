@@ -244,3 +244,68 @@ test('starting over also removes the backup of the other draft', async ({ page }
   await page.getByRole('button', { name: 'Delete paper' }).click();
   expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.backup.v1:u1'))).toBeNull();
 });
+
+// Opens one researcher's email draft, with faked search results
+async function openDraft(page: Page) {
+  const institution = { id: 'I1', name: 'MIT', city: 'Cambridge', region: 'MA', country_code: 'US', latitude: 42.36, longitude: -71.09 };
+  const researcher = { id: 'A1', name: 'Dr. Ada Ray', institution, topics: ['Optics'], matchScore: 1, matchReasons: ['Optics'], distanceKm: 3, recentWorks: 3, affiliationLastSeenYear: 2026 };
+  await page.route((url) => url.pathname === '/api/recommendations', (route) => route.fulfill({ json: { recommendations: [researcher], location: { geohash: 'dr5ru', label: 'New York, NY' } } }));
+  await page.route((url) => url.pathname === '/api/researchers/A1', (route) => route.fulfill({ status: 500, json: { error: 'no' } }));
+  await page.route((url) => url.pathname === '/rest/v1/profiles', (route) =>
+    route.fulfill({ headers: cors, json: [{ has_completed_onboarding: true, location_geohash: 'dr5ru', location_label: 'New York, NY' }] }));
+  await page.goto('/researchers');
+  await page.getByText('Dr. Ada Ray').first().click();
+  await page.getByRole('button', { name: /draft/i }).click();
+}
+
+test('an email draft is saved to the account, reopens in a new browser, and can be deleted', async ({ page, browser }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await openDraft(page);
+  await page.getByRole('textbox', { name: 'Your message' }).fill('Hello Dr. Ray.');
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content)).toContain('Hello Dr. Ray.');
+
+  const other = await (await browser.newContext()).newPage();
+  await signedIn(other, rows);
+  await openDraft(other);
+  await expect(other.getByRole('textbox', { name: 'Your message' })).toHaveValue('Hello Dr. Ray.');
+  if (process.env.SHOT) for (const [width, height] of [[1280, 800], [820, 1180], [390, 844]]) {
+    await other.setViewportSize({ width, height });
+    await other.screenshot({ path: `${process.env.SHOT}-draft-${width}.png`, animations: 'disabled' });
+  }
+  await other.getByRole('button', { name: 'Delete draft' }).click();
+  await expect(other.getByRole('textbox', { name: 'Your message' })).toHaveValue('');
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content)).not.toContain('Hello Dr. Ray.');
+  await other.context().close();
+});
+
+test('drafts written signed out are offered at sign-in', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await quietSearch(page);
+  await page.addInitScript(() => {
+    if (!window.sessionStorage.getItem('once')) window.localStorage.setItem('scholarly.preferences.v1', JSON.stringify({ drafts: { A1: { name: 'Dr. Ada Ray', text: 'Written signed out.', at: '2026-01-02T00:00:00.000Z' } } }));
+    window.sessionStorage.setItem('once', '1');
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Are these email drafts yours?' })).toBeVisible();
+  if (process.env.SHOT) for (const [width, height] of [[1280, 800], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${process.env.SHOT}-claim-${width}.png`, animations: 'disabled' });
+  }
+  await page.getByRole('button', { name: 'Yes, they’re mine' }).click();
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content)).toContain('Written signed out.');
+});
+
+test('writing a draft on a device that is behind keeps the newer areas from the account', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await openDraft(page);
+  const box = page.getByRole('textbox', { name: 'Your message' });
+  await expect(box).toBeVisible();
+  // Another device changes the note.
+  rows.set('research', { updated_at: '2026-02-01T00:00:00.000Z', content: { ...researchRow().content, note: 'newer note' } });
+  await box.fill('A draft.');
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content)).toContain('A draft.');
+  expect(rows.get('research')?.content.note).toBe('newer note');
+});

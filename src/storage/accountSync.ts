@@ -17,12 +17,14 @@ export type Local<T> = {
   set(value: T): void;
   clean(value: unknown): T;
   isEmpty(value: T): boolean;
-  /** Combines two changed copies, or null when the student has to choose. */
-  merge(device: T, account: T): T | null;
+  /** Combines two changed copies, or null when the student has to choose. `base` is what `baseOf` said when they last agreed. */
+  merge(device: T, account: T, base?: string): T | null;
+  /** Fingerprints a part that changes rarely, so a merge can tell whether this device touched it. */
+  baseOf?(value: T): string;
 };
 
 /** What the two copies last agreed on. */
-export type Mark = { at: string; hash: string };
+export type Mark = { at: string; hash: string; base?: string };
 export type MarkStore = { get(): Mark | null; set(mark: Mark): void };
 
 export type SyncResult<T> = { status: 'saved' } | { status: 'conflict'; device: T; account: T; accountAt: string };
@@ -43,10 +45,11 @@ export function unsaved<T>(local: Local<T>, mark: Mark | null): boolean {
 // One pass: compare the two copies and move whichever one is behind.
 export async function syncOnce<T>(local: Local<T>, remote: Remote, marks: MarkStore, stillCurrent: () => boolean = () => true): Promise<SyncResult<T>> {
   const saved: SyncResult<T> = { status: 'saved' };
+  const markOf = (at: string, value: T): Mark => ({ at, hash: fingerprint(value), ...(local.baseOf && { base: local.baseOf(value) }) });
   const push = async (value: T, expected: string | null): Promise<SyncResult<T>> => {
     const at = await remote.write(value, expected);
     if (at === null) throw new Error('The account copy changed while saving.'); // tried again by the caller
-    marks.set({ at, hash: fingerprint(value) }); // kept per account, so right even if they have just signed out
+    marks.set(markOf(at, value)); // kept per account, so right even if they have just signed out
     return saved;
   };
 
@@ -60,7 +63,7 @@ export async function syncOnce<T>(local: Local<T>, remote: Remote, marks: MarkSt
   if (!row) return local.isEmpty(mine) && !mark ? saved : push(mine, null);
 
   const theirs = local.clean(row.content);
-  const agree = () => { marks.set({ at: row.updatedAt, hash: fingerprint(theirs) }); return saved; };
+  const agree = () => { marks.set(markOf(row.updatedAt, theirs)); return saved; };
   const take = () => { local.set(theirs); return agree(); };
   if (fingerprint(mine) === fingerprint(theirs)) return agree();
   if (!unsaved(local, mark)) return take();
@@ -69,7 +72,7 @@ export async function syncOnce<T>(local: Local<T>, remote: Remote, marks: MarkSt
   // Both sides changed. An empty side never beats a written one.
   if (local.isEmpty(mine)) return take();
   if (local.isEmpty(theirs)) return push(mine, row.updatedAt);
-  const merged = local.merge(mine, theirs);
+  const merged = local.merge(mine, theirs, mark?.base);
   if (merged === null) return { status: 'conflict', device: mine, account: theirs, accountAt: row.updatedAt };
   local.set(merged);
   return push(merged, row.updatedAt);

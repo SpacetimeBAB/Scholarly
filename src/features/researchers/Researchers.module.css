@@ -11,6 +11,7 @@
 .meta { font-size: 12px; color: var(--ink-soft); }
 .body { font-size: 15px; line-height: 1.45; }
 .row { display: flex; align-items: center; gap: 8px; }
+.actions { flex-wrap: wrap; white-space: nowrap; }
 
 /* People/Map switch: one highlight slides (transform only) */
 .switch { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; padding: 3px; margin-bottom: 14px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); }

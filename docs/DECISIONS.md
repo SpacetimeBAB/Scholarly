@@ -42,6 +42,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 ## Saving to the account
 - A signed-in student's research areas, note and profile draft (with pictures) are saved to their account (`student_saves`, owner-only), and still kept in the browser (Dec 22, he approved the table).
 - The coarse location (5-character geohash and place name) is also saved to the account when picked, and "Change" removes it (Dec 22).
+- Email drafts to researchers are saved the same way: one per researcher, message text only (no address is ever typed or stored), deletable with Undo. Signed out they stay in the browser and are offered at sign-in ("Are these email drafts yours?"). The newest edit of a draft wins (coordinator's call, Dec 22, he left the choice to us).
 - The daily AI count and any AI key stay in the browser only, one copy per account.
 - The profile page is for signed-in students; signed-out visitors log in and come back. Share links stay public. Signed-out visitors can pick areas but get no profile invite (Dec 22).
 - Signed-out areas move into an account that has none saved yet. A signed-out paper still asks "Is this paper yours?".
