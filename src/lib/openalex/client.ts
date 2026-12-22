@@ -25,6 +25,14 @@ export class OpenAlexError extends Error {
   }
 }
 
+// What the student is told when a research search fails, so an outage, a busy service and a broken search read differently
+export function openAlexFailureResponse(kind: OpenAlexFailureKind | null): { error: string; status: number } {
+  if (kind === 'rate_limited') return { error: 'Research data is busy right now. Wait a minute, then try again.', status: 503 };
+  if (kind === 'timeout') return { error: 'The research search took too long. Try again, or try a shorter distance.', status: 504 };
+  if (kind === 'bad_response') return { error: 'This search could not run. Try a different research area.', status: 502 };
+  return { error: 'Research data is temporarily unavailable.', status: 502 };
+}
+
 export function openAlexUrl(path: string, params: Record<string, string>): URL {
   const url = new URL(`${OPENALEX_API}/${path}`);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
