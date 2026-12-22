@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server-client";
+import { afterLogin } from "../../../features/auth/next";
 
 export async function GET(request: Request) {
     const requestUrl = new URL(request.url);
     const code = requestUrl.searchParams.get("code");
-    // Password reset links ask for the new-password screen; nothing else is allowed, so this can't redirect off-site.
-    const next = requestUrl.searchParams.get("next") === "/login/new-password" ? "/login/new-password" : "/dashboard";
+    // Only the new-password screen, the profile or the dashboard, so this can't redirect off-site.
+    const asked = requestUrl.searchParams.get("next");
+    const next = asked === "/login/new-password" ? asked : afterLogin(asked);
 
     if (!code) {
         // Emailed links carry the sign-in after "#", which only the browser can read (it is kept through this redirect).

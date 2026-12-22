@@ -8,6 +8,7 @@ import { getSupabaseClient } from '../../../../lib/supabase/client';
 import styles from '../../../features/auth/Auth.module.css';
 import { askedForLink, emailLinkClient, forgetLinkEmail } from '../../../features/auth/emailLinks';
 import LoginScreen from '../../../features/auth/LoginScreen';
+import { afterLogin } from '../../../features/auth/next';
 
 type Link = { access_token: string; refresh_token: string; email: string; to: string };
 
@@ -46,7 +47,7 @@ export default function FinishPage() {
     void (async () => {
       const email = await emailLinkClient().getUser(access_token).then(({ data }) => data.user?.email).catch(() => undefined);
       if (!email) { router.replace('/login?error=confirmation_failed'); return; }
-      const found = { access_token, refresh_token, email, to: reset ? '/login/new-password' : '/dashboard' };
+      const found = { access_token, refresh_token, email, to: reset ? '/login/new-password' : afterLogin(new URLSearchParams(window.location.search).get('next')) };
       if (askedForLink(email)) await signIn(found);
       else setAsk(found);
     })();

@@ -22,3 +22,7 @@
 .custom { display: flex; gap: 8px; margin-top: 4px; }
 .customInput { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--hairline); background: rgba(255,255,255,0.7); font: inherit; font-size: 16px; }
 .body { max-height: calc(100dvh - 48px); overflow-y: auto; }
+
+/* Quiet links out of the required first pick */
+.out { display: flex; justify-content: center; gap: 16px; margin: 16px 0 0; font-size: 13px; }
+.out a { color: var(--blue); text-underline-offset: 2px; }

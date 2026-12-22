@@ -31,7 +31,8 @@ export function useRanked(interest: Interest | null, location: StoredLocation | 
       const where = source ?? { geohash: origin };
       const response = await fetch('/api/recommendations', {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ consent: true, coverAll: true, radiusKm, topic: interest.label, ...where }),
+        // persist: a newly picked place is saved to the account; map spots and radius changes never are
+        body: JSON.stringify({ consent: true, coverAll: true, radiusKm, topic: interest.label, ...where, persist: source !== null }),
       });
       // A timeout or crash answers with a web page, not JSON.
       const data = await response.json().catch(() => null) as { recommendations?: ResearcherSummary[]; location?: StoredLocation; error?: string; partial?: boolean; unverified?: boolean } | null;

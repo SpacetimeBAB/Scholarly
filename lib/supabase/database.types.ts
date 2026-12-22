@@ -175,6 +175,13 @@ type StudentProfile = {
   Relationships: [];
 };
 
+type StudentSave = {
+  Row: { user_id: string; kind: 'research' | 'paper'; content: Json; updated_at: string };
+  Insert: { user_id: string; kind: 'research' | 'paper'; content: Json; updated_at?: string };
+  Update: { user_id?: string; kind?: 'research' | 'paper'; content?: Json; updated_at?: string };
+  Relationships: [];
+};
+
 type ProgressEventRow = {
   Row: { user_id: string; event: string; item: string; field: string; created_at: string };
   Insert: { user_id: string; event: string; item: string; field: string; created_at?: string };
@@ -192,6 +199,7 @@ export type Database = {
       saved_researchers: SavedResearcher;
       recent_searches: RecentSearch;
       student_profiles: StudentProfile;
+      student_saves: StudentSave;
       progress_events: ProgressEventRow;
     };
     Views: Record<string, never>;

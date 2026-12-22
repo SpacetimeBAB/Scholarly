@@ -8,7 +8,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] About / Founder (serif and sans; story text is still placeholder until he writes it)
 - [x] Login / Sign-up: Earth with flying papers (`src/ui/earth/`), email and password, password reset (added beyond the wireframe), Google button (off until Supabase has Google switched on). Open: Turnstile (later), check Supabase redirect URLs and reset email on the live site
 - [x] Dashboard / Research: full-width panel, 17 fields plus custom interest, single active area, 5 nearby results, citation line for signed-in users. Open: one-line AI reason once a provider is connected
-- [x] Onboarding opens on an account's first login and ends with an optional "Start your profile" invite (shows once `/profile` exists)
+- [x] Onboarding: at least one research area is required on app pages (signed in or not); a signed-in student is then invited to start their profile
+- [x] Profile page is sign-in only; coarse location saves to the account; pictures show progress
 - [x] Researchers (People list + Map): ranked list, profile (initials, current research, recent papers, ORCID/OpenAlex link), "Verified recently" badge (affiliation seen on a paper in the last 2 years), draft-only email modal, MapLibre/MapTiler map with university pins. Needs `NEXT_PUBLIC_MAPTILER_KEY`; distance slider (20 to 300 mi) with circle, show 5 more, Search this area, right-click search, double-click or "View profile" from the map list. Paper links go to `/papers?q=<title>`: Screen 4 must read `q`.
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
@@ -30,7 +31,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 ## Phase 2: Supabase, security, real tests
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits
 - [ ] Migrations (need Jeremías's approval first; never run SQL on the live DB)
-- [ ] Account sync of preferences
+- [x] Account sync of research areas, note and profile draft (`student_saves`)
+- [x] Email drafts to researchers are saved (account when signed in, browser when signed out), with a Saving…/Saved checkmark
 - [x] Account sync of progress (`progress_events`, applied to the live project Dec 22 with his approval)
 - [ ] New per-screen e2e specs against a disposable test account
 - [ ] Gmail send scope check; Turnstile; Google OAuth branding

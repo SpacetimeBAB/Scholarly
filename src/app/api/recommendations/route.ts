@@ -469,7 +469,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Too many wide searches. Wait a minute, then try again.' }, { status: 429 });
   }
 
+  // Saves a newly picked coarse place for a signed-in student (only when asked to).
+  const savePlace = async () => (body.persist === true && user
+    ? (await supabase
+      .from('profiles')
+      .update({
+        location_geohash: storedGeohash,
+        location_label: userLocation.label,
+        location_consent_at: new Date().toISOString(),
+      })
+      .eq('id', user.id)).error
+    : null);
+  const saveFailed = () => NextResponse.json({ error: 'Unable to save location preference.' }, { status: 500 });
+
   if (selectedInstitutions.length === 0) {
+    if (await savePlace()) return saveFailed(); // the place is real even with no universities nearby
     const response = {
       location: { geohash: storedGeohash, label: userLocation.label, source: userLocation.source },
       radiusKm,
@@ -526,16 +540,7 @@ export async function POST(request: NextRequest) {
   );
   const recommendations = body.coverAll === true ? ranked : ranked.slice(0, 20);
 
-  const { error: updateError } = body.persist === true && user ? await supabase
-    .from('profiles')
-    .update({
-      location_geohash: storedGeohash,
-      location_label: userLocation.label,
-      location_consent_at: new Date().toISOString(),
-    })
-    .eq('id', user.id) : { error: null };
-
-  if (updateError) return NextResponse.json({ error: 'Unable to save location preference.' }, { status: 500 });
+  if (await savePlace()) return saveFailed();
 
   const response = {
     location: { geohash: storedGeohash, label: userLocation.label, source: userLocation.source },

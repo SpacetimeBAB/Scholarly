@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import ResearchingMenu from '../dashboard/ResearchingMenu';
 import dash from '../dashboard/Dashboard.module.css';
-import { updatePreferences } from '../../storage/preferences';
+import { forgetLocation } from '../account/engine';
 import { usePreferences } from '../../storage/usePreferences';
 import { recordProgress } from '../../storage/progress';
 import { DEFAULT_MILES, PAGE_SIZE, kmFromMiles } from './helpers';
@@ -104,7 +104,7 @@ export default function ResearchersClient() {
       {prefs.location && (
         <p className={styles.near}>
           {spot ? <>Near a custom spot (not saved) <button type="button" className={styles.linkButton} onClick={() => { setSpot(null); setFilterId(null); }}>Back to my area</button></>
-            : <>Near {prefs.location.label} <button type="button" className={styles.linkButton} onClick={() => updatePreferences((p) => ({ ...p, location: null }))}>Change</button></>}
+            : <>Near {prefs.location.label} <button type="button" className={styles.linkButton} onClick={forgetLocation}>Change</button></>}
         </p>
       )}
       <div className={`panel ${styles.panel}`}>{body}</div>

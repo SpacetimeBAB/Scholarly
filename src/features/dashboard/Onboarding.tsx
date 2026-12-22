@@ -1,10 +1,12 @@
 'use client';
 
 // Onboarding: pick big fields (or add your own), then subfields, then an optional note about what excites the student.
-// A first-time student is then invited to start their profile.
+// The first pick is required: at least one area, with no way to skip.
+// A first-time signed-in student is then invited to start their profile.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Modal from '../../ui/Modal';
+import { useSync } from '../account/syncStore';
 import { makeInterest, updatePreferences, type Preferences } from '../../storage/preferences';
 import { TAXONOMY } from './taxonomy';
 import styles from './Onboarding.module.css';
@@ -15,6 +17,7 @@ const CUSTOM_MAX = 60;
 export default function Onboarding({ open, editing, prefs, onDone, onClose }: { open: boolean; editing: boolean; prefs: Preferences; onDone: () => void; onClose: () => void }) {
   // When editing, start from what the student already saved so nothing is lost.
   const saved = editing ? prefs.interests : [];
+  const signedIn = Boolean(useSync().account);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [invite, setInvite] = useState(false); // the "start your profile" screen
   const [hasProfilePage, setHasProfilePage] = useState(false);
@@ -32,18 +35,23 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
     void fetch('/profile', { method: 'HEAD' }).then((response) => setHasProfilePage(response.ok), () => {});
   }, [open, editing]);
 
-  // Saves the choices on this device, then shows the profile invite (first time only) or closes.
-  const finish = (skipped: boolean) => {
-    updatePreferences((p) => {
-      // Only subfields of fields that are still selected are kept.
-      const interests = skipped ? [] : [...subs.filter((s) => fields.includes(s.field)).map((s) => makeInterest(s.field, s.sub)), ...customs.map((c) => makeInterest(c, null))];
-      const activeId = interests.find((i) => i.id === p.activeId)?.id ?? interests[0]?.id ?? null;
-      return { ...p, onboarded: true, interests, activeId, note: skipped ? '' : note.trim() };
-    });
+  // Saves the choices (AccountSync copies them to the account), then shows the profile invite (first time only) or closes.
+  const finish = () => {
+    try {
+      updatePreferences((p) => {
+        // Only subfields of fields that are still selected are kept.
+        const interests = [...subs.filter((s) => fields.includes(s.field)).map((s) => makeInterest(s.field, s.sub)), ...customs.map((c) => makeInterest(c, null))];
+        const activeId = interests.find((i) => i.id === p.activeId)?.id ?? interests[0]?.id ?? null;
+        return { ...p, onboarded: true, interests, activeId, note: note.trim() };
+      });
+    } catch {
+      // The browser can't store it (private mode or full): the choice still holds until the page closes.
+    }
     onDone();
-    if (!editing && !skipped && hasProfilePage) setInvite(true);
+    if (!editing && signedIn && hasProfilePage) setInvite(true); // the profile needs an account
     else onClose();
   };
+  const required = !editing && !invite;
 
   // Adds a typed interest (no duplicates, trimmed).
   const addCustom = () => {
@@ -58,7 +66,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
   const chosenFields = TAXONOMY.filter((t) => fields.includes(t.field));
 
   return (
-    <Modal open={open} title={invite ? 'Start your profile' : 'Choose what you research'} onClose={onClose}>
+    <Modal open={open} title={invite ? 'Start your profile' : 'Choose what you research'} onClose={required ? undefined : onClose}>
       {invite ? (
         // Invite to the profile: optional, "Not now" (or Escape) just closes.
         <div className={styles.body}>
@@ -117,19 +125,27 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
           <>
             <h2 className={styles.title}>Anything else on your mind?</h2>
             <label className="sr-only" htmlFor="note">What excites you</label>
-            <textarea id="note" name="note" autoComplete="off" className={styles.note} value={note} maxLength={NOTE_MAX} rows={4} placeholder="Optional. Saved on this device only." onChange={(e) => setNote(e.target.value)} />
+            <textarea id="note" name="note" autoComplete="off" className={styles.note} value={note} maxLength={NOTE_MAX} rows={4} placeholder={signedIn ? 'Optional. Only you can see it.' : 'Optional. Saved on this device only.'} onChange={(e) => setNote(e.target.value)} />
           </>
         )}
         <div className={styles.actions}>
-          {step !== 2 && <button type="button" className={styles.ghost} onClick={() => (editing ? onClose() : step === 1 ? finish(true) : finish(false))}>{editing ? 'Cancel' : 'Skip'}</button>}
+          {step !== 2 && (editing || step === 3) && <button type="button" className={styles.ghost} onClick={editing ? onClose : finish}>{editing ? 'Cancel' : 'Skip'}</button>}
           {step > 1 && <button type="button" className={styles.ghost} onClick={back}>Back</button>}
           <button
             type="button"
             className={styles.primary}
             disabled={(step === 1 && fields.length + customs.length === 0) || (step === 2 && subs.filter((s) => fields.includes(s.field)).length === 0)}
-            onClick={() => (step === 3 ? finish(false) : next())}
+            onClick={() => (step === 3 ? finish() : next())}
           >{step === 3 ? 'Done' : 'Next'}</button>
         </div>
+        {/* Ways out that don't need an area: the public pages and logging in */}
+        {required && (
+          <p className={styles.out}>
+            <Link href="/">Home</Link>
+            <Link href="/about">About</Link>
+            {!signedIn && <Link href="/login?mode=login">Log in</Link>}
+          </p>
+        )}
       </div>
       )}
     </Modal>

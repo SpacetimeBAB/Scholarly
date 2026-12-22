@@ -1,10 +1,11 @@
-// Profile store: the student's "preprint" profile. Saved in this browser only; nothing here is sent anywhere.
+// Profile store: the student's "preprint" profile. Saved in this browser; AccountSync also saves a signed-in student's to their account.
 // Each account has its own paper, so people sharing a computer don't see each other's. Signed out has one too.
 // Pictures live under their own key so typing doesn't rewrite them on every keystroke.
 
 export const PROFILE_KEY = 'scholarly.profile.v1';
 export const FIGURES_KEY = 'scholarly.profile.figures.v1';
 export const MAX_FIGURES = 3;
+const BACKUP_KEY = 'scholarly.profile.backup.v1';
 
 export type Affiliation = { id: string; school: string; detail: string };
 export type Project = { id: string; name: string; summary: string };
@@ -121,6 +122,34 @@ export function publish(profile: Profile, figures: Figure[], now = new Date()): 
   };
 }
 
+// ---- what goes to the account ----
+export type Paper = { profile: Profile; figures: Figure[] };
+
+/** Rebuilds a paper from known fields only, so copies from here and from the account compare equal. */
+export function paperOf(value: unknown): Paper {
+  const { profile, figures } = (typeof value === 'object' && value !== null ? value : {}) as { profile?: unknown; figures?: unknown };
+  const from = (part: unknown) => ({ getItem: () => JSON.stringify(part ?? null), setItem: () => {} });
+  return { profile: readProfile(from(profile)), figures: readFigures(from(figures)) };
+}
+
+export const noPaper = ({ profile, figures }: Paper) => figures.length === 0 && signature(profile, []) === signature(emptyProfile(), []) && !profile.published;
+
+export const readPaper = (storage: StorageLike, owner: string | null): Paper => ({
+  profile: readProfile(storage, keyFor(PROFILE_KEY, owner)),
+  figures: readFigures(storage, keyFor(FIGURES_KEY, owner)),
+});
+
+/** Replaces one account's paper. Pictures go first: they are what can fill the storage. */
+export function writePaper(storage: StorageLike, owner: string | null, paper: Paper) {
+  storage.setItem(keyFor(FIGURES_KEY, owner), JSON.stringify(paper.figures));
+  storage.setItem(keyFor(PROFILE_KEY, owner), JSON.stringify(paper.profile));
+}
+
+/** Keeps the version a student didn't choose, so nothing they wrote is lost. */
+export function backupPaper(storage: Pick<Storage, 'setItem'>, owner: string, paper: Paper) {
+  storage.setItem(keyFor(BACKUP_KEY, owner), JSON.stringify(paper));
+}
+
 // ---- whose paper is it ----
 type FullStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -197,8 +226,11 @@ export function subscribeProfile(listener: () => void): () => void {
 // Text is kept on screen even if the device refuses to save it; the error still reaches the caller.
 export function updateProfile(change: (current: Profile) => Profile) {
   profileCache = change(getProfile());
-  emit();
-  window.localStorage.setItem(keyFor(PROFILE_KEY, owner), JSON.stringify(profileCache));
+  try {
+    window.localStorage.setItem(keyFor(PROFILE_KEY, owner), JSON.stringify(profileCache));
+  } finally {
+    emit(); // after saving, so listeners read what was just stored
+  }
 }
 
 // A picture is only shown once it has really been saved (pictures are what can fill the storage).
@@ -212,6 +244,7 @@ export function updateFigures(change: (current: Figure[]) => Figure[]) {
 export function clearProfile() {
   window.localStorage.removeItem(keyFor(PROFILE_KEY, owner));
   window.localStorage.removeItem(keyFor(FIGURES_KEY, owner));
+  if (owner) window.localStorage.removeItem(keyFor(BACKUP_KEY, owner));
   profileCache = emptyProfile();
   figureCache = [];
   emit();
