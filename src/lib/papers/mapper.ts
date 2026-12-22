@@ -87,7 +87,3 @@ export function mapWork(work: Work, interestMatch = 0): Paper {
     interestMatch,
   };
 }
-
-export function validatePaperLink(value: string): boolean {
-  return isHttpsUrl(value);
-}

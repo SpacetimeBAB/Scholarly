@@ -17,6 +17,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Routing: Research and "Explore research" go straight to `/dashboard`; login optional
 - [x] Always-visible app pill + secondary Home/About/Research pill from the logo
 - [x] Remove handwriting font everywhere
+- [x] Docs trimmed (old Phase 1 and migration notes removed, decisions in `docs/DECISIONS.md`) and a quick code cleanup pass
 - [ ] AI provider choice (box shows "not connected" until then)
 
 ## Phase 2: Supabase, security, real tests

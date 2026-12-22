@@ -68,6 +68,7 @@ class AuthorBatchError extends Error {}
 let openAlexCallCount = 0;
 let topicResolutionCallCount = 0;
 
+// Picks which nearby institution an author belongs to
 function institutionForAuthor(
   institutions: Array<{ id?: string; display_name?: string }>,
   selected: Map<string, IndexedInstitution>,
@@ -83,6 +84,7 @@ function authorNameKey(name: string, institutionId: string): string {
   return `${institutionId}:${parts.at(-1) ?? ''}:${parts[0]?.[0] ?? ''}`;
 }
 
+// Fetches recent works from the nearby institutions (up to two pages)
 async function fetchWorks(
   query: string,
   selectedInstitutions: IndexedInstitution[],
@@ -115,6 +117,7 @@ async function fetchWorks(
   return { results: works };
 }
 
+// Builds researcher candidates from works, then checks each one's current affiliation
 async function deriveRecommendations(
   query: string,
   selectedInstitutions: IndexedInstitution[],
@@ -303,6 +306,7 @@ async function deriveRecommendations(
   };
 }
 
+// Turns a typed topic into OpenAlex topic ids (cached for a week)
 async function resolveTopics(topic: string): Promise<ResolvedTopic[]> {
   const normalized = normalizeTopic(topic);
   if (!normalized) return [];
@@ -326,6 +330,7 @@ async function resolveTopics(topic: string): Promise<ResolvedTopic[]> {
   return cached();
 }
 
+// Caches candidates for a day and shares one in-flight request between callers
 function getDerivedRecommendations(
   query: string,
   selectedInstitutions: IndexedInstitution[],
@@ -345,6 +350,7 @@ function getDerivedRecommendations(
   return promise;
 }
 
+// Fetches Researcher data: location -> nearby institutions -> ranked researchers
 export async function POST(request: NextRequest) {
   const timing = createRequestTiming('recommendations');
   const auth = await requireApiAccess('recommendations');
@@ -367,7 +373,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Malformed JSON.' }, { status: 400 });
   }
-  if (body.consent !== true) {
+  if (body?.consent !== true) {
     return NextResponse.json({ error: 'Location consent is required.' }, { status: 400 });
   }
   const radiusKm = Math.min(Math.max(Number(body.radiusKm) || 50, 5), MAX_RADIUS_KM);
@@ -536,6 +542,7 @@ export async function POST(request: NextRequest) {
   return timing.finish(NextResponse.json(response));
 }
 
+// Removes the saved location
 export async function DELETE() {
   const timing = createRequestTiming('recommendations');
   const auth = await requireApiUser('recommendations-delete');
