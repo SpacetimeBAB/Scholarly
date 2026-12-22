@@ -18,6 +18,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 ## Cross-cutting
 - [x] Local-first progress and preferences stores (this device only)
+- [x] Home deciphers as the student searches, opens researcher profiles, copies a draft, publishes and signs in; words from their most used field. Open: count papers read (needs the Papers screen)
 - [x] Routing: Research and "Explore research" go straight to `/dashboard`; login optional
 - [x] Always-visible app pill + secondary Home/About/Research pill from the logo
 - [x] Remove handwriting font everywhere
@@ -27,7 +28,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 ## Phase 2: Supabase, security, real tests
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits
 - [ ] Migrations (need Jeremías's approval first; never run SQL on the live DB)
-- [ ] Account sync of preferences and progress
+- [ ] Account sync of preferences
+- [ ] Account sync of progress: built; needs his approval to run `supabase/migrations/202612220002_progress_events.sql`
 - [ ] New per-screen e2e specs against a disposable test account
 - [ ] Gmail send scope check; Turnstile; Google OAuth branding
 

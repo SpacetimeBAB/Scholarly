@@ -8,6 +8,11 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - The note is personal data (users may be minors): local or own-account only, and the Privacy page must say so.
 - Mockup: https://claude.ai/artifact/BKMMtU7psA5GTokSCrXSUr
 
+## Home progress
+- Progress follows the account to other devices (decided Dec 22).
+- Words come from the most used field, starting with the onboarding pick.
+- Points (starting values, easy to change): sign in 6, publish 8, copied email draft 8 (up to 3), paper read 3, profile opened 2 (up to 10), search 1 (up to 10 research areas). The page is fully readable at 40. The same thing done twice counts once.
+
 ## AI box
 - 5 free messages a day. No provider chosen: keep a provider-agnostic placeholder. Answers anything appropriate, science-leaning.
 - Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge."

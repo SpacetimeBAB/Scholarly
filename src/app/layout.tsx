@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Inter, Newsreader } from "next/font/google";
+import ProgressSync from "../features/progress/ProgressSync";
 import "../styles/globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -18,7 +19,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await connection(); // dynamic rendering so the per-request CSP nonce applies
   return (
     <html lang="en" className={`${inter.variable} ${serif.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* Keeps each student's progress (the deciphering homepage) with their account */}
+        <ProgressSync />
+      </body>
     </html>
   );
 }

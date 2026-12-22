@@ -16,6 +16,8 @@ import { titleOf, toLatex } from './latex';
 import PaperView, { PrintSheet } from './PaperView';
 import ShareDialog, { shareRequest } from './ShareDialog';
 import Tags from './Tags';
+import { vocabularyKey } from '../home/vocabulary';
+import { recordProgress } from '../../storage/progress';
 import styles from './Profile.module.css';
 
 const SERVER_PROFILE = emptyProfile();
@@ -77,6 +79,7 @@ function Editor() {
       setSaveFailed(true);
       return;
     }
+    recordProgress('publish', 'profile', vocabularyKey(profile.field));
     setNotice('');
     setShareUpdated(false);
     setLaunch({ from: sheet.current!.getBoundingClientRect() });

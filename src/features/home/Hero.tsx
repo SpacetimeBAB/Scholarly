@@ -3,9 +3,11 @@
 // Hero: the whole homepage is one redacted scientific paper. Every grey bar is a real inline element that turns into a real word as the visitor uses Scholarly.
 import Link from 'next/link';
 import { useMemo } from 'react';
-import { deciphered, founderUnlocked } from '../../storage/progress';
+import { deciphered, founderUnlocked, topField } from '../../storage/progress';
+import { usePreferences } from '../../storage/usePreferences';
 import { useProgress } from '../../storage/useProgress';
 import { buildPaper, HERO_BLOCK, HERO_COLUMN, type Block, type Token } from './layout';
+import { vocabularyKey } from './vocabulary';
 import styles from './Hero.module.css';
 
 const EQUATIONS = [
@@ -25,7 +27,11 @@ const Bars = ({ tokens }: { tokens: Token[] }) => <>{tokens.map((t) => <Bar key=
 export default function Hero() {
   const progress = useProgress();
   const fraction = deciphered(progress);
-  const columns = useMemo(() => buildPaper(progress.field, fraction), [progress.field, fraction]);
+  // Words come from the field used most; onboarding picks decide before there is any use, and settle ties.
+  const { interests, activeId } = usePreferences();
+  const picked = interests.find((i) => i.id === activeId);
+  const field = topField(progress, picked ? vocabularyKey(picked.field, picked.subfield) : null);
+  const columns = useMemo(() => buildPaper(field, fraction), [field, fraction]);
 
   // One paragraph, heading or equation of the paper
   const renderBlock = (block: Block) => {

@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { FULL_SCORE, deciphered, emptyProgress, founderUnlocked, readProgress, score, PROGRESS_KEY } from '../src/storage/progress';
+import { FULL_SCORE, PROGRESS_KEY, SCORE_WEIGHTS, addEntries, claimProgress, deciphered, emptyProgress, founderUnlocked, keyFor, readProgress, score, topField, type Entry, type Progress, type ProgressEvent } from '../src/storage/progress';
+import { createSync } from '../src/features/progress/sync';
 import { buildPaper, type Block, type Token } from '../src/features/home/layout';
-import { vocabularyFor } from '../src/features/home/vocabulary';
+import { vocabularyFor, vocabularyKey } from '../src/features/home/vocabulary';
 import { scrambled } from '../src/ui/Scramble';
 
 // Every bar/word token on the page, in order
@@ -11,38 +12,102 @@ const allTokens = (columns: ReturnType<typeof buildPaper>): Token[] => columns.f
   return [];
 }));
 
-const memory = (value?: string) => ({ getItem: () => value ?? null, setItem: () => {} });
+
+const day = '2026-01-01T00:00:00.000Z';
+const entry = (event: ProgressEvent, item: string, field = 'physics', at = day): Entry => ({ event, item, field, at });
+const done = (...entries: Entry[]) => addEntries(emptyProgress(), entries);
+const many = (event: ProgressEvent, count: number) => Array.from({ length: count }, (_, i) => entry(event, `${event}${i}`));
+function memory(start: Record<string, string> = {}) {
+  const data = new Map(Object.entries(start));
+  return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, removeItem: (k: string) => { data.delete(k); } };
+}
 
 test('a new visitor has nothing deciphered and no founder message', () => {
-  const progress = emptyProgress(new Date('2026-01-01'));
+  const progress = emptyProgress();
   expect(score(progress)).toBe(0);
   expect(deciphered(progress)).toBe(0);
+  expect(topField(progress)).toBeNull();
   expect(founderUnlocked(progress, new Date('2027-01-01'))).toBe(false);
   expect(allTokens(buildPaper(null, 0)).some((token) => token.kind === 'word')).toBe(false);
 });
 
-test('using the site deciphers words from the visitor field', () => {
-  const some = { ...emptyProgress(new Date('2026-01-01')), counts: { account: 1, email: 0, paper_read: 3, search: 0 }, field: 'dark energy' };
-  const fraction = deciphered(some);
-  expect(fraction).toBeGreaterThan(0);
-  const words = allTokens(buildPaper(some.field, fraction)).filter((token) => token.kind === 'word').map((token) => token.text);
+test('one search is enough for the first word, from that field', () => {
+  const some = done(entry('search', 'a'));
+  const words = allTokens(buildPaper(topField(some), deciphered(some))).filter((token) => token.kind === 'word');
   expect(words.length).toBeGreaterThan(0);
-  expect(words.every((word) => vocabularyFor('physics').includes(word))).toBe(true);
+  expect(words.every((word) => vocabularyFor('physics').includes(word.text))).toBe(true);
+});
+
+test('repeating one thing, or one kind of thing, does not unlock everything', () => {
+  expect(score(done(entry('profile', 'a'), entry('profile', 'a'), entry('profile', 'a')))).toBe(SCORE_WEIGHTS.profile);
+  for (const event of ['search', 'profile', 'paper_read', 'account', 'publish'] as const) {
+    expect(score(done(...many(event, 500)))).toBeLessThan(FULL_SCORE);
+  }
+});
+
+test('words follow the most used field, and the onboarding pick before that and on a tie', () => {
+  expect(topField(emptyProgress(), 'biology')).toBe('biology');
+  expect(topField(done(entry('search', 'a'), entry('profile', 'b', 'biology'), entry('profile', 'c', 'biology')), 'physics')).toBe('biology');
+  expect(topField(done(entry('search', 'a'), entry('search', 'b', 'biology')), 'biology')).toBe('biology');
+  expect(topField(done(entry('account', 'a', 'general')), 'chemistry')).toBe('chemistry');
+  expect(vocabularyKey('Engineering', 'Biomedical engineering')).toBe('engineering');
+  expect(vocabularyKey('Medicine', 'Oncology')).toBe('biology');
 });
 
 test('founder message needs heavy use and about two months', () => {
-  const heavy = { ...emptyProgress(new Date('2026-01-01')), counts: { account: 1, email: 2, paper_read: 5, search: 5 } };
+  const heavy = done(...many('profile', 10), ...many('email', 3));
   expect(score(heavy)).toBeGreaterThanOrEqual(FULL_SCORE);
   expect(founderUnlocked(heavy, new Date('2026-01-20'))).toBe(false);
   expect(founderUnlocked(heavy, new Date('2026-03-15'))).toBe(true);
 });
 
 test('stored progress round-trips and corrupt data resets', () => {
-  const saved = { firstSeen: '2026-02-02T00:00:00.000Z', counts: { account: 1, email: 0, paper_read: 2, search: 0 }, field: 'biology' };
-  expect(readProgress(memory(JSON.stringify(saved)))).toEqual(saved);
-  expect(readProgress(memory('{broken')).counts.account).toBe(0);
-  expect(readProgress(memory(JSON.stringify({ firstSeen: 5 }))).counts.email).toBe(0);
-  expect(PROGRESS_KEY).toBe('scholarly.progress.v1');
+  const saved = done(entry('search', 'a'), entry('email', 'b'));
+  expect(readProgress(memory({ [PROGRESS_KEY]: JSON.stringify(saved) }))).toEqual(saved);
+  expect(readProgress(memory({ [PROGRESS_KEY]: '{broken' })).entries).toEqual([]);
+  expect(readProgress(memory({ [PROGRESS_KEY]: '{"entries":[{"event":"cheat"},null]}' })).entries).toEqual([]);
+});
+
+test('each account keeps its own progress, and signed-out progress moves to the first to sign in', () => {
+  const storage = memory({ [PROGRESS_KEY]: JSON.stringify(done(entry('search', 'a'))) });
+  claimProgress(storage, 'ana');
+  claimProgress(storage, 'ben');
+  expect(readProgress(storage, keyFor('ana')).entries).toHaveLength(1);
+  expect(readProgress(storage, keyFor('ben')).entries).toEqual([]);
+  expect(readProgress(storage).entries).toEqual([]);
+});
+
+// A stand-in for the account's table
+function account(rows: Array<Record<string, string>>, broken = false) {
+  const error = broken ? { message: 'no such table' } : null;
+  const client = { from: () => ({
+    select: () => ({ eq: () => ({ limit: async () => ({ data: broken ? null : [...rows], error }) }) }),
+    upsert: async (added: Array<Record<string, string>>) => { if (!broken) rows.push(...added); return { error }; },
+  }) };
+  return client as unknown as Parameters<typeof createSync>[0];
+}
+const device = (start: Progress) => {
+  let progress = start;
+  return { getOwner: () => 'ana', getProgress: () => progress, keepEntries: (added: Entry[]) => { progress = addEntries(progress, added); } };
+};
+
+test('progress follows the account to another device, sending each thing once', async () => {
+  const rows: Array<Record<string, string>> = [];
+  const laptop = device(done(entry('search', 'a')));
+  await createSync(account(rows), laptop).pull();
+  expect(rows).toHaveLength(1);
+  const phone = device(done(entry('profile', 'b')));
+  const sync = createSync(account(rows), phone);
+  await sync.pull();
+  await sync.push();
+  expect(rows).toHaveLength(2);
+  expect(phone.getProgress().entries).toHaveLength(2);
+});
+
+test('without the table, progress stays on the device', async () => {
+  const only = device(done(entry('search', 'a')));
+  await createSync(account([], true), only).pull();
+  expect(only.getProgress().entries).toHaveLength(1);
 });
 
 test('the paper layout is deterministic and has four columns with one headline paragraph', () => {

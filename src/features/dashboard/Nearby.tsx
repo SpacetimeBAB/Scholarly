@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { updatePreferences, type Interest, type StoredLocation } from '../../storage/preferences';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
+import { recordProgress } from '../../storage/progress';
 import styles from './Dashboard.module.css';
 
 type Source = { placeId: string } | { latitude: number; longitude: number };
@@ -45,6 +46,7 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
       const resolved = reply.location;
       const nextLocation = source && resolved ? { geohash: resolved.geohash, label: resolved.label } : location!;
       setLoaded({ key: `${areaId}@${nextLocation.geohash}`, results, error: null });
+      if (results.length) recordProgress('search', areaId); // counts once per research area
       if (source) { updatePreferences((p) => ({ ...p, location: nextLocation })); setSource(null); }
     })().catch((e: unknown) => {
       if (e instanceof DOMException && e.name === 'AbortError') return;
