@@ -1,8 +1,23 @@
 // PaperView: the finished paper, read-only. Used by the publish animation, the PDF download and the share link.
 /* eslint-disable @next/next/no-img-element -- pictures are data URLs, which next/image can't optimise */
-import type { Figure, Profile } from '../../storage/profile';
+import type { Figure, Profile, Project } from '../../storage/profile';
 import { titleOf } from './latex';
 import styles from './Profile.module.css';
+
+function Entry({ project, number }: { project: Project; number: number }) {
+  return <div className={styles.keep}><h3>1.{number} {project.name}</h3><p className={styles.prose}>{project.summary}</p></div>;
+}
+
+// Wraps the paper for printing, giving every page its own top and bottom margin.
+export function PrintSheet({ children }: { children: React.ReactNode }) {
+  return (
+    <table className={styles.printSheet} role="presentation">
+      <thead><tr><td><div className={styles.printSpace} /></td></tr></thead>
+      <tbody><tr><td>{children}</td></tr></tbody>
+      <tfoot><tr><td><div className={styles.printSpace} /></td></tr></tfoot>
+    </table>
+  );
+}
 
 export default function PaperView({ profile, figures }: { profile: Profile; figures: Figure[] }) {
   const published = profile.published;
@@ -30,11 +45,13 @@ export default function PaperView({ profile, figures }: { profile: Profile; figu
       <hr className="divider" />
       {(profile.skills.length > 0 || projects.length > 0) && (
         <section>
-          <h2>1. Skills, tools and projects</h2>
-          {profile.skills.length > 0 && <p>{profile.skills.join(' · ')}</p>}
-          {projects.map((p, i) => (
-            <div key={p.id}><h3>1.{i + 1} {p.name}</h3><p className={styles.prose}>{p.summary}</p></div>
-          ))}
+          {/* The heading, skills and first project stay on one page */}
+          <div className={styles.keep}>
+            <h2>1. Skills, tools and projects</h2>
+            {profile.skills.length > 0 && <p>{profile.skills.join(' · ')}</p>}
+            {projects[0] && <Entry project={projects[0]} number={1} />}
+          </div>
+          {projects.slice(1).map((p, i) => <Entry key={p.id} project={p} number={i + 2} />)}
         </section>
       )}
       {figures.length > 0 && (

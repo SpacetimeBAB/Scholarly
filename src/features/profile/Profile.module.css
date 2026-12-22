@@ -7,26 +7,36 @@
 .paper sup { font-size: 11px; line-height: 0; }
 
 .stamp { text-align: center; font-family: var(--font-ui); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
-.title { text-wrap: balance; margin: 20px 0 24px; text-align: center; font-weight: 500; font-size: clamp(28px, 4vw, 40px); line-height: 1.35; color: var(--cobalt); }
+.title { margin: 20px 0 24px; text-align: center; font-weight: 500; font-size: clamp(28px, 4vw, 40px); line-height: 1.35; color: var(--cobalt); }
 .author { text-align: center; font-size: 19px; }
 .affiliations { list-style: none; margin: 8px 0 0; padding: 0; text-align: center; font-size: 15px; color: var(--ink-soft); }
-.affiliations li { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 8px; margin-top: 4px; }
+.affiliations li { display: flex; justify-content: center; align-items: baseline; gap: 8px; margin-top: 4px; }
+/* School and year wrap between themselves; the number and the × stay at their sides */
+.school { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; min-width: 0; }
 .center { text-align: center; margin: 4px 0 24px; }
 
 /* The abstract is indented, as in a real preprint */
 .paper .abstract { padding: 0 clamp(0px, 3vw, 28px); }
 .paper .abstract h2 { text-align: center; font-size: 17px; color: var(--ink); }
 
-/* A blank: the textarea and a hidden copy of its text share one grid cell, so it grows with what's typed */
-.blank { display: inline-grid; max-width: 100%; min-width: 3ch; vertical-align: baseline; text-align: left; }
+/* A writing area: the textarea and a hidden copy of its text share one grid cell, so it grows with what's typed */
+.blank { display: grid; max-width: 100%; min-width: 3ch; text-align: left; }
 .blank::after, .blank textarea { grid-area: 1 / 1; min-width: 0; padding: 0 6px; border: 0; font: inherit; letter-spacing: inherit; line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .blank::after { content: attr(data-mirror); visibility: hidden; }
 .blank textarea { width: 100%; height: 100%; resize: none; overflow: hidden; border-radius: 6px; background: transparent; color: inherit; text-align: inherit; transition: background-color 160ms var(--ease-out); }
 .blank textarea:hover, .blank textarea:focus { background: var(--highlight-soft); }
 .blankEmpty textarea { background: color-mix(in srgb, var(--redact) 55%, transparent); }
 .blank textarea::placeholder { color: var(--ink-soft); font-style: italic; opacity: 0.8; }
-.blankBlock { display: grid; }
-.author .blank, .title .blank { text-align: center; }
+
+/* A blank inside a sentence: plain inline text on the same baseline as the words around it */
+.inlineBlank { padding: 0 4px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 160ms var(--ease-out); }
+.inlineBlank:hover, .inlineBlank:focus { background: var(--highlight-soft); }
+.inlineEmpty { background: color-mix(in srgb, var(--redact) 55%, transparent); }
+.inlineEmpty::before { content: attr(data-placeholder); color: var(--ink-soft); font-style: italic; opacity: 0.8; pointer-events: none; }
+/* The title is two phrases, each on its own line; an empty blank's prompt stays in one piece */
+.title .inlineBlank { padding: 0 2px; }
+.title .inlineEmpty { padding: 0 6px; white-space: nowrap; }
+.titleLine { display: block; text-wrap: balance; }
 
 .unwritten { display: grid; gap: 14px; cursor: text; }
 .unwritten span { display: block; height: 7px; margin-top: 4px; border-radius: 2px; background: var(--redact); }
@@ -38,8 +48,7 @@
 .tag button, .x { flex: none; min-width: 28px; min-height: 28px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink-soft); cursor: pointer; }
 .tag button:hover, .x:hover { background: var(--highlight-soft); }
 .tagAdd { min-width: 12ch; }
-.tagAdd .blank::after, .tagAdd textarea { padding: 0 10px; }
-.tagAdd .blank { line-height: 2.4; }
+.tagAdd .inlineBlank { display: inline-block; padding: 0 10px; line-height: 2.4; }
 
 .add, .suggestion, .remove, .ghost, .primary { min-height: 40px; border-radius: var(--radius-pill); font-family: var(--font-ui); font-size: 14px; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
 .add, .suggestion { padding: 0 14px; border: 1px dashed var(--hairline); background: none; color: var(--ink-soft); }
@@ -84,23 +93,40 @@
 .dialog div { flex-wrap: wrap; }
 .dialog a { display: inline-flex; align-items: center; text-decoration: none; }
 
-/* Download PDF: only the clean copy is printed */
-.printOnly { display: none; }
-@media print {
-  .page { padding: 0; min-height: 0; }
-  .editor { display: none; }
-  .printOnly { display: block; }
-  .view { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 12pt; }
-  .view h2, .view h3 { break-after: avoid; }
-  .view .figures { display: block; }
-  .view figure, .view li { break-inside: avoid; }
-  .view img { max-height: 4in; }
-}
 
 @media (max-width: 640px) {
   .paper { padding-top: 32px; font-size: 16px; }
-  .blank textarea { font-size: max(16px, 1em); } /* stops iOS zooming into small blanks */
-  .blank::after { font-size: max(16px, 1em); }
+  .blank textarea, .blank::after, .inlineBlank { font-size: max(16px, 1em); } /* stops iOS zooming into small blanks */
+  .title { font-size: 26px; }
 }
+/* Occasional actions sit quietly under the paper */
+.extras { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.extras button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* A band of page colour behind the floating nav, so scrolled text never runs through it */
+.navShade { position: fixed; inset: 0 0 auto; z-index: 40; height: 84px; background: linear-gradient(var(--page) 74px, transparent); pointer-events: none; }
+.paper :is([contenteditable], textarea, button, input) { scroll-margin: 140px 0 100px; }
+@media (max-width: 760px) { .navShade { height: 128px; background: linear-gradient(var(--page) 118px, transparent); } }
+
 @media (max-width: 640px) { .foot { position: static; justify-content: center; } .foot p { flex-basis: 100%; text-align: center; } }
 @media (max-width: 760px) { .page { padding-top: 132px; } }
+
+/* Download PDF: only the clean copy is printed. With no page margin the browser has nowhere to print its date and URL,
+   so the margins come from spacer rows that repeat on every page. */
+.printOnly { display: none; }
+.printSheet { width: 100%; border-collapse: collapse; }
+.printSheet td { padding: 0; }
+.printSpace { height: 0; }
+@media print {
+  @page { margin: 0; }
+  .page { padding: 0; min-height: 0; }
+  .editor, .extras, .navShade { display: none; }
+  .printOnly { display: block; }
+  .printSheet td { padding: 0 0.75in; }
+  .printSpace { height: 0.6in; }
+  .view { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 12pt; }
+  .view h2, .view h3 { break-after: avoid; }
+  .view .figures { display: block; }
+  .keep, .view figure, .view li { break-inside: avoid; }
+  .view img { max-height: 4in; }
+}

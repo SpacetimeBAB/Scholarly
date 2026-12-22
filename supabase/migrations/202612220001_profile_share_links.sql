@@ -1,4 +1,4 @@
--- Share links for student profile papers. NOT APPLIED until the owner approves it.
+-- Share links for student profile papers. Applied to the live project on 2026-12-22 at the owner's request.
 -- A row exists only while a student has a share link on; turning the link off deletes it.
 create table if not exists public.student_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -22,7 +22,7 @@ drop policy if exists "Students delete their shared paper" on public.student_pro
 create policy "Students delete their shared paper" on public.student_profiles
   for delete to authenticated using ((select auth.uid()) = user_id);
 
-revoke all on public.student_profiles from anon;
+revoke all on public.student_profiles from anon, authenticated;
 grant select, insert, update, delete on public.student_profiles to authenticated;
 
 -- Visitors can't read the table. This returns one paper, and only to someone who has its exact token.

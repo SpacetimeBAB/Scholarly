@@ -12,7 +12,7 @@ import Modal from '../../ui/Modal';
 import Blank from './Blank';
 import Figures from './Figures';
 import { toLatex } from './latex';
-import PaperView from './PaperView';
+import PaperView, { PrintSheet } from './PaperView';
 import ShareDialog, { shareRequest } from './ShareDialog';
 import Tags from './Tags';
 import styles from './Profile.module.css';
@@ -109,9 +109,13 @@ export default function ProfilePaper() {
 
         {/* Title: the three blanks that say who the student is */}
         <h1 className={styles.title}>
-          Aspiring <Blank id="profile-field" label="Your field" value={profile.field} placeholder="your field" maxLength={40} onChange={(field) => edit({ field })} /> Researcher:{' '}
-          <Blank id="profile-name" label="Your name" value={profile.name} placeholder="your name" maxLength={60} onChange={(name) => edit({ name })} /> researches{' '}
-          <Blank id="profile-goal" label="What you research" value={profile.goal} placeholder="your research goal" maxLength={120} onChange={(goal) => edit({ goal })} />
+          <span className={styles.titleLine}>
+            Aspiring <Blank id="profile-field" label="Your field" value={profile.field} placeholder="your field" maxLength={40} onChange={(field) => edit({ field })} />{'\u00a0'}Researcher:
+          </span>{' '}
+          <span className={styles.titleLine}>
+            <Blank id="profile-name" label="Your name" value={profile.name} placeholder="your name" maxLength={60} onChange={(name) => edit({ name })} />{'\u00a0'}researches{' '}
+            <Blank id="profile-goal" label="What you research" value={profile.goal} placeholder="your research goal" maxLength={120} onChange={(goal) => edit({ goal })} />
+          </span>
         </h1>
 
         {/* Author line and education, numbered like affiliations */}
@@ -123,8 +127,10 @@ export default function ProfilePaper() {
           {profile.affiliations.map((a, i) => (
             <li key={a.id}>
               <sup>{i + 1}</sup>
+              <span className={styles.school}>
               <Blank label={`School or program ${i + 1}`} value={a.school} placeholder="school or program" maxLength={80} onChange={(school) => setRow('affiliations', a.id, { school })} />
               <Blank label={`Year or role at school ${i + 1}`} value={a.detail} placeholder="class of… / what you did there" maxLength={80} onChange={(detail) => setRow('affiliations', a.id, { detail })} />
+              </span>
               {profile.affiliations.length > 1 && <button type="button" className={styles.x} aria-label={`Remove school ${i + 1}`} onClick={() => edit({ affiliations: without(profile.affiliations, a.id) })}>×</button>}
             </li>
           ))}
@@ -189,8 +195,6 @@ export default function ProfilePaper() {
             {saveFailed ? <span className={styles.error}>This browser couldn’t save your changes.</span>
               : notice || (changed ? 'You have changes that aren’t published yet.' : 'Saved on this device. Private unless you share it.')}
           </p>
-          <button type="button" className={styles.ghost} onClick={() => setDialog('clear')}>Start over</button>
-          <button type="button" className={styles.ghost} onClick={() => void copyLatex()}>Copy LaTeX</button>
           <button type="button" className={styles.ghost} onClick={() => window.print()}>Download PDF</button>
           <button type="button" className={styles.ghost} onClick={() => setDialog('share')}>Share</button>
           <button type="button" className={styles.primary} disabled={launch !== null || (published !== null && !changed)} onClick={submit}>
@@ -198,9 +202,14 @@ export default function ProfilePaper() {
           </button>
         </div>
       </article>
+      <div className={styles.extras}>
+        <button type="button" onClick={() => void copyLatex()}>Copy as LaTeX</button>
+        <button type="button" onClick={() => setDialog('clear')}>Start over</button>
+      </div>
+      <div className={styles.navShade} aria-hidden="true" />
 
       {/* The clean copy that "Download PDF" prints */}
-      <div className={styles.printOnly}><PaperView profile={profile} figures={figures} /></div>
+      <div className={styles.printOnly}><PrintSheet><PaperView profile={profile} figures={figures} /></PrintSheet></div>
 
       {/* The paper is sent off from the Earth */}
       {launch && <PaperLaunch from={launch.from} paper={<PaperView profile={profile} figures={figures} />} onDone={() => { setLaunch(null); setDialog('published'); }} />}

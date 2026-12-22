@@ -1,7 +1,7 @@
 // The page a share link opens: one student's paper, read-only, hidden from search engines.
 import Link from 'next/link';
 import { createSupabaseServerClient } from '../../../../lib/supabase/server-client';
-import PaperView from '../../../features/profile/PaperView';
+import PaperView, { PrintSheet } from '../../../features/profile/PaperView';
 import { cleanShared } from '../../../features/profile/shared';
 import styles from '../../../features/profile/Profile.module.css';
 
@@ -19,7 +19,7 @@ export default async function SharedPaperPage({ params }: { params: Promise<{ to
   return (
     <main className={styles.page}>
       {paper && !('problem' in paper)
-        ? <PaperView profile={paper.profile} figures={paper.figures} />
+        ? <PrintSheet><PaperView profile={paper.profile} figures={paper.figures} /></PrintSheet>
         : <p className={styles.gone}>This paper isn’t available. The link may have been turned off.</p>}
       <p className={styles.gone}><Link href="/">Made with Scholarly</Link></p>
     </main>
