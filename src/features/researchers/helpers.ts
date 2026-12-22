@@ -84,8 +84,9 @@ export function touchesArea(paper: Publication, area: string): boolean {
 }
 
 // Whether the "tiles could not be loaded" warning should show after a round of tile requests:
-// a round where anything arrived means the map works, a round where everything failed means it does not.
+// a round where anything arrived means the map works, a round where several tiles failed and none arrived means it does not.
+// A single failure alone changes nothing: a small pan or zoom can ask for just one tile.
 export function tileWarning(showing: boolean, arrived: number, failed: number): boolean {
   if (arrived > 0) return false;
-  return failed > 0 || showing;
+  return failed > 1 || showing;
 }

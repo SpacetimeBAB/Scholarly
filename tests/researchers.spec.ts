@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { settleBatches } from '../src/lib/recommendations/batches';
+import { topicFilterForInterest } from '../src/lib/recommendations/matching';
+import { openAlexFailureResponse } from '../src/lib/openalex/client';
 import { checkRateLimit } from '../src/lib/rate-limit';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
 
@@ -79,7 +81,18 @@ test('a weighted rate limit refuses what does not fit without using it up', () =
 
 test('tileWarning ignores a lost tile but reports a map that cannot load', () => {
   expect(tileWarning(false, 12, 1)).toBe(false); // one tile lost among many
+  expect(tileWarning(false, 0, 1)).toBe(false); // the only tile asked for was lost
   expect(tileWarning(false, 0, 4)).toBe(true); // nothing arrived
   expect(tileWarning(true, 0, 0)).toBe(true); // no new requests: keep what we knew
   expect(tileWarning(true, 3, 0)).toBe(false); // tiles are back
+});
+
+test('several topics are OR-ed inside one OpenAlex filter', () => {
+  expect(topicFilterForInterest({ resolvedTopicIds: ['T1', 'T2'] })).toBe('primary_topic.id:T1|T2');
+  expect(topicFilterForInterest({ presetSlug: 'ai-ml' })).toBe('primary_topic.field.id:17');
+});
+
+test('a busy service, a slow one, a broken search and an outage read differently', () => {
+  const messages = (['rate_limited', 'timeout', 'bad_response', 'upstream_5xx'] as const).map((kind) => openAlexFailureResponse(kind).error);
+  expect(new Set(messages).size).toBe(4);
 });
