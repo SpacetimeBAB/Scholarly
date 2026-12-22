@@ -8,7 +8,7 @@ import { setWorkerUrl, type GeoJSONSource, type Map as MapLibreMap } from 'mapli
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../lib/recommendations/geohash';
-import { circleRing, groupByUniversity, kmFromMiles } from './helpers';
+import { circleRing, groupByUniversity, kmFromMiles, tileWarning } from './helpers';
 import ResearcherList, { type ListProps } from './ResearcherList';
 import styles from './Researchers.module.css';
 
@@ -68,8 +68,29 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     if (process.env.NODE_ENV !== 'production') (window as Window & { __map?: MapLibreMap }).__map = map;
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    map.on('error', () => setMapError('Map tiles could not be loaded. The list still works.'));
+    // One lost tile is normal, so warn only when the map truly cannot load: counted per round, judged once the map is idle.
+    const TILES_FAILED = 'Map tiles could not be loaded. The list still works.';
+    const ownSources = ['circle', 'you', 'universities']; // local data, says nothing about the network
     let loaded = false;
+    let showing = false;
+    let arrived = 0;
+    let failed = 0;
+    let seenTile = false;
+    const show = (on: boolean) => { showing = on; setMapError(on ? TILES_FAILED : null); };
+    map.on('error', (event) => {
+      const { tile, sourceId } = event as { tile?: unknown; sourceId?: string };
+      if (tile) { if (!ownSources.includes(sourceId ?? '')) failed += 1; }
+      else if (!loaded && !seenTile) show(true); // the style or tile list itself failed; cleared if tiles arrive anyway
+    });
+    map.on('data', (event) => {
+      const { tile, sourceId } = event as { tile?: { state?: string }; sourceId?: string };
+      if (tile?.state === 'loaded' && !ownSources.includes(sourceId ?? '')) { arrived += 1; seenTile = true; }
+    });
+    map.on('idle', () => {
+      show(tileWarning(showing, arrived, failed));
+      arrived = 0;
+      failed = 0;
+    });
     map.on('load', () => {
       loaded = true;
       const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -98,8 +119,7 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
       const view = map.getCenter().wrap();
       setMoved(distanceInKilometers(live.current.centre, { latitude: view.lat, longitude: view.lng }) > live.current.radiusKm * 0.25);
     });
-    // A passing tile error clears on the next move; a map that never loaded keeps its message.
-    map.on('movestart', () => { setMenu(null); if (loaded) setMapError(null); });
+    map.on('movestart', () => setMenu(null));
     // Right-click: offer to search from that point (only a coarse geohash leaves this handler).
     map.on('contextmenu', (event) => setMenu({ x: event.point.x, y: event.point.y, geohash: encodeGeohash(event.lngLat.lat, event.lngLat.wrap().lng, 5) }));
     map.on('click', () => setMenu(null));

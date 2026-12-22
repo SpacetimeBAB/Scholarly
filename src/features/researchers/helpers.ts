@@ -82,3 +82,10 @@ export function touchesArea(paper: Publication, area: string): boolean {
   const text = [paper.title, ...(paper.tags ?? [])].join(' ').toLowerCase();
   return words.length > 0 && words.every((w) => new RegExp(`\\b${w}(e?s)?\\b`).test(text));
 }
+
+// Whether the "tiles could not be loaded" warning should show after a round of tile requests:
+// a round where anything arrived means the map works, a round where everything failed means it does not.
+export function tileWarning(showing: boolean, arrived: number, failed: number): boolean {
+  if (arrived > 0) return false;
+  return failed > 0 || showing;
+}

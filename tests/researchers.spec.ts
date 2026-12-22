@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { settleBatches } from '../src/lib/recommendations/batches';
 import { checkRateLimit } from '../src/lib/rate-limit';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
@@ -75,4 +75,11 @@ test('a weighted rate limit refuses what does not fit without using it up', () =
   expect(checkRateLimit(key, 10, 60_000, 8)).toBe(true);
   expect(checkRateLimit(key, 10, 60_000, 8)).toBe(false);
   expect(checkRateLimit(key, 10, 60_000, 2)).toBe(true);
+});
+
+test('tileWarning ignores a lost tile but reports a map that cannot load', () => {
+  expect(tileWarning(false, 12, 1)).toBe(false); // one tile lost among many
+  expect(tileWarning(false, 0, 4)).toBe(true); // nothing arrived
+  expect(tileWarning(true, 0, 0)).toBe(true); // no new requests: keep what we knew
+  expect(tileWarning(true, 3, 0)).toBe(false); // tiles are back
 });
