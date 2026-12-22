@@ -33,6 +33,8 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 | `--select-tint` | `rgba(48,82,214,.08)` | selected list row (with a 3px `--cobalt` left bar) |
 | `--redact` | `#dcdee4` | redaction bars, skeletons |
 | `--error` | `#b3261e` | errors |
+| `--globe-water` | `#e9eef8` | the Earth's sea (login, publish animation) |
+| `--globe-land` | `#43b95a` | the Earth's coastlines |
 | `--glass` | `rgba(255,255,255,.72)` | pill nav glass (modals use .97 white with blur, so nothing behind shows through) |
 
 ## Spacing, radius, motion
