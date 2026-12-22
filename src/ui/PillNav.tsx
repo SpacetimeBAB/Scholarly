@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../lib/supabase/client';
+import { saveBeforeLeaving } from '../features/account/engine';
 import { useSignedIn } from '../lib/auth/useSignedIn';
 import Scramble from './Scramble';
 import styles from './PillNav.module.css';
@@ -84,6 +85,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
   function hide() { setOpen(false); }
 
   async function signOut() {
+    await saveBeforeLeaving(); // the last words typed reach the account first
     await getSupabaseClient().auth.signOut();
     router.replace('/');
   }

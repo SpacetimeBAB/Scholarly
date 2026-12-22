@@ -15,7 +15,10 @@ export default function AreasGate() {
   const { account, researchReady } = useSync(); // waits for areas saved on the account before asking for them
   const { account: record, markAsked } = useAccountOnboarding();
   const hasAreas = prefs.interests.length > 0;
-  const leaving = pathname === '/profile' && !account; // signed-out visitors to the profile go to log in instead
+  // Signing out empties the areas on screen just before the page leaves: that student isn't asked again here.
+  const [wasSignedIn, setWasSignedIn] = useState(false);
+  if (account && !wasSignedIn) setWasSignedIn(true);
+  const leaving = !account && (wasSignedIn || pathname === '/profile'); // signed-out profile visitors go to log in instead
 
   const due = hydrated && researchReady && !hasAreas && !leaving;
   const [open, setOpen] = useState(false); // stays on through the profile invite, after the areas are saved
