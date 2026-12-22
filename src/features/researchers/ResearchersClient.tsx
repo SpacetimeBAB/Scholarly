@@ -14,6 +14,7 @@ import { DEFAULT_MILES, PAGE_SIZE, kmFromMiles } from './helpers';
 import LocationPicker from './LocationPicker';
 import PeopleView from './PeopleView';
 import type { ListProps } from './ResearcherList';
+import type { ResearcherSummary } from '../../lib/recommendations/types';
 import ViewSwitch, { type View } from './ViewSwitch';
 import { useRanked } from './useRanked';
 import styles from './Researchers.module.css';
@@ -26,6 +27,7 @@ export default function ResearchersClient() {
   const [view, setView] = useState<View>('people');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null); // university opened from a profile
+  const [openedId, setOpenedId] = useState<string | null>(null); // profile opened from the map, to bring into view
   const [radius, setRadius] = useState(DEFAULT_MILES);
   const [searchRadius, setSearchRadius] = useState(DEFAULT_MILES); // follows the slider once it rests
   const [spot, setSpot] = useState<string | null>(null); // "Search this area" point; never saved
@@ -46,7 +48,7 @@ export default function ResearchersClient() {
   const list: ListProps = {
     researchers: state.results,
     selectedId,
-    onSelect: (r) => { setSelectedId(r.id); setFocusId(null); },
+    onSelect: (r) => { setSelectedId(r.id); setFocusId(null); setOpenedId(null); },
     radius,
     onRadius: setRadius,
     shown,
@@ -55,6 +57,16 @@ export default function ResearchersClient() {
     error: state.error,
     partial: state.partial,
     onRetry: retry,
+  };
+
+  // Map to profile: the searched area and radius stay as they are, so "Map" leads back to the same search.
+  const openProfile = (r: ResearcherSummary) => {
+    const position = state.results.findIndex((other) => other.id === r.id);
+    setPaging({ key: pageKey, shown: Math.max(shown, Math.ceil((position + 1) / PAGE_SIZE) * PAGE_SIZE) }); // keep their row visible
+    setSelectedId(r.id);
+    setOpenedId(r.id);
+    setFocusId(null);
+    setView('people');
   };
 
   // Picks what the panel shows: no area, no place, first load, or the two views (which handle empty and error).
@@ -66,16 +78,16 @@ export default function ResearchersClient() {
   } else if (state.status === 'loading' || state.status === 'idle') {
     body = <ul className={`${styles.pad} ${styles.list}`} aria-busy="true" aria-label="Loading researchers">{[0, 1, 2, 3, 4].map((n) => <li key={n} className={styles.skeleton} />)}</ul>;
   } else if (view === 'people') {
-    body = <PeopleView {...list} area={active.label} from={spot ? 'your custom spot' : prefs.location!.label} onOpenMap={(universityId) => { setFocusId(universityId); setView('map'); }} />;
+    body = <PeopleView {...list} area={active.label} from={spot ? 'your custom spot' : prefs.location!.label} customSpot={spot !== null} reveal={openedId !== null} onOpenMap={(universityId) => { setFocusId(universityId); setView('map'); }} />;
   } else {
-    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} />;
+    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} onOpenProfile={openProfile} />;
   }
 
   return (
     <main className={dash.page}>
       <div className={styles.top}>
         <ResearchingMenu prefs={prefs} onEdit={() => router.push('/dashboard')} />
-        <ViewSwitch view={view} onChange={(v) => { setFocusId(null); setView(v); }} />
+        <ViewSwitch view={view} onChange={(v) => { setFocusId(null); setOpenedId(null); setView(v); }} />
       </div>
       {prefs.location && (
         <p className={styles.near}>

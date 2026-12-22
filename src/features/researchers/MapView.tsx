@@ -6,6 +6,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import { setWorkerUrl, type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../lib/recommendations/geohash';
 import { circleRing, groupByUniversity, kmFromMiles } from './helpers';
 import ResearcherList, { type ListProps } from './ResearcherList';
@@ -22,9 +23,10 @@ type Props = ListProps & {
   onSearchAt: (geohash: string) => void;
   onBackToMyArea: () => void;
   focusId: string | null; // university to centre on (from "Open in Map")
+  onOpenProfile: (researcher: ResearcherSummary) => void;
 };
 
-export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea, focusId, ...list }: Props) {
+export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea, focusId, onOpenProfile, ...list }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -133,6 +135,7 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     <div className={`${styles.people} ${styles.mapGrid}`}>
       <ResearcherList
         {...list}
+        onOpen={onOpenProfile}
         researchers={filtered ? filtered.researchers : list.researchers}
         heading={filtered && <>{filtered.name} <button type="button" className={styles.linkButton} onClick={() => setFilterId(null)}>Show all</button></>}
         onSelect={(r) => { list.onSelect(r); mapRef.current?.flyTo({ center: [r.institution.lng, r.institution.lat], zoom: 11, duration: still() ? 0 : 600 }); }}

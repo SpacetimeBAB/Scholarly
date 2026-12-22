@@ -25,7 +25,7 @@ function Paper({ p, lit }: { p: Publication; lit: boolean }) {
   );
 }
 
-export default function Profile({ researcher, area, from, onOpenMap }: { researcher: ResearcherSummary; area: string; from: string; onOpenMap: (universityId: string) => void }) {
+export default function Profile({ researcher, area, from, customSpot, onOpenMap }: { researcher: ResearcherSummary; area: string; from: string; customSpot: boolean; onOpenMap: (universityId: string) => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -68,7 +68,7 @@ export default function Profile({ researcher, area, from, onOpenMap }: { researc
       <header className={styles.profileHead}>
         <div className={styles.identity}>
           <h2 id="profile-name" className={styles.profileName}>{researcher.name}</h2>
-          <p className={styles.uni}>{researcher.institution.name}{d !== null && ` · ${d} mi away`}</p>
+          <p className={styles.uni}>{researcher.institution.name}{d !== null && ` · ${d} mi ${customSpot ? 'from your custom spot' : 'away'}`}</p>
           {verifiedRecently(researcher.affiliationLastSeenYear)
             ? <p className={styles.badge}><span aria-hidden="true">✓ </span>Verified recently · {researcher.affiliationLastSeenYear}</p>
             : <p className={styles.muted}>Affiliation date not available. Check the university&apos;s site before reaching out.</p>}

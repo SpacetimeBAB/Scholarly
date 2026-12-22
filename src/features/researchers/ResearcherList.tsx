@@ -19,7 +19,10 @@ export type ListProps = {
   onRetry: () => void;
 };
 
-export default function ResearcherList({ researchers, selectedId, onSelect, radius, onRadius, shown, onShowMore, refreshing, partial, error, onRetry, heading }: ListProps & { heading?: React.ReactNode }) {
+export default function ResearcherList({ researchers, selectedId, onSelect, radius, onRadius, shown, onShowMore, refreshing, partial, error, onRetry, heading, onOpen }: ListProps & {
+  heading?: React.ReactNode;
+  onOpen?: (researcher: ResearcherSummary) => void; // Map view: go to this person's full profile
+}) {
   return (
     <div className={styles.listCol}>
       <p className={styles.label}>{heading ?? 'Best match first, distance included'}</p>
@@ -36,11 +39,15 @@ export default function ResearcherList({ researchers, selectedId, onSelect, radi
           const d = miles(r.distanceKm);
           return (
             <li key={r.id}>
-              <button type="button" className={styles.row_} aria-current={selectedId === r.id ? 'true' : undefined} onClick={() => onSelect(r)}>
+              <button type="button" className={styles.row_} aria-current={selectedId === r.id ? 'true' : undefined} onClick={() => onSelect(r)} onDoubleClick={onOpen && (() => onOpen(r))}>
                 <span className={styles.rowName}>{r.name}</span>
                 {d !== null && <span className={styles.distance}>{d} mi</span>}
                 <span className={styles.rowUni}>{r.institution.name}</span>
               </button>
+              {/* The keyboard and touch way to what double-click does */}
+              {onOpen && selectedId === r.id && (
+                <button type="button" className={styles.textLink} onClick={() => onOpen(r)} aria-label={`View ${r.name}'s profile`}>View profile →</button>
+              )}
             </li>
           );
         })}

@@ -41,10 +41,12 @@
 .listCol { padding: 20px 12px 20px 20px; border-right: 1px solid var(--hairline); min-height: 0; overflow-y: auto; }
 /* Map view keeps one screen of height: the list scrolls beside the map */
 .mapGrid { height: max(560px, calc(100dvh - 200px)); grid-template-rows: minmax(0, 1fr); }
-.profileCol { container-type: inline-size; }
+.profileCol { container-type: inline-size; scroll-margin-top: 130px; }
+.profileCol:focus { outline: none; }
+.list .textLink { padding-left: 14px; }
 .list { list-style: none; margin: 0; padding: 0; }
 /* Selected row: a light tint with a thin cobalt bar on the left */
-.row_ { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; min-height: 56px; padding: 8px 10px 8px 14px; border: 0; border-radius: 8px; background: none; text-align: left; font: inherit; cursor: pointer; transition: background-color 160ms var(--ease-out); }
+.row_ { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; min-height: 56px; padding: 8px 10px 8px 14px; border: 0; border-radius: 8px; background: none; text-align: left; font: inherit; cursor: pointer; user-select: none; transition: background-color 160ms var(--ease-out); }
 .row_:hover { background: var(--select-tint); }
 .row_[aria-current="true"] { background: var(--select-tint); box-shadow: inset 3px 0 0 var(--cobalt); }
 .rowName { font-size: 15px; font-weight: 500; line-height: 1.3; }

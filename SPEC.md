@@ -66,6 +66,7 @@ Pool of 25 per page (max 4 pages), cached 24h with PAPERS_VERSION in the key. Th
 - Researchers: opening or closing a detail never sets a university filter (only a pin click does; a clear control or a new search removes it); going back restores the list exactly.
 - Place entry is a typeahead over the local Census index; the user must pick a row; the server resolves the id and stores only geohash + label.
 - Map: maplibre loaded with next/dynamic ssr:false; GeoJSON sources (search circle, centre dot, one point per university) with layers, not DOM markers, updated with setData, never recreated, removed on unmount; toolbar at top-left (Search this area only after the center moved beyond 25% of the radius, Back to my area); right-click "Search from here" (precision-5 geohash, label "custom spot (not saved)"); rotation and pitch disabled; 48px padding when fitting the circle; reduced-motion means duration 0; window.__map exists only when NODE_ENV !== 'production'; missing key or tile failure shows a message while the list keeps working.
+- In Map view, double-clicking a researcher (or "View profile" on the selected row, for keyboard and touch) opens their profile in People and keeps the searched spot and radius.
 - Distance slider (20 to 300 miles, default 100) shared by People and Map; the list shows 5 researchers, then "Show 5 more".
 - If the map is hidden behind a tab or switch, call map.resize() when it is shown.
 
