@@ -13,8 +13,8 @@ export type Place = {
   population: number;
   landArea: number;
   us: boolean;
-  nameKey: string;
-  searchKeys: string[];
+  name: string;
+  countryNames: string[]; // what may follow the city name when typing: a state, or a country and its codes
 };
 
 type CensusPlace = { id: string; name: string; state: string; latitude: number; longitude: number; landArea: number };
@@ -32,6 +32,17 @@ export const PLACE_SEARCH_CONFIG = {
 // Lower case without accents, so "zurich" finds "Zürich"
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+// Accent-free spellings used by typing search, worked out on the first search only (naming a location skips this)
+const searchKeyCache = new WeakMap<Place, { name: string; full: string[] }>();
+function keysOf(place: Place) {
+  let keys = searchKeyCache.get(place);
+  if (!keys) {
+    keys = { name: fold(place.name), full: place.countryNames.map((country) => fold(`${place.name}, ${country}`)) };
+    searchKeyCache.set(place, keys);
+  }
+  return keys;
+}
+
 // Joins both sources into one list, built once and reused across requests
 let index: { places: Place[]; byId: Map<string, Place> } | null = null;
 
@@ -46,8 +57,8 @@ function loadPlaces() {
     population: populations[place.id] ?? 0,
     landArea: place.landArea,
     us: true,
-    nameKey: fold(place.name),
-    searchKeys: [fold(`${place.name}, ${place.state}`)],
+    name: place.name,
+    countryNames: [place.state],
   }));
   const countries = worldData.countries as Record<string, string>;
   const world = (worldData.places as WorldPlace[]).map(([id, name, code, latitude, longitude, population]): Place => ({
@@ -58,8 +69,8 @@ function loadPlaces() {
     population,
     landArea: 0,
     us: false,
-    nameKey: fold(name),
-    searchKeys: [countries[code], code, ...(COUNTRY_ALIASES[code] ?? [])].map((country) => fold(`${name}, ${country}`)),
+    name,
+    countryNames: [countries[code], code, ...(COUNTRY_ALIASES[code] ?? [])],
   }));
   const places = [...us, ...world];
   index = { places, byId: new Map(places.map((place) => [place.id, place])) };
@@ -73,9 +84,12 @@ export function getPlace(id: string): Place | null {
 // Finds cities matching what was typed: exact name first, then names starting with it, then the biggest
 export async function searchPlaces(query: string): Promise<Array<{ id: string; label: string }>> {
   const normalized = fold(query.trim());
-  const rank = (place: Place) => (place.nameKey === normalized ? 2 : place.nameKey.startsWith(normalized) ? 1 : 0);
+  const rank = (place: Place) => {
+    const { name } = keysOf(place);
+    return name === normalized ? 2 : name.startsWith(normalized) ? 1 : 0;
+  };
   const matches = loadPlaces().places
-    .filter((place) => place.searchKeys.some((key) => key.includes(normalized)))
+    .filter((place) => keysOf(place).full.some((key) => key.includes(normalized)))
     .sort((first, second) => rank(second) - rank(first) || second.population - first.population || second.landArea - first.landArea);
   // Two towns that would read the same are listed once (the bigger one)
   const labels = new Map<string, string>();
