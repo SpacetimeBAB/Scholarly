@@ -32,3 +32,6 @@ button, a, input, label { touch-action: manipulation; } /* no double-tap zoom de
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
+
+/* Printing (e.g. a profile PDF) leaves out the floating navigation. */
+@media print { header { display: none !important; } body { background: #fff; } }

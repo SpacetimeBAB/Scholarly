@@ -168,6 +168,13 @@ type RecentSearch = {
   Relationships: [];
 };
 
+type StudentProfile = {
+  Row: { user_id: string; share_token: string; content: Json; updated_at: string };
+  Insert: { user_id: string; share_token: string; content: Json; updated_at?: string };
+  Update: { user_id?: string; share_token?: string; content?: Json; updated_at?: string };
+  Relationships: [];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -177,9 +184,12 @@ export type Database = {
       saved_papers: SavedPaper;
       saved_researchers: SavedResearcher;
       recent_searches: RecentSearch;
+      student_profiles: StudentProfile;
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      get_shared_profile: { Args: { p_token: string }; Returns: Json };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

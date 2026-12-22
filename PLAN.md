@@ -13,6 +13,9 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.
 - [ ] Papers: search, foundational reads, in-app reader, abstract-only when paywalled
 
+- [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are built but need his approval to run `supabase/migrations/202612220001_profile_share_links.sql`, plus login.
+- [ ] After launch: professor accounts can view profiles of interested students
+
 ## Cross-cutting
 - [x] Local-first progress and preferences stores (this device only)
 - [x] Routing: Research and "Explore research" go straight to `/dashboard`; login optional
