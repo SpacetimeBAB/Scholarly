@@ -88,6 +88,8 @@ function remote(owner: string, kind: SaveKind): Remote {
 
 const running: Partial<Record<SaveKind, Promise<void>>> = {};
 const again: Partial<Record<SaveKind, boolean>> = {};
+const retries: Partial<Record<SaveKind, number>> = {};
+const RETRY = 10_000; // a failed save is tried again until it works
 
 // One kind at a time; a change that arrives mid-save runs once more afterwards.
 export function sync(kind: SaveKind): Promise<void> {
@@ -95,6 +97,7 @@ export function sync(kind: SaveKind): Promise<void> {
   const run = async () => {
     do {
       again[kind] = false;
+      window.clearTimeout(retries[kind]);
       const owner = getSync().account;
       if (!owner || (kind === 'paper' && getSync().choice)) return;
       const current = () => getSync().account === owner;
@@ -114,7 +117,10 @@ export function sync(kind: SaveKind): Promise<void> {
         if (behind && !wasReady) again[kind] = true;
         setSync({ [kind]: behind ? 'saving' : 'saved', [`${kind}Ready`]: true });
       } catch {
-        if (current()) setSync({ [kind]: 'failed', [`${kind}Ready`]: true });
+        if (current()) {
+          setSync({ [kind]: 'failed', [`${kind}Ready`]: true });
+          retries[kind] = window.setTimeout(() => void sync(kind), RETRY);
+        }
       }
     } while (again[kind]);
   };

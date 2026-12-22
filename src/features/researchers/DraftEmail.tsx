@@ -7,8 +7,10 @@ import { DRAFT_MAX, dropBackup, updatePreferences } from '../../storage/preferen
 import { recordProgress } from '../../storage/progress';
 import { usePreferences } from '../../storage/usePreferences';
 import Modal from '../../ui/Modal';
+import { sync } from '../account/engine';
 import { useSync } from '../account/syncStore';
 import { talkingPoints, type Publication } from './helpers';
+import SaveStatus from './SaveStatus';
 import styles from './Researchers.module.css';
 
 export default function DraftEmail({ open, researcherId, name, publications, onClose }: {
@@ -18,6 +20,7 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
   const [unsaved, setUnsaved] = useState<string | null>(null); // held on screen if the browser can't store it
   const [deleted, setDeleted] = useState(''); // the text just deleted, for Undo
   const text = unsaved ?? saved;
+  const [typed, setTyped] = useState(false); // keeps the status up after they erase everything
   const { account, research: saving } = useSync();
   const [notice, setNotice] = useState<string | null>(null);
   const points = talkingPoints(publications);
@@ -25,6 +28,7 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
   // Saves the draft as the student types; AccountSync copies it to the account.
   const change = (value: string) => {
     setDeleted('');
+    setTyped(true);
     try {
       updatePreferences((p) => ({ ...p, drafts: { ...p.drafts, [researcherId]: { name, text: value, at: new Date().toISOString() } } }));
       setUnsaved(null);
@@ -40,9 +44,11 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
     try { if (account) dropBackup(window.localStorage, account, researcherId); } catch { /* blocked: the backup stays on this device */ }
     setDeleted(text);
   };
-  const where = !account ? 'Saved on this device only.'
-    : saving === 'failed' ? 'Saved on this device. Couldn’t save to your account, and we’ll try again.'
-      : saving === 'saving' ? 'Saving to your account…' : 'Saved to your account.';
+  // Closing saves straight away instead of waiting for the pause.
+  const close = () => {
+    if (account) void sync('research');
+    onClose();
+  };
   // Adds a talking point sentence about one of their papers to the draft.
   const addPoint = (point: string) => change(`${text}${text && !text.endsWith('\n') ? '\n' : ''}I read "${point}" and I would like to ask about it.`);
   // Copies the draft so it can be pasted into the student's own mail app.
@@ -56,10 +62,10 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
   };
 
   return (
-    <Modal open={open} title={`Draft an email to ${name}`} onClose={onClose}>
+    <Modal open={open} title={`Draft an email to ${name}`} onClose={close}>
       <div className={styles.modalBody}>
         <h2 className={styles.heading}>Draft to {name}</h2>
-        <p className={styles.muted}><span role="status">{where}</span> Scholarly does not send or store researchers&apos; email addresses, so paste your draft into your own mail app.</p>
+        <p className={styles.muted}>Scholarly does not send or store researchers&apos; email addresses, so paste your draft into your own mail app.</p>
         {points.length > 0 && (
           <div>
             <p className={styles.label}>Talking points from their papers</p>
@@ -72,8 +78,9 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
         {deleted && <p role="status" className={styles.muted}>Draft deleted. <button type="button" className={styles.linkButton} onClick={() => change(deleted)}>Undo</button></p>}
         <div className={`${styles.row} ${styles.actions}`}>
           <button type="button" className={styles.primary} onClick={copy} disabled={!text.trim()}>Copy draft</button>
-          <button type="button" className={styles.ghost} onClick={onClose}>Close</button>
+          <button type="button" className={styles.ghost} onClick={close}>Close</button>
           {text && <button type="button" className={styles.ghost} onClick={remove}>Delete draft</button>}
+          {account !== undefined && unsaved === null && (text || typed) && <SaveStatus account={account} state={saving} />}
         </div>
       </div>
     </Modal>

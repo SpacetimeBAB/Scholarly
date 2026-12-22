@@ -309,3 +309,54 @@ test('writing a draft on a device that is behind keeps the newer areas from the 
   await expect.poll(() => JSON.stringify(rows.get('research')?.content)).toContain('A draft.');
   expect(rows.get('research')?.content.note).toBe('newer note');
 });
+
+test('the composer saves after a pause in typing and says so only once the account has it', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await openDraft(page);
+  const box = page.getByRole('textbox', { name: 'Your message' });
+  const dialog = page.getByRole('dialog');
+  await box.pressSequentially('Hello', { delay: 100 });
+  await expect(dialog.getByText('Saving…', { exact: true })).toBeVisible();
+  await page.waitForTimeout(2000); // still inside the pause
+  expect(JSON.stringify(rows.get('research')?.content)).not.toContain('Hello');
+  await expect(dialog.getByText('Saved', { exact: true }).first()).toBeVisible();
+  expect(JSON.stringify(rows.get('research')?.content)).toContain('Hello');
+  if (process.env.SHOT) for (const [width, height] of [[1280, 800], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${process.env.SHOT}-saved-${width}.png` });
+  }
+
+  // Closing does not wait for the pause.
+  await box.fill('Hello again');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content), { timeout: 2000 }).toContain('Hello again');
+});
+
+test('a draft that cannot be saved says so and is saved when the account is back', async ({ page }) => {
+  test.setTimeout(60_000); // the Supabase client retries a dead connection for a few seconds first
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await openDraft(page);
+  let down = true;
+  await page.route((url) => url.pathname === '/rest/v1/student_saves', (route) =>
+    !down || route.request().method() === 'OPTIONS' ? route.fallback() : route.abort());
+  await page.getByRole('textbox', { name: 'Your message' }).fill('Offline words.');
+  await expect(page.getByText('Couldn’t save to your account.', { exact: false }).first()).toBeVisible({ timeout: 20_000 });
+  if (process.env.SHOT) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${process.env.SHOT}-failed-390.png` });
+  }
+  down = false;
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content), { timeout: 15_000 }).toContain('Offline words.');
+  await expect(page.getByRole('dialog').getByText('Saved', { exact: true }).first()).toBeVisible();
+});
+
+test('signed out, the composer says the draft is on this device only', async ({ page }) => {
+  await page.route((url) => url.pathname.startsWith('/auth/v1/'), (route) => route.fulfill({ headers: cors, json: {} }));
+  await page.addInitScript((value) => window.localStorage.setItem('scholarly.preferences.v1', value),
+    JSON.stringify({ ...researchRow().content, location: newYork }));
+  await openDraft(page);
+  await page.getByRole('textbox', { name: 'Your message' }).fill('Just here.');
+  await expect(page.getByRole('dialog').getByText('Saved on this device only').first()).toBeVisible();
+});

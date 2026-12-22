@@ -34,7 +34,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits
 - [ ] Migrations (need Jeremías's approval first; never run SQL on the live DB)
 - [x] Account sync of research areas, note and profile draft (`student_saves`)
-- [x] Email drafts to researchers are saved (account when signed in, browser when signed out)
+- [x] Email drafts to researchers are saved (account when signed in, browser when signed out), with a Saving…/Saved checkmark
 - [x] Account sync of progress (`progress_events`, applied to the live project Dec 22 with his approval)
 - [ ] New per-screen e2e specs against a disposable test account
 - [ ] Gmail send scope check; Turnstile; Google OAuth branding
