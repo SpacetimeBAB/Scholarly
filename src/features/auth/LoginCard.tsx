@@ -1,0 +1,124 @@
+'use client';
+
+// The white card on the globe: Sign up / Log in, password reset, and Google sign-in.
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, type FormEvent } from 'react';
+import { getSupabaseClient } from '../../../lib/supabase/client';
+import { authMessage } from './errors';
+import styles from './Auth.module.css';
+
+export type Mode = 'signup' | 'login' | 'reset';
+
+export default function LoginCard({ initialMode, initialError = '' }: { initialMode: Mode; initialError?: string }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState(initialError);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(''); // "check your email" message once a link is on its way
+  const [google, setGoogle] = useState(true); // false once Supabase says Google isn't switched on
+
+  // Asks Supabase whether Google sign-in is set up, so the button never leads to a dead end.
+  useEffect(() => {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    void fetch(`${url}/auth/v1/settings`, { headers: { apikey: key! } })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((settings) => { if (settings?.external) setGoogle(Boolean(settings.external.google)); })
+      .catch(() => {});
+  }, []);
+
+  function switchTo(next: Mode) {
+    setMode(next);
+    setError('');
+    setSent('');
+    setPassword('');
+  }
+
+  // Sends the form: create an account, sign in, or email a reset link.
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError('');
+    setBusy(true);
+    const { auth } = getSupabaseClient();
+    const callback = `${window.location.origin}/auth/callback`;
+    try {
+      if (mode === 'reset') {
+        const { error: failed } = await auth.resetPasswordForEmail(email, { redirectTo: `${callback}?next=/login/new-password` });
+        if (failed) setError(authMessage(failed));
+        else setSent(`If ${email} has an account, a reset link is on its way. Open it in this browser.`);
+      } else if (mode === 'signup') {
+        const { data, error: failed } = await auth.signUp({ email, password, options: { emailRedirectTo: callback } });
+        if (failed) setError(authMessage(failed));
+        else if (data.session) { router.replace('/dashboard'); return; }
+        else setSent(`Check ${email} for a link to finish signing up. Open it in this browser.`);
+      } else {
+        const { error: failed } = await auth.signInWithPassword({ email, password });
+        if (failed) setError(authMessage(failed));
+        else { router.replace('/dashboard'); return; }
+      }
+    } catch {
+      setError(authMessage({}));
+    }
+    setBusy(false);
+  }
+
+  // Hands off to Google, which comes back through /auth/callback.
+  async function withGoogle() {
+    setError('');
+    const { error: failed } = await getSupabaseClient().auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (failed) setError(authMessage(failed));
+  }
+
+  return (
+    <section className={styles.card} aria-labelledby="login-title">
+      {/* Sign up / Log in switch with a sliding highlight */}
+      <div className={styles.switch} role="group" aria-label="Sign up or log in">
+        <span className={styles.mark} data-side={mode === 'signup' ? 'left' : 'right'} aria-hidden="true" />
+        <button type="button" aria-pressed={mode === 'signup'} onClick={() => switchTo('signup')}>Sign up</button>
+        <button type="button" aria-pressed={mode !== 'signup'} onClick={() => switchTo('login')}>Log in</button>
+      </div>
+
+      <h1 id="login-title" className={styles.title}>{mode === 'reset' ? 'Reset your password' : 'Join us to understand all this jargon'}</h1>
+
+      {sent ? (
+        <>
+          <p className={styles.sent} role="status">{sent}</p>
+          <button type="button" className={styles.quiet} onClick={() => switchTo('login')}>Back to log in</button>
+        </>
+      ) : (
+        <>
+          <form className={styles.form} onSubmit={submit}>
+            <label className={styles.field}>
+              Email
+              <input type="email" name="email" autoComplete="email" spellCheck={false} required value={email} onChange={(event) => setEmail(event.target.value)} />
+            </label>
+            {mode !== 'reset' && (
+              <label className={styles.field}>
+                Password
+                <input type="password" name="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required value={password} onChange={(event) => setPassword(event.target.value)} />
+              </label>
+            )}
+            {mode === 'login' && <button type="button" className={`${styles.quiet} ${styles.forgot}`} onClick={() => switchTo('reset')}>Forgot password?</button>}
+            <p className={styles.error} role="alert">{error}</p>
+            <button type="submit" className={styles.primary} disabled={busy}>
+              {mode === 'signup' ? 'Sign up' : mode === 'login' ? 'Log in' : 'Send reset link'}
+            </button>
+          </form>
+          {mode === 'reset' ? (
+            <button type="button" className={styles.quiet} onClick={() => switchTo('login')}>Back to log in</button>
+          ) : (
+            <>
+              <button type="button" className={styles.google} onClick={() => void withGoogle()} disabled={!google}>Continue with Google</button>
+              {!google && <p className={styles.note}>Google sign-in isn’t set up yet.</p>}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

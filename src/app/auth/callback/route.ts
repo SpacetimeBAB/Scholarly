@@ -20,5 +20,7 @@ export async function GET(request: Request) {
         );
     }
 
-    return NextResponse.redirect(new URL("/dashboard", requestUrl.origin));
+    // Password reset links ask for the new-password screen; nothing else is allowed, so this can't redirect off-site.
+    const next = requestUrl.searchParams.get("next") === "/login/new-password" ? "/login/new-password" : "/dashboard";
+    return NextResponse.redirect(new URL(next, requestUrl.origin));
 }

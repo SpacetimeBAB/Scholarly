@@ -40,6 +40,8 @@ export default defineConfig({
       testMatch: /(reader|progress|preferences|researchers)\.spec\.ts/,
       use: { storageState: { cookies: [], origins: [] } },
     },
+    // Needs the dev server but no test account.
+    { name: 'login', testMatch: /login\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,
