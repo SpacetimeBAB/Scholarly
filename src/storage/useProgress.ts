@@ -3,9 +3,9 @@
 import { useSyncExternalStore } from 'react';
 import { emptyProgress, getProgress, subscribeProgress, type Progress } from './progress';
 
-const SERVER = emptyProgress(new Date(0));
+const SERVER = emptyProgress();
 
-// Reads the visitor's progress; the server render and first paint use an empty one so hydration matches.
+// Reads the student's progress; the server render and first paint use an empty one so hydration matches.
 export function useProgress(): Progress {
   return useSyncExternalStore(subscribeProgress, getProgress, () => SERVER);
 }

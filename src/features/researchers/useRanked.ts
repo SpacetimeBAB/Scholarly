@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { updatePreferences, type Interest, type StoredLocation } from '../../storage/preferences';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
+import { recordProgress } from '../../storage/progress';
 
 export type Source = { placeId: string } | { latitude: number; longitude: number };
 export type RankedState = { status: 'idle' | 'loading' | 'ready' | 'error'; results: ResearcherSummary[]; error: string | null; refreshing: boolean; partial?: boolean; unverified?: boolean };
@@ -40,6 +41,7 @@ export function useRanked(interest: Interest | null, location: StoredLocation | 
       const doneKey = `${interest.id}@${resolved?.geohash ?? origin}@${radiusKm}`;
       if (!data.partial && !data.unverified) cache.current.set(doneKey, results); // an incomplete answer is asked for again next time
       setDone({ key: doneKey, interestId: interest.id, results, error: null, partial: data.partial, unverified: data.unverified });
+      if (results.length) recordProgress('search', interest.id); // counts once per research area
       if (source) { if (resolved) updatePreferences((p) => ({ ...p, location: resolved })); setSource(null); }
     })().catch((e: unknown) => {
       if (e instanceof DOMException && e.name === 'AbortError') return;

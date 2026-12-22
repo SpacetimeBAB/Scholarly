@@ -3,6 +3,7 @@
 // DraftEmail: modal for writing a note to a researcher. Talking points come from their real paper titles.
 // The draft is kept in this browser only; nothing is sent (sending arrives with Gmail sign-in), and no email address is stored or shown.
 import { useState } from 'react';
+import { recordProgress } from '../../storage/progress';
 import Modal from '../../ui/Modal';
 import { draftKey, talkingPoints, type Publication } from './helpers';
 import styles from './Researchers.module.css';
@@ -28,7 +29,11 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
   const addPoint = (point: string) => change(`${text}${text && !text.endsWith('\n') ? '\n' : ''}I read "${point}" and I would like to ask about it.`);
   // Copies the draft so it can be pasted into the student's own mail app.
   const copy = async () => {
-    try { await navigator.clipboard.writeText(text); setNotice('Draft copied.'); }
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice('Draft copied.');
+      recordProgress('email', researcherId); // copying is the closest thing to sending until Gmail is connected
+    }
     catch { setNotice('Could not copy. Select the text and copy it yourself.'); }
   };
 

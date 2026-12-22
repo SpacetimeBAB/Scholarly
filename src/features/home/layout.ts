@@ -1,8 +1,7 @@
-// Builds the homepage "redacted paper": four columns of paragraphs made of grey bars. A share of the bars (set by progress) become real field words.
+// Builds the homepage "redacted paper": four columns of paragraphs made of grey bars. place.ts decides which bars become words.
 import { seeded } from './random';
-import { vocabularyFor } from './vocabulary';
 
-export type Token = { id: string; kind: 'bar' | 'word'; width: number; text: string };
+export type Token = { id: string; width: number };
 export type Block =
   | { id: string; kind: 'paragraph'; tokens: Token[]; faint: boolean }
   | { id: string; kind: 'heading'; tokens: Token[]; faint: boolean }
@@ -15,19 +14,12 @@ export const HERO_COLUMN = 2; // Column 3 (zero-based) holds the paragraph with 
 const BLOCKS_PER_COLUMN = 16;
 export const HERO_BLOCK = 8; // blocks above the headline paragraph; Hero positions them by screen height, not by count
 
-export function buildPaper(field: string | null, fraction: number): Column[] {
+export function buildPaper(): Column[] {
   const random = seeded(2026);
-  const vocab = vocabularyFor(field);
-
-  // First pass: lay out every bar, remembering a flat index per bar so we can pick which ones decipher.
-  let flat = 0;
   const bars = (count: number, prefix: string): Token[] =>
-    Array.from({ length: count }, (_, i) => {
-      flat++;
-      return { id: `${prefix}-${i}`, kind: 'bar' as const, width: 18 + Math.floor(random() * 96), text: '' };
-    });
+    Array.from({ length: count }, (_, i) => ({ id: `${prefix}-${i}`, width: 18 + Math.floor(random() * 96) }));
 
-  const columns: Column[] = Array.from({ length: COLUMNS }, (_, c) => {
+  return Array.from({ length: COLUMNS }, (_, c) => {
     const blocks: Block[] = [];
     for (let b = 0; b < BLOCKS_PER_COLUMN; b++) {
       const id = `c${c}-b${b}`;
@@ -45,27 +37,4 @@ export function buildPaper(field: string | null, fraction: number): Column[] {
     }
     return { id: `col-${c}`, blocks };
   });
-
-  // Second pass: pick bars to decipher with a seeded Fisher-Yates shuffle (identical on server and browser).
-  const order = Array.from({ length: flat }, (_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  const revealCount = Math.floor(fraction * Math.min(vocab.length * 4, flat));
-  const revealed = new Set(order.slice(0, revealCount));
-  let index = 0;
-  let vocabIndex = 0;
-  const decide = (tokens: Token[]) => tokens.forEach((token, i) => {
-    if (revealed.has(index++)) {
-      tokens[i] = { ...token, kind: 'word', text: vocab[vocabIndex++ % vocab.length] };
-    }
-  });
-  for (const column of columns) {
-    for (const block of column.blocks) {
-      if (block.kind === 'paragraph' || block.kind === 'heading') decide(block.tokens);
-      else if (block.kind === 'hero') { decide(block.before); decide(block.afterTitle); decide(block.afterTagline); decide(block.lead); decide(block.afterButton); }
-    }
-  }
-  return columns;
 }
