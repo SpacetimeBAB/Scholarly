@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { settleBatches } from '../src/lib/recommendations/batches';
-import { authorNameKey, topicFilterForInterest } from '../src/lib/recommendations/matching';
+import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendations/matching';
 import { openAlexFailureResponse } from '../src/lib/openalex/client';
 import { checkRateLimit } from '../src/lib/rate-limit';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
@@ -79,12 +79,17 @@ test('a weighted rate limit refuses what does not fit without using it up', () =
   expect(checkRateLimit(key, 10, 60_000, 2)).toBe(true);
 });
 
-test('different people with accented or non-Latin names are not merged', () => {
-  const key = (name: string) => authorNameKey(name, 'I1');
-  expect(key('José Peña')).not.toBe(key('Jorge Acuña'));
-  expect(key('王伟')).not.toBe(key('李娜'));
-  expect(key('Иван Петров')).not.toBe(key('Анна Смирнова'));
-  expect(key('Jürgen Müller')).toBe(key('J. Muller'));
+test('only records that look like the same person are merged', () => {
+  const same = (...names: string[]) => new Set(authorMergeKeys(names.map((name) => ({ name, institutionId: 'I1' })))).size === 1;
+  expect(same('José Peña', 'Jorge Acuña')).toBe(false);
+  expect(same('王伟', '李娜')).toBe(false);
+  expect(same('Иван Петров', 'Анна Смирнова')).toBe(false);
+  expect(same('Wei Wang', 'Wen Wang')).toBe(false);
+  expect(same('Jürgen Müller', 'J. Muller')).toBe(true);
+  expect(same('Wei Wang', 'W. Wang', 'Wei Q. Wang')).toBe(true);
+  // An initial that fits two people joins neither of them.
+  const [wei, wen, w] = authorMergeKeys(['Wei Wang', 'Wen Wang', 'W. Wang'].map((name) => ({ name, institutionId: 'I1' })));
+  expect(new Set([wei, wen, w]).size).toBe(3);
 });
 
 test('tileWarning ignores a lost tile but reports a map that cannot load', () => {
