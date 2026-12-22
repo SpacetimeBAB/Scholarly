@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
-import { interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
+import { authorMergeKeys, interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
 import type { ResolvedLocation } from '../../../lib/recommendations/location';
@@ -85,12 +85,7 @@ function institutionForAuthor(
     .sort((first, second) => second.works_count - first.works_count)[0] ?? null;
 }
 
-function authorNameKey(name: string, institutionId: string): string {
-  const parts = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  return `${institutionId}:${parts.at(-1) ?? ''}:${parts[0]?.[0] ?? ''}`;
-}
-
-// Fetches recent works from the nearby institutions (up to two pages)
+// Fetches recent works from the nearby institutions (two pages of 100, asked for together)
 async function fetchWorks(
   query: string,
   selectedInstitutions: IndexedInstitution[],
@@ -104,7 +99,6 @@ async function fetchWorks(
     `from_publication_date:${currentYear - 5}-01-01`,
   ];
   if (topicFilter) filterParts.push(topicFilter);
-  const works: OpenAlexWork[] = [];
   const getPage = async (page: number) => {
     const worksResponse = await fetchOpenAlex('works', 'works', {
       ...(topicFilter ? {} : { search: query }),
@@ -117,10 +111,9 @@ async function fetchWorks(
     const worksPayload = await worksResponse.json() as { results?: OpenAlexWork[] };
     return worksPayload.results ?? [];
   };
-  const firstPage = await getPage(1);
-  works.push(...firstPage);
-  if (firstPage.length === 100) works.push(...await getPage(2));
-  return { results: works };
+  // Both at once saves a round trip; page 2 is just empty when page 1 already held everything.
+  const pages = await Promise.all([getPage(1), getPage(2)]);
+  return { results: pages.flat() };
 }
 
 // Builds researcher candidates from works, then checks each one's current affiliation
@@ -197,8 +190,10 @@ async function deriveRecommendations(
     interestHits: number;
     sourceWorks: number;
   }>();
-  for (const input of rawAuthorInputs.values()) {
-    const key = authorNameKey(input.authorName, input.institution.id);
+  const inputs = [...rawAuthorInputs.values()];
+  const mergeKeys = authorMergeKeys(inputs.map((input) => ({ name: input.authorName, institutionId: input.institution.id })));
+  for (const [index, input] of inputs.entries()) {
+    const key = mergeKeys[index];
     const existing = authorInputs.get(key);
     if (existing) {
       existing.authorIds.push(...input.authorIds);
@@ -307,7 +302,8 @@ async function deriveRecommendations(
     authorBatchSucceeded,
     openAlexCalls: openAlexCallCount - callsBefore,
     afterFilters: candidates.size,
-    payloadBytes: Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
+    // Only the local debug report reads this; measuring it means re-serialising megabytes.
+    payloadBytes: process.env.NODE_ENV === 'production' ? 0 : Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
     resolvedTopics: [],
   };
 }
@@ -418,8 +414,14 @@ export async function POST(request: NextRequest) {
   }
 
   const storedGeohash = userLocation.geohash;
+  const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
+  const requestedTopic = rawTopic ? normalizeTopic(rawTopic) : '';
+  if (body.topic !== undefined && (rawTopic.length < 2 || rawTopic.length > 100 || requestedTopic.length < 2)) {
+    return NextResponse.json({ error: 'Topic must be between 2 and 100 characters.' }, { status: 400 });
+  }
+  // The saved interest is only needed when no topic was sent, so most searches skip this database read.
   // Logged-out (local-only) callers have no profile row: their interest arrives as `topic` and nothing is persisted.
-  const { data: profile } = user ? await supabase
+  const { data: profile } = user && !requestedTopic ? await supabase
     .from('profiles')
     .select('custom_interest, active_interest_id, research_interests:active_interest_id(slug)')
     .eq('id', user.id)
@@ -428,12 +430,6 @@ export async function POST(request: NextRequest) {
 
   const joinedInterest = Array.isArray(profile?.research_interests) ? profile.research_interests[0] : profile?.research_interests;
   const presetSlug: string | null = joinedInterest?.slug ?? null;
-
-  const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
-  const requestedTopic = rawTopic ? normalizeTopic(rawTopic) : '';
-  if (body.topic !== undefined && (rawTopic.length < 2 || rawTopic.length > 100 || requestedTopic.length < 2)) {
-    return NextResponse.json({ error: 'Topic must be between 2 and 100 characters.' }, { status: 400 });
-  }
   const customInterest = (requestedTopic || profile?.custom_interest) ?? null;
   const query = customInterest || presetSlug?.replaceAll('-', ' ') || 'research';
   const currentYear = new Date().getUTCFullYear();
@@ -447,7 +443,7 @@ export async function POST(request: NextRequest) {
     }
   }
   const interestProfile = {
-    presetSlug: requestedTopic ? null : presetSlug,
+    presetSlug,
     customInterest,
     ...(resolvedTopics.length ? { resolvedTopicIds: resolvedTopics.map((topic) => topic.id) } : {}),
   };

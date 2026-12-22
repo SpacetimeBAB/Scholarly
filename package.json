@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:institutions": "node scripts/build-institutions.mjs",
-    "build:places": "node scripts/build-places.mjs",
+    "build:places": "node scripts/build-places.mjs && node scripts/build-world-places.mjs",
     "start": "next start",
     "lint": "eslint",
     "test:e2e": "playwright test",
