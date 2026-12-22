@@ -2,8 +2,8 @@ const requests = new Map<string, { count: number; resetAt: number }>();
 
 const MAX_KEYS = 5_000;
 
-// Allows `limit` calls per key per window (kept in this server instance's memory)
-export function checkRateLimit(key: string, limit = 30, windowMs = 60_000): boolean {
+// Allows `limit` calls (or `cost` units) per key per window (kept in this server instance's memory)
+export function checkRateLimit(key: string, limit = 30, windowMs = 60_000, cost = 1): boolean {
   const now = Date.now();
   // Drop expired windows once the map grows large, so one-off visitors don't pile up
   if (requests.size >= MAX_KEYS) {
@@ -11,10 +11,10 @@ export function checkRateLimit(key: string, limit = 30, windowMs = 60_000): bool
   }
   const current = requests.get(key);
   if (!current || current.resetAt <= now) {
-    requests.set(key, { count: 1, resetAt: now + windowMs });
+    requests.set(key, { count: cost, resetAt: now + windowMs });
     return true;
   }
-  if (current.count >= limit) return false;
-  current.count += 1;
+  if (current.count + cost > limit) return false;
+  current.count += cost;
   return true;
 }

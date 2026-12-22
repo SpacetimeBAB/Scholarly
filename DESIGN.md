@@ -25,11 +25,12 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 | `--ink` | `#141414` | main text |
 | `--ink-soft` | `#5c5c66` | secondary text |
 | `--hairline` | `rgba(20,20,20,.10)` | dividers, panel edges |
-| `--highlight` | `#9aa0f7` | periwinkle: nav highlight, selected chips |
+| `--highlight` | `#9aa0f7` | periwinkle: selected chips |
 | `--highlight-soft` | `rgba(154,160,247,.28)` | hover wash |
 | `--blue` | `#3052d6` | links, focus ring, Log in |
 | `--cobalt` | `#2a4fb8` | headlines, primary buttons |
 | `--cobalt-deep` | `#1f3478` | tagline, primary hover |
+| `--select-tint` | `rgba(48,82,214,.08)` | selected list row (with a 3px `--cobalt` left bar) |
 | `--redact` | `#dcdee4` | redaction bars, skeletons |
 | `--error` | `#b3261e` | errors |
 | `--glass` | `rgba(255,255,255,.72)` | pill nav glass (modals use .97 white with blur, so nothing behind shows through) |
@@ -41,8 +42,8 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 - Touch targets at least 40px tall (44 for primary actions).
 
 ## Pill nav rules
-- One floating frosted pill, `--glass`, 1px hairline, 4px inner padding, centered at the top. Links: padding `8px 20px` (`8px 12px` under 640px), 15px, weight 500, `--ink-soft`, current is `--ink`.
-- **One highlight (`--highlight`) slides** between links without a page reload. Hover does not move it and never scrambles text.
+- One floating frosted pill, `--glass`, 1px hairline, 4px inner padding, centered at the top. Links: padding `8px 20px` (`8px 12px` under 640px), 15px, weight 500, `--ink-soft`, current is `--cobalt`.
+- **One highlight (`--select-tint`, current label `--cobalt`) slides** between links without a page reload. Hover does not move it and never scrambles text.
 - **Public pill:** Home / About / Research. Always visible on public pages.
 - **App pill (target, Step 3):** Dashboard / Researchers / Papers, always visible at top center inside the app. The top-left logo (hover, focus or tap) slides out a second small pill, Home / About / Research with Research highlighted, beside the logo. It never hides or replaces the main pill. Words scramble once as it opens.
 - Top-right pill: "Log in" or "Sign out", blue outline, 14px, weight 600.

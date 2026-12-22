@@ -25,6 +25,7 @@ export type Work = {
   doi?: string | null;
   abstract_inverted_index?: Record<string, number[]>;
   primary_topic?: { display_name?: string };
+  topics?: Array<{ display_name?: string; subfield?: { display_name?: string } }>;
   cited_by_count?: number;
   authorships?: Array<{ author?: { display_name?: string } }>;
 };

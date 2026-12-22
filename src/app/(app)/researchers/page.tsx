@@ -1,5 +1,7 @@
-import NotBuilt from '../../../ui/NotBuilt';
+import ResearchersClient from '../../../features/researchers/ResearchersClient';
+
+export const metadata = { title: 'Researchers · Scholarly' };
 
 export default function Page() {
-  return <NotBuilt title="Researchers" screen="Screen 3" />;
+  return <ResearchersClient />;
 }

@@ -9,12 +9,18 @@ import { resolvePlaceId } from '../../../lib/places';
 import { nearestPlaceLabel } from '../../../lib/places';
 import { debugEnabled, fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
 import { isAllowedOrigin, isValidGeohash, requireApiAccess, requireApiUser } from '../../../lib/api/guard';
+import { checkRateLimit } from '../../../lib/rate-limit';
+import { settleBatches } from '../../../lib/recommendations/batches';
 import { createRequestTiming } from '../../../lib/api/timing';
 
 export const maxDuration = 30;
 
 const MAX_RADIUS_KM = 500;
-const MAX_INSTITUTIONS = 50;
+const MAX_INSTITUTIONS = 50; // one search batch
+const MAX_BATCHES = 8; // with coverAll: up to 400 institutions, enough for the densest 300-mile circle
+const BATCH_CONCURRENCY = 4; // more at once trips OpenAlex's per-second limit
+const BATCH_BUDGET_MS = 24_000; // answer with what has loaded before maxDuration cuts the request off
+const WIDE_BATCHES_PER_MINUTE = 60; // per student or signed-out IP
 const MAX_AUTHORS = 100;
 const MAX_AUTHORS_PER_WORK = 30;
 
@@ -356,7 +362,7 @@ export async function POST(request: NextRequest) {
   const auth = await requireApiAccess('recommendations');
   timing.mark('auth');
   if (auth.response) return auth.response;
-  const { supabase, user } = auth;
+  const { supabase, user, caller } = auth;
   if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403 });
   let body: {
     geohash?: string;
@@ -366,6 +372,7 @@ export async function POST(request: NextRequest) {
     radiusKm?: number;
     consent?: boolean;
     persist?: boolean;
+    coverAll?: boolean;
     topic?: string;
   };
   try {
@@ -454,8 +461,16 @@ export async function POST(request: NextRequest) {
     .sort((first, second) => first.institution.works_count === second.institution.works_count
       ? first.distanceKm - second.distanceKm
       : second.institution.works_count - first.institution.works_count)
-    .slice(0, MAX_INSTITUTIONS)
+    .slice(0, body.coverAll === true ? MAX_INSTITUTIONS * MAX_BATCHES : MAX_INSTITUTIONS)
     .map(({ institution }) => institution);
+  // The map asks for the whole circle, so it is searched in batches; the first is the same one the Dashboard uses.
+  const batches = Array.from({ length: Math.ceil(selectedInstitutions.length / MAX_INSTITUTIONS) },
+    (_, i) => selectedInstitutions.slice(i * MAX_INSTITUTIONS, (i + 1) * MAX_INSTITUTIONS));
+
+  // A wide search costs many OpenAlex calls, so it is also limited by how many batches it needs.
+  if (batches.length > 1 && !checkRateLimit(`api:recommendations-wide:${caller}`, WIDE_BATCHES_PER_MINUTE, 60_000, batches.length)) {
+    return NextResponse.json({ error: 'Too many wide searches. Wait a minute, then try again.' }, { status: 429 });
+  }
 
   if (selectedInstitutions.length === 0) {
     const response = {
@@ -477,34 +492,43 @@ export async function POST(request: NextRequest) {
     return timing.finish(NextResponse.json(response));
   }
 
-  let derived: DerivedRecommendations;
-  try {
-    derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, interestProfile);
-    timing.mark('openalex');
-  } catch (error) {
-    if (error instanceof OpenAlexError && error.kind === 'rate_limited') {
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } });
-    }
-    if (!(error instanceof AuthorBatchError)) {
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
-    }
+  // Loads one batch; if only the affiliation check fails it retries without it (never cached).
+  const loadBatch = async (batch: IndexedInstitution[]) => {
     try {
-      derived = await deriveRecommendations(query, selectedInstitutions, currentYear, interestProfile, true);
-    } catch (retryError) {
-      if (retryError instanceof OpenAlexError && retryError.kind === 'rate_limited') {
-        return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } });
-      }
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
+      return await getDerivedRecommendations(query, batch, currentYear, interestProfile);
+    } catch (error) {
+      if (!(error instanceof AuthorBatchError)) throw error;
+      return deriveRecommendations(query, batch, currentYear, interestProfile, true);
     }
+  };
+  // Every batch counts: whatever loads is shown, and the reply says it is partial if any batch did not.
+  const settled = await settleBatches(batches, loadBatch, BATCH_CONCURRENCY, BATCH_BUDGET_MS);
+  timing.mark('openalex');
+  const loaded = settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  if (loaded.length === 0) {
+    const limited = settled.some((result) => result.status === 'rejected' && result.reason instanceof OpenAlexError && result.reason.kind === 'rate_limited');
+    return limited
+      ? NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } })
+      : NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
+  }
+  const derived: DerivedRecommendations = loaded[0];
+  const partial = loaded.length < batches.length;
+  // True when the affiliation check could not run, so the student is told these are unconfirmed.
+  const unverified = loaded.some((batch) => !batch.authorBatchSucceeded);
+  // An author seen in two batches is kept once.
+  const candidates = new Map<string, RecommendationCandidate>();
+  for (const batch of loaded) {
+    for (const candidate of batch.candidates) if (!candidates.has(candidate.id)) candidates.set(candidate.id, candidate);
   }
 
-  const recommendations = rankRecommendations(
-    derived.candidates,
+  const ranked = rankRecommendations(
+    [...candidates.values()],
     interestProfile,
     userLocation,
     distanceInKilometers,
     radiusKm,
-  ).slice(0, 20);
+  );
+  const recommendations = body.coverAll === true ? ranked : ranked.slice(0, 20);
 
   const { error: updateError } = body.persist === true && user ? await supabase
     .from('profiles')
@@ -520,8 +544,10 @@ export async function POST(request: NextRequest) {
   const response = {
     location: { geohash: storedGeohash, label: userLocation.label, source: userLocation.source },
     radiusKm,
-    candidateCount: derived.candidates.length,
+    candidateCount: candidates.size,
     recommendations,
+    ...(partial ? { partial } : {}),
+    ...(unverified ? { unverified } : {}),
   };
   if (debugEnabled(request.nextUrl.searchParams.get('debug'))) {
     return timing.finish(NextResponse.json({ ...response, report: {
