@@ -53,6 +53,7 @@ export default function ResearchersClient() {
     onShowMore: () => setPaging({ key: pageKey, shown: shown + PAGE_SIZE }),
     refreshing: state.refreshing || radius !== searchRadius,
     error: state.error,
+    partial: state.partial,
     onRetry: retry,
   };
 

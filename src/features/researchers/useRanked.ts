@@ -7,8 +7,8 @@ import { updatePreferences, type Interest, type StoredLocation } from '../../sto
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 
 export type Source = { placeId: string } | { latitude: number; longitude: number };
-export type RankedState = { status: 'idle' | 'loading' | 'ready' | 'error'; results: ResearcherSummary[]; error: string | null; refreshing: boolean };
-type Done = { key: string; interestId: string; results: ResearcherSummary[]; error: string | null };
+export type RankedState = { status: 'idle' | 'loading' | 'ready' | 'error'; results: ResearcherSummary[]; error: string | null; refreshing: boolean; partial?: boolean };
+type Done = { key: string; interestId: string; results: ResearcherSummary[]; error: string | null; partial?: boolean };
 
 export function useRanked(interest: Interest | null, location: StoredLocation | null, spot: string | null, radiusKm: number) {
   const [source, setSource] = useState<Source | null>(null); // a place being resolved right now (never stored)
@@ -29,15 +29,15 @@ export function useRanked(interest: Interest | null, location: StoredLocation | 
       const where = source ?? { geohash: origin };
       const response = await fetch('/api/recommendations', {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ consent: true, radiusKm, topic: interest.label, ...where }),
+        body: JSON.stringify({ consent: true, coverAll: true, radiusKm, topic: interest.label, ...where }),
       });
-      const data = await response.json() as { recommendations?: ResearcherSummary[]; location?: StoredLocation; error?: string };
+      const data = await response.json() as { recommendations?: ResearcherSummary[]; location?: StoredLocation; error?: string; partial?: boolean };
       if (!response.ok) throw new Error(data.error ?? 'Could not load researchers.');
       const results = data.recommendations ?? [];
       const resolved = source && data.location ? { geohash: data.location.geohash, label: data.location.label } : null;
       const doneKey = `${interest.id}@${resolved?.geohash ?? origin}@${radiusKm}`;
-      cache.current.set(doneKey, results);
-      setDone({ key: doneKey, interestId: interest.id, results, error: null });
+      if (!data.partial) cache.current.set(doneKey, results); // a partial answer is asked for again next time
+      setDone({ key: doneKey, interestId: interest.id, results, error: null, partial: data.partial });
       if (source) { if (resolved) updatePreferences((p) => ({ ...p, location: resolved })); setSource(null); }
     })().catch((e: unknown) => {
       if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -53,7 +53,7 @@ export function useRanked(interest: Interest | null, location: StoredLocation | 
   const state: RankedState = !wanted ? { status: 'idle', results: [], error: null, refreshing: false }
     : done?.key === key && source === null ? (done.error
       ? { status: 'error', results: [], error: done.error, refreshing: false }
-      : { status: 'ready', results: done.results, error: null, refreshing: false })
+      : { status: 'ready', results: done.results, error: null, refreshing: false, partial: done.partial })
     : same ? { status: 'ready', results: same.results, error: null, refreshing: true }
     : { status: 'loading', results: [], error: null, refreshing: false };
   return { state, resolve: setSource, retry: () => { setDone(null); setAttempt((a) => a + 1); } };

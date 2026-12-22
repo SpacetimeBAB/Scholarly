@@ -14,11 +14,12 @@ export type ListProps = {
   shown: number;
   onShowMore: () => void;
   refreshing: boolean;
+  partial?: boolean; // some universities could not be loaded
   error: string | null;
   onRetry: () => void;
 };
 
-export default function ResearcherList({ researchers, selectedId, onSelect, radius, onRadius, shown, onShowMore, refreshing, error, onRetry, heading }: ListProps & { heading?: React.ReactNode }) {
+export default function ResearcherList({ researchers, selectedId, onSelect, radius, onRadius, shown, onShowMore, refreshing, partial, error, onRetry, heading }: ListProps & { heading?: React.ReactNode }) {
   return (
     <div className={styles.listCol}>
       <p className={styles.label}>{heading ?? 'Best match first, distance included'}</p>
@@ -27,7 +28,7 @@ export default function ResearcherList({ researchers, selectedId, onSelect, radi
         <span className={styles.sliderText}>Within {radius} miles</span>
         <input type="range" min={MIN_MILES} max={MAX_MILES} step={10} value={radius} onChange={(e) => onRadius(Number(e.target.value))} aria-valuetext={`${radius} miles`} />
       </label>
-      <p className={styles.status} role="status">{refreshing ? 'Updating…' : ''}</p>
+      <p className={styles.status} role="status">{refreshing ? 'Updating…' : partial ? 'Some universities could not be loaded.' : ''}</p>
       {error && <p role="alert" className={styles.error}>{error} <button type="button" className={styles.linkButton} onClick={onRetry}>Try again</button></p>}
       {!error && !refreshing && researchers.length === 0 && <p className={styles.muted}>No researchers within {radius} miles. Try a wider distance or a broader research area.</p>}
       <ul className={styles.list} aria-busy={refreshing}>
