@@ -1,0 +1,40 @@
+import { test, expect } from '@playwright/test';
+import { escapeLatex, toLatex } from '../src/features/profile/latex';
+import { emptyProfile, hasContactDetails, missingForPublish, publish, readFigures, readProfile, signature, type Profile } from '../src/storage/profile';
+
+const memory = (value?: string) => ({ getItem: () => value ?? null, setItem: () => {} });
+const filled = (): Profile => ({ ...emptyProfile(), field: 'Physics', name: 'Ada', goal: 'dark energy', abstract: 'I like the sky.' });
+
+test('corrupt or malformed storage falls back to an empty paper', () => {
+  expect(readProfile(memory('{nope'))).toEqual(emptyProfile());
+  expect(readProfile(memory('{"skills":[1,"Python"],"projects":[null]}'))).toMatchObject({ skills: ['Python'], projects: [] });
+  expect(readFigures(memory('[{"id":"a","image":"https://example.com/x.png"}]'))).toEqual([]);
+});
+
+test('publishing needs the title blanks and an abstract', () => {
+  expect(missingForPublish(emptyProfile())).toEqual(['field', 'name', 'goal', 'abstract']);
+  expect(missingForPublish(filled())).toEqual([]);
+});
+
+test('each publish is a new version and edits afterwards are noticed', () => {
+  const first = publish(filled(), [], new Date('2026-01-01'));
+  expect(first.published).toMatchObject({ version: 1 });
+  expect(first.published?.signature).toBe(signature(first, []));
+  expect(signature({ ...first, goal: 'black holes' }, [])).not.toBe(first.published?.signature);
+  const second = publish(first, [], new Date('2026-02-01'));
+  expect(second.published).toMatchObject({ version: 2, firstAt: first.published?.at });
+});
+
+test('emails and phone numbers are caught, ordinary numbers are not', () => {
+  expect(hasContactDetails({ ...filled(), abstract: 'write me at ada@example.com' }, [])).toBe(true);
+  expect(hasContactDetails({ ...filled(), abstract: 'call (555) 123-4567' }, [])).toBe(true);
+  expect(hasContactDetails({ ...filled(), abstract: 'arXiv:2401.01234, DOI 10.1103/PhysRevD.108.043520, class of 2027' }, [])).toBe(false);
+});
+
+test('LaTeX export escapes special characters', () => {
+  expect(escapeLatex('50% & $x_1$ \\ {a}')).toBe('50\\% \\& \\$x\\_1\\$ \\textbackslash{} \\{a\\}');
+  const tex = toLatex({ ...filled(), skills: ['C#'] }, []);
+  expect(tex).toContain('\\title{Aspiring Physics Researcher: Ada researches dark energy}');
+  expect(tex).toContain('C\\#');
+  expect(tex).not.toContain('itemize');
+});

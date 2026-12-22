@@ -7,7 +7,7 @@
   justify-content: space-between;
   pointer-events: none; /* only the controls themselves catch the mouse */
 }
-.logo, .account, .pill { pointer-events: auto; }
+.logo, .account, .profile, .pill { pointer-events: auto; }
 
 .logo {
   display: inline-flex;
@@ -63,6 +63,11 @@
   text-decoration: none;
   cursor: pointer;
 }
+
+.right { display: flex; align-items: center; gap: 8px; }
+.profile { padding: 8px 14px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); color: var(--ink-soft); font-size: 14px; font-weight: 500; text-decoration: none; }
+.profile:hover { color: var(--ink); }
+.profile[aria-current="page"] { background: var(--select-tint); color: var(--cobalt); }
 
 .center { left: 50%; transform: translateX(-50%); }
 

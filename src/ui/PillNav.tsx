@@ -113,9 +113,13 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
         </>
       )}
       {variant === 'app' && (
-        signedIn
-          ? <button type="button" className={styles.account} onClick={() => void signOut()}>Sign out</button>
-          : <Link href="/login" className={styles.account}>Log in</Link>
+        <div className={styles.right}>
+          {/* Opens the student's profile paper */}
+          <Link href="/profile" className={styles.profile} aria-current={pathname === '/profile' ? 'page' : undefined}>Profile</Link>
+          {signedIn
+            ? <button type="button" className={styles.account} onClick={() => void signOut()}>Sign out</button>
+            : <Link href="/login" className={styles.account}>Log in</Link>}
+        </div>
       )}
     </header>
   );
