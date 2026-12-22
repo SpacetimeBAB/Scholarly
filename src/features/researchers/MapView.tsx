@@ -1,92 +1,155 @@
 'use client';
 
-// MapView: researchers on the left, a MapLibre/MapTiler map of their universities on the right.
-// Clicking a university pin lists its researchers; clicking a researcher shows how far their university is.
+// MapView: the shared list on the left, a MapLibre/MapTiler map on the right with the search circle and university pins.
+// Pin click filters the list to that university; "Search this area" and right-click move the search without saving it.
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
-import { setWorkerUrl, type Map as MapLibreMap, type Marker } from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { decodeGeohash } from '../../lib/recommendations/geohash';
-import type { ResearcherSummary } from '../../lib/recommendations/types';
-import type { StoredLocation } from '../../storage/preferences';
-import { groupByUniversity, miles } from './helpers';
+import { setWorkerUrl, type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../lib/recommendations/geohash';
+import { circleRing, groupByUniversity, kmFromMiles } from './helpers';
+import ResearcherList, { type ListProps } from './ResearcherList';
 import styles from './Researchers.module.css';
 
 setWorkerUrl('/maplibre/maplibre-gl-worker.mjs'); // worker file copied to public/ by `postinstall`
 const STYLE = process.env.NEXT_PUBLIC_MAP_STYLE?.trim() || 'streets-v2';
+const COLOR = { cobalt: '#2a4fb8', highlight: '#9aa0f7', blue: '#3052d6', white: '#ffffff' }; // map paint cannot read CSS tokens
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export default function MapView({ researchers, location, selectedId, onSelect }: {
-  researchers: ResearcherSummary[]; location: StoredLocation; selectedId: string | null; onSelect: (id: string) => void;
-}) {
+type Props = ListProps & {
+  origin: string; // geohash the search is centred on
+  customSpot: boolean;
+  onSearchAt: (geohash: string) => void;
+  onBackToMyArea: () => void;
+  focusId: string | null; // university to centre on (from "Open in Map")
+};
+
+export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea, focusId, ...list }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const markers = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const [uniId, setUniId] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
-  const groups = useMemo(() => groupByUniversity(researchers), [researchers]);
-  const shown = uniId ? groups.find((g) => g.id === uniId)?.researchers ?? [] : researchers;
+  const [filterId, setFilterId] = useState<string | null>(null); // set only by clicking a pin
+  const [moved, setMoved] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; geohash: string } | null>(null);
+  const groups = useMemo(() => groupByUniversity(list.researchers), [list.researchers]);
+  const filtered = groups.find((g) => g.id === filterId);
   const key = process.env.NEXT_PUBLIC_MAPTILER_KEY;
   const problem = key ? mapError : 'The map needs a MapTiler key, which is not set up yet. The list still works.';
+  const centre = useMemo(() => decodeGeohash(origin), [origin]);
+  const radiusKm = kmFromMiles(list.radius);
+  const live = useRef({ centre, radiusKm });
+  useEffect(() => { live.current = { centre, radiusKm }; }, [centre, radiusKm]);
 
-  // Builds the map once, with a dot for the student's coarse area and one pin per university.
+  // Fits the whole search circle in view.
+  const fitCircle = useCallback(() => {
+    const ring = circleRing(live.current.centre.latitude, live.current.centre.longitude, live.current.radiusKm);
+    const bounds = ring.reduce((b, point) => b.extend(point), new maplibregl.LngLatBounds(ring[0], ring[0]));
+    mapRef.current?.fitBounds(bounds, { padding: 48, duration: still() ? 0 : 500 });
+  }, []);
+
+  // Creates the map once with its empty layers; later changes only swap the data.
   useEffect(() => {
     const el = container.current;
-    if (!el) return;
-    if (!key) return;
-    const home = decodeGeohash(location.geohash);
-    const map = new maplibregl.Map({ container: el, style: `https://api.maptiler.com/maps/${STYLE}/style.json?key=${key}`, center: [home.longitude, home.latitude], zoom: 8, dragRotate: false });
+    if (!el || !key) return;
+    const { centre: c } = live.current;
+    const map = new maplibregl.Map({ container: el, style: `https://api.maptiler.com/maps/${STYLE}/style.json?key=${key}`, center: [c.longitude, c.latitude], zoom: 7, dragRotate: false, pitchWithRotate: false });
     mapRef.current = map;
+    if (process.env.NODE_ENV !== 'production') (window as Window & { __map?: MapLibreMap }).__map = map;
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('error', () => setMapError('Map tiles could not be loaded. The list still works.'));
+    map.on('load', () => {
+      const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+      map.addSource('circle', { type: 'geojson', data: empty });
+      map.addSource('you', { type: 'geojson', data: empty });
+      map.addSource('universities', { type: 'geojson', data: empty });
+      map.addLayer({ id: 'circle-fill', type: 'fill', source: 'circle', paint: { 'fill-color': COLOR.highlight, 'fill-opacity': 0.14 } });
+      map.addLayer({ id: 'circle-line', type: 'line', source: 'circle', paint: { 'line-color': COLOR.cobalt, 'line-width': 1.5 } });
+      map.addLayer({ id: 'you', type: 'circle', source: 'you', paint: { 'circle-color': COLOR.blue, 'circle-radius': 6, 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 2 } });
+      map.addLayer({ id: 'pins', type: 'circle', source: 'universities', paint: { 'circle-color': ['case', ['get', 'on'], COLOR.highlight, COLOR.cobalt], 'circle-radius': ['case', ['get', 'on'], 17, 14], 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 2 } });
+      // Count labels use whichever font the chosen map style already loads.
+      const font = map.getStyle().layers.map((l) => (l.layout as Record<string, unknown> | undefined)?.['text-font']).find(Array.isArray) as string[] | undefined;
+      map.addLayer({ id: 'pin-counts', type: 'symbol', source: 'universities', layout: { 'text-field': ['get', 'count'], 'text-size': 13, 'text-allow-overlap': true, ...(font ? { 'text-font': font } : {}) }, paint: { 'text-color': COLOR.white } });
+      map.on('click', 'pins', (event) => {
+        const id = event.features?.[0]?.properties?.id as string | undefined;
+        if (id) setFilterId((cur) => (cur === id ? null : id));
+      });
+      map.on('mouseenter', 'pins', () => { map.getCanvas().style.cursor = 'pointer'; });
+      map.on('mouseleave', 'pins', () => { map.getCanvas().style.cursor = ''; });
+      setReady(true);
+    });
+    // Offer "Search this area" once the view has moved more than a quarter of the radius from the search point.
+    map.on('moveend', (event) => {
+      if (!event.originalEvent) return; // ignore moves the app made itself
+      const view = map.getCenter();
+      setMoved(distanceInKilometers(live.current.centre, { latitude: view.lat, longitude: view.lng }) > live.current.radiusKm * 0.25);
+    });
+    map.on('movestart', () => setMenu(null));
+    // Right-click: offer to search from that point (only a coarse geohash leaves this handler).
+    map.on('contextmenu', (event) => setMenu({ x: event.point.x, y: event.point.y, geohash: encodeGeohash(event.lngLat.lat, event.lngLat.lng, 5) }));
+    map.on('click', () => setMenu(null));
+    return () => { map.remove(); mapRef.current = null; };
+  }, [key]);
 
-    const created: Marker[] = [];
-    const youDot = document.createElement('div');
-    youDot.className = styles.you; youDot.title = `Near ${location.label}`;
-    created.push(new maplibregl.Marker({ element: youDot }).setLngLat([home.longitude, home.latitude]).addTo(map));
-    const bounds = new maplibregl.LngLatBounds([home.longitude, home.latitude], [home.longitude, home.latitude]);
-    for (const g of groups) {
-      const pin = document.createElement('button');
-      pin.type = 'button'; pin.className = styles.pin; pin.textContent = String(g.researchers.length);
-      pin.setAttribute('aria-label', `${g.name}, ${g.researchers.length} researcher${g.researchers.length === 1 ? '' : 's'}`);
-      pin.addEventListener('click', () => setUniId((cur) => (cur === g.id ? null : g.id)));
-      markers.current.set(g.id, pin);
-      created.push(new maplibregl.Marker({ element: pin }).setLngLat([g.lng, g.lat]).addTo(map));
-      bounds.extend([g.lng, g.lat]);
-    }
-    if (groups.length > 0) map.fitBounds(bounds, { padding: 60, maxZoom: 11, duration: 0 });
-    const pins = markers.current;
-    return () => { created.forEach((m) => m.remove()); pins.clear(); map.remove(); mapRef.current = null; };
-  }, [groups, location, key]);
-
-  // Highlights the selected university's pin.
+  // Redraws the search circle and the centre dot as the slider or search point changes.
   useEffect(() => {
-    markers.current.forEach((pin, id) => pin.classList.toggle(styles.pinOn, id === uniId));
-  }, [uniId, groups]);
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    (map.getSource('circle') as GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circleRing(centre.latitude, centre.longitude, radiusKm)] } });
+    (map.getSource('you') as GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [centre.longitude, centre.latitude] } });
+    fitCircle();
+  }, [ready, centre, radiusKm, fitCircle]);
 
-  const uni = uniId ? groups.find((g) => g.id === uniId) : null;
+  // Updates the university pins (one per university, with its researcher count).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const selectedUni = list.researchers.find((r) => r.id === list.selectedId)?.institution.id ?? focusId;
+    (map.getSource('universities') as GeoJSONSource).setData({
+      type: 'FeatureCollection',
+      features: groups.map((g) => ({ type: 'Feature', properties: { id: g.id, count: String(g.researchers.length), on: g.id === filterId || g.id === selectedUni }, geometry: { type: 'Point', coordinates: [g.lng, g.lat] } })),
+    });
+  }, [ready, groups, filterId, focusId, list.researchers, list.selectedId]);
+
+  // Centres on the university chosen with "Open in Map".
+  useEffect(() => {
+    const target = groups.find((g) => g.id === focusId);
+    if (ready && target) mapRef.current?.flyTo({ center: [target.lng, target.lat], zoom: 11, duration: still() ? 0 : 600 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, focusId]);
+
+  // Escape closes the right-click menu.
+  useEffect(() => {
+    if (!menu) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [menu]);
+
+  const searchAt = (geohash: string) => { setMenu(null); setMoved(false); setFilterId(null); onSearchAt(geohash); };
+
   return (
-    <div className={styles.people}>
-      <div className={styles.listCol}>
-        <p className={styles.label}>{uni ? uni.name : 'Researchers'}{uni && <> <button type="button" className={styles.linkButton} onClick={() => setUniId(null)}>Show all</button></>}</p>
-        <ul className={styles.list}>
-          {shown.map((r) => {
-            const d = miles(r.distanceKm);
-            return (
-              <li key={r.id}>
-                <button type="button" className={styles.row_} aria-current={selectedId === r.id ? 'true' : undefined}
-                  onClick={() => { onSelect(r.id); setUniId(r.institution.id); mapRef.current?.flyTo({ center: [r.institution.lng, r.institution.lat], zoom: 11, duration: 600 }); }}>
-                  <span className={styles.rowName}>{r.name}</span>
-                  {d !== null && <span className={styles.distance}>{d} mi</span>}
-                  <span className={styles.rowUni}>{r.institution.name}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+    <div className={`${styles.people} ${styles.mapGrid}`}>
+      <ResearcherList
+        {...list}
+        researchers={filtered ? filtered.researchers : list.researchers}
+        heading={filtered && <>{filtered.name} <button type="button" className={styles.linkButton} onClick={() => setFilterId(null)}>Show all</button></>}
+        onSelect={(r) => { list.onSelect(r); mapRef.current?.flyTo({ center: [r.institution.lng, r.institution.lat], zoom: 11, duration: still() ? 0 : 600 }); }}
+      />
       <div className={styles.mapCol}>
         <div ref={container} className={styles.map} role="region" aria-label="Map of universities" />
+        {ready && (moved || customSpot) && (
+          <div className={styles.toolbar} role="toolbar" aria-label="Map search">
+            {moved && <button type="button" className={styles.primary} onClick={() => { const c = mapRef.current!.getCenter(); searchAt(encodeGeohash(c.lat, c.lng, 5)); }}>Search this area</button>}
+            {customSpot && <button type="button" className={styles.secondary} onClick={() => { setMoved(false); setFilterId(null); onBackToMyArea(); }}>Back to my area</button>}
+          </div>
+        )}
+        {menu && (
+          <div className={styles.contextMenu} role="menu" style={{ left: menu.x, top: menu.y }}>
+            <button type="button" role="menuitem" autoFocus onClick={() => searchAt(menu.geohash)}>Search from here</button>
+          </div>
+        )}
         {problem && <p role="alert" className={styles.mapNote}>{problem}</p>}
       </div>
     </div>

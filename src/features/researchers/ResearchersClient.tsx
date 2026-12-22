@@ -1,19 +1,21 @@
 'use client';
 
 // ResearchersClient: the Researchers screen. "Researching: ▾" and the People/Map switch on top, one white panel below.
+// Holds what both views share: distance, a temporary map spot, the selected researcher and how many rows are shown.
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ResearchingMenu from '../dashboard/ResearchingMenu';
 import dash from '../dashboard/Dashboard.module.css';
 import { updatePreferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
-import { miles } from './helpers';
+import { DEFAULT_MILES, PAGE_SIZE, kmFromMiles } from './helpers';
 import LocationPicker from './LocationPicker';
 import PeopleView from './PeopleView';
+import type { ListProps } from './ResearcherList';
 import ViewSwitch, { type View } from './ViewSwitch';
-import { RADIUS_KM, useRanked } from './useRanked';
+import { useRanked } from './useRanked';
 import styles from './Researchers.module.css';
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <p className={styles.pad} aria-busy="true">Loading map…</p> }); // MapLibre only loads on the client
@@ -23,34 +25,63 @@ export default function ResearchersClient() {
   const router = useRouter();
   const [view, setView] = useState<View>('people');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(null); // university opened from a profile
+  const [radius, setRadius] = useState(DEFAULT_MILES);
+  const [searchRadius, setSearchRadius] = useState(DEFAULT_MILES); // follows the slider once it rests
+  const [spot, setSpot] = useState<string | null>(null); // "Search this area" point; never saved
+  const [paging, setPaging] = useState({ key: '', shown: PAGE_SIZE });
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
-  const { state, resolve, retry } = useRanked(active, prefs.location);
+  const { state, resolve, retry } = useRanked(active, prefs.location, spot, kmFromMiles(searchRadius));
 
-  // Picks what the panel shows: no area, no place, loading, error, empty, or the results.
+  // Waits for the slider to rest before searching again.
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearchRadius(radius), 500);
+    return () => window.clearTimeout(timer);
+  }, [radius]);
+
+  // "Show more" starts over at five whenever the search changes.
+  const pageKey = `${active?.id}@${spot ?? prefs.location?.geohash}@${searchRadius}`;
+  const shown = paging.key === pageKey ? paging.shown : PAGE_SIZE;
+
+  const list: ListProps = {
+    researchers: state.results,
+    selectedId,
+    onSelect: (r) => { setSelectedId(r.id); setFocusId(null); },
+    radius,
+    onRadius: setRadius,
+    shown,
+    onShowMore: () => setPaging({ key: pageKey, shown: shown + PAGE_SIZE }),
+    refreshing: state.refreshing || radius !== searchRadius,
+    error: state.error,
+    onRetry: retry,
+  };
+
+  // Picks what the panel shows: no area, no place, first load, or the two views (which handle empty and error).
   let body: React.ReactNode;
   if (!active) {
     body = <div className={styles.pad}><p className={styles.muted}>Choose a research area on the <Link className={styles.linkButton} href="/dashboard">Dashboard</Link> first, then come back to see researchers near you.</p></div>;
   } else if (!prefs.location && state.status !== 'loading') {
-    body = <div className={styles.pad}><LocationPicker busy={false} onPick={resolve} /></div>;
+    body = <div className={styles.pad}>{state.error && <p role="alert" className={styles.error}>{state.error}</p>}<LocationPicker busy={false} onPick={resolve} /></div>;
   } else if (state.status === 'loading' || state.status === 'idle') {
     body = <ul className={`${styles.pad} ${styles.list}`} aria-busy="true" aria-label="Loading researchers">{[0, 1, 2, 3, 4].map((n) => <li key={n} className={styles.skeleton} />)}</ul>;
-  } else if (state.status === 'error') {
-    body = <div className={styles.pad}><p role="alert" className={styles.error}>{state.error}</p><button type="button" className={styles.secondary} onClick={retry}>Try again</button></div>;
-  } else if (state.results.length === 0) {
-    body = <div className={styles.pad}><p className={styles.muted}>No researchers found within {miles(RADIUS_KM)} miles for “{active.label}”. Try a broader area from the Researching menu.</p></div>;
   } else if (view === 'people') {
-    body = <PeopleView researchers={state.results} selectedId={selectedId} onSelect={setSelectedId} />;
+    body = <PeopleView {...list} area={active.label} from={spot ? 'your custom spot' : prefs.location!.label} onOpenMap={(universityId) => { setFocusId(universityId); setView('map'); }} />;
   } else {
-    body = <MapView researchers={state.results} location={prefs.location!} selectedId={selectedId} onSelect={setSelectedId} />;
+    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} />;
   }
 
   return (
     <main className={dash.page}>
       <div className={styles.top}>
         <ResearchingMenu prefs={prefs} onEdit={() => router.push('/dashboard')} />
-        <ViewSwitch view={view} onChange={setView} />
+        <ViewSwitch view={view} onChange={(v) => { setFocusId(null); setView(v); }} />
       </div>
-      {prefs.location && <p className={styles.near}>Near {prefs.location.label} <button type="button" className={styles.linkButton} onClick={() => updatePreferences((p) => ({ ...p, location: null }))}>Change</button></p>}
+      {prefs.location && (
+        <p className={styles.near}>
+          {spot ? <>Near a custom spot (not saved) <button type="button" className={styles.linkButton} onClick={() => setSpot(null)}>Back to my area</button></>
+            : <>Near {prefs.location.label} <button type="button" className={styles.linkButton} onClick={() => updatePreferences((p) => ({ ...p, location: null }))}>Change</button></>}
+        </p>
+      )}
       <div className={`panel ${styles.panel}`}>{body}</div>
     </main>
   );

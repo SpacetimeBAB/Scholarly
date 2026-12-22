@@ -2,9 +2,14 @@
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 
 export const MILES_PER_KM = 0.621371;
+export const MIN_MILES = 20;
+export const MAX_MILES = 300;
+export const DEFAULT_MILES = 100;
+export const PAGE_SIZE = 5; // researchers shown per "Show more" step
+export const kmFromMiles = (mi: number) => Math.round(mi / MILES_PER_KM);
 export const VERIFY_WINDOW_YEARS = 2; // an affiliation seen on a paper within this many years counts as "verified recently"
 
-export type Publication = { id: string; title: string; year: number | null; venue: string | null; citedBy: number };
+export type Publication = { id: string; title: string; year: number | null; venue: string | null; citedBy: number; tags?: string[] };
 
 // Rounds a distance in kilometres to whole miles for display.
 export const miles = (km: number | null): number | null => (km === null ? null : Math.round(km * MILES_PER_KM));
@@ -52,3 +57,28 @@ export function talkingPoints(publications: Publication[], max = 3): string[] {
 
 // Draft storage: one note per researcher, kept in this browser only (never sent anywhere).
 export const draftKey = (researcherId: string) => `scholarly.draft.${researcherId}`;
+
+// The outline of a circle around a point, for drawing the search radius on the map.
+export function circleRing(latitude: number, longitude: number, radiusKm: number, steps = 64): [number, number][] {
+  const dLat = radiusKm / 111.32;
+  const dLng = dLat / Math.cos(latitude * Math.PI / 180);
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = ((i % steps) / steps) * Math.PI * 2;
+    return [longitude + Math.cos(angle) * dLng, latitude + Math.sin(angle) * dLat];
+  });
+}
+
+// The one place that decides a profile's photo and "current research". Claimed professor accounts (after launch)
+// will override these here; until then there is no photo and the research comes from OpenAlex topics.
+export function profileContent(researcher: ResearcherSummary): { photoUrl: string | null; currentResearch: string[] } {
+  return { photoUrl: null, currentResearch: researcher.topics };
+}
+
+const FILLER = new Set(['and', 'the', 'for', 'science', 'sciences', 'studies']);
+
+// True when every meaningful word of the research area appears in the paper's title or topic tags.
+export function touchesArea(paper: Publication, area: string): boolean {
+  const words = area.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !FILLER.has(w));
+  const text = [paper.title, ...(paper.tags ?? [])].join(' ').toLowerCase();
+  return words.length > 0 && words.every((w) => new RegExp(`\\b${w}`).test(text));
+}

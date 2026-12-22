@@ -11,15 +11,17 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   try {
     const [authorResponse, recentResponse, topResponse] = await Promise.all([
       fetchOpenAlex('work-detail', `authors/${id}`, {}, { next: { revalidate: 86400 } }),
-      fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'publication_year:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count' }, { next: { revalidate: 86400 } }),
-      fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'cited_by_count:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count' }, { next: { revalidate: 86400 } }),
+      fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'publication_year:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count,topics' }, { next: { revalidate: 86400 } }),
+      fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'cited_by_count:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count,topics' }, { next: { revalidate: 86400 } }),
   ]);
   const author = await authorResponse.json() as { id: string; display_name?: string; works_count?: number; cited_by_count?: number; summary_stats?: { h_index?: number | null }; orcid?: string | null };
   const recentWorks = await recentResponse.json() as { results?: Work[] };
   const topWorks = await topResponse.json() as { results?: Work[] };
   const mapPublication = (work: Work) => {
     const mapped = mapWork(work);
-    return { id: mapped.id, title: mapped.title, year: mapped.year, venue: mapped.venue, citedBy: mapped.citedBy, url: mapped.links.publisher, links: mapped.links };
+    return { id: mapped.id, title: mapped.title, year: mapped.year, venue: mapped.venue, citedBy: mapped.citedBy, url: mapped.links.publisher, links: mapped.links,
+      // topic and subfield names, used to show which papers relate to the student's area
+      tags: (work.topics ?? []).flatMap((t) => [t.display_name, t.subfield?.display_name]).filter((name): name is string => Boolean(name)) };
   };
   const recentPublications = (recentWorks.results ?? []).map(mapPublication);
   const topPublications = (topWorks.results ?? []).map(mapPublication);

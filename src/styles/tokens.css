@@ -10,6 +10,7 @@
   --blue: #3052d6;           /* links, focus ring */
   --cobalt: #2a4fb8;         /* "Scholarly" headline and the call to action */
   --cobalt-deep: #1f3478;    /* the tagline, a darker blue */
+  --select-tint: rgba(48, 82, 214, 0.08); /* selected list row */
   --redact: #dcdee4;         /* soft cool-grey redaction bars */
   --focus: #3052d6;
   --error: #b3261e;

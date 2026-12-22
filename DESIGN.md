@@ -30,6 +30,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 | `--blue` | `#3052d6` | links, focus ring, Log in |
 | `--cobalt` | `#2a4fb8` | headlines, primary buttons |
 | `--cobalt-deep` | `#1f3478` | tagline, primary hover |
+| `--select-tint` | `rgba(48,82,214,.08)` | selected list row (with a 3px `--cobalt` left bar) |
 | `--redact` | `#dcdee4` | redaction bars, skeletons |
 | `--error` | `#b3261e` | errors |
 | `--glass` | `rgba(255,255,255,.72)` | pill nav glass (modals use .97 white with blur, so nothing behind shows through) |

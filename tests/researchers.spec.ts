@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { groupByUniversity, initials, miles, talkingPoints, verifiedRecently } from '../src/features/researchers/helpers';
+import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
 
 const person = (id: string, instId: string): ResearcherSummary => ({
@@ -31,4 +31,19 @@ test('groupByUniversity keeps ranked order inside each pin', () => {
 test('talkingPoints uses real titles, skips duplicates, caps the count', () => {
   const pubs = ['A', 'a', 'B', 'C', 'D'].map((title, i) => ({ id: String(i), title, year: 2024, venue: null, citedBy: 0 }));
   expect(talkingPoints(pubs)).toEqual(['A (2024)', 'B (2024)', 'C (2024)']);
+});
+
+test('radius helpers: 20 to 300 miles stays inside the API limit, circle is closed', () => {
+  expect(kmFromMiles(MIN_MILES)).toBe(32);
+  expect(kmFromMiles(MAX_MILES)).toBeLessThanOrEqual(500);
+  const ring = circleRing(26, -80, kmFromMiles(20));
+  expect(ring[0]).toEqual(ring[ring.length - 1]);
+  expect(Math.max(...ring.map(([, lat]) => lat)) - 26).toBeCloseTo(32 / 111.32, 3);
+});
+
+test('touchesArea matches on title or topic tags only, never on part of a word', () => {
+  const paper = { id: 'W1', title: 'Time delay effects', year: 2026, venue: null, citedBy: 0, tags: ['Cosmology and Gravitation Theories'] };
+  expect(touchesArea(paper, 'Cosmology')).toBe(true);
+  expect(touchesArea(paper, 'Genetics')).toBe(false);
+  expect(touchesArea({ ...paper, tags: [], title: 'Start of a study' }, 'Art')).toBe(false);
 });
