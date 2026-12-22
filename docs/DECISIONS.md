@@ -7,6 +7,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Behavior (searches, saves, reads, emails) keeps refining the weights. Subfields fill the "Researching: ▾" menu, with one active area.
 - The note is personal data (users may be minors): local or own-account only, and the Privacy page must say so.
 - Mockup: https://claude.ai/artifact/BKMMtU7psA5GTokSCrXSUr
+- Opens by itself once per account on its first login (`profiles.has_completed_onboarding`), or once per device when signed out. Not asked if areas are already picked. After finishing, it invites the student to start their profile; "Not now" closes it (Dec 22).
 
 ## Home progress
 - Progress follows the account to other devices (decided Dec 22).

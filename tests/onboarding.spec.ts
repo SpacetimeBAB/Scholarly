@@ -1,0 +1,95 @@
+// First-login onboarding: opens by itself once per account, and ends by inviting the student to start a profile.
+// Supabase is faked in the browser.
+import { test, expect, type Page } from '@playwright/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const DIALOG = 'What fields excite you?';
+const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'student@example.com' };
+const session = { access_token: `${part({ alg: 'HS256' })}.${part({ sub: 'u1', exp: 4102444800 })}.sig`, refresh_token: 'r1', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user };
+
+// Signs the browser in and fakes the account's "already asked" flag. Returns the saves made to it.
+async function signedIn(page: Page, { asked = false, profilePage = true } = {}) {
+  const account = { asked, saves: [] as unknown[] };
+  const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
+  await page.addInitScript((cookie) => { document.cookie = cookie; }, `sb-${ref}-auth-token=base64-${part(session)}; path=/`);
+  await page.route((url) => url.pathname.startsWith('/auth/v1/'), (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: user }));
+  await page.route((url) => url.pathname === '/rest/v1/profiles', (route) => {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const method = route.request().method();
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (method === 'PATCH') { account.asked = true; account.saves.push(route.request().postDataJSON()); return route.fulfill({ status: 204, headers: cors }); }
+    return route.fulfill({ headers: cors, json: [{ has_completed_onboarding: account.asked }] });
+  });
+  await page.route((url) => url.pathname === '/profile', (route) => route.fulfill({ status: profilePage ? 200 : 404, contentType: 'text/html', body: 'profile' }));
+  return account;
+}
+
+const device = (page: Page, saved: object) => page.addInitScript((value) => {
+  if (!window.localStorage.getItem('scholarly.preferences.v1')) window.localStorage.setItem('scholarly.preferences.v1', value);
+}, JSON.stringify(saved));
+
+async function finishAreas(page: Page) {
+  await page.getByRole('button', { name: 'Physics', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('dialog').locator('section button').first().click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+}
+
+test('a first login opens onboarding, even if it was skipped on this device while signed out', async ({ page }) => {
+  const account = await signedIn(page);
+  await device(page, { onboarded: true, interests: [] });
+  await page.goto('/dashboard');
+  await finishAreas(page);
+  await expect(page.getByRole('heading', { name: 'Start your profile' })).toBeVisible();
+  expect(account.saves).toEqual([{ has_completed_onboarding: true }]);
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const checked = page.waitForResponse((response) => response.url().includes('/rest/v1/profiles') && response.request().method() === 'GET');
+  await page.reload();
+  await checked;
+  await expect(page.getByText('Researching:')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('the invite opens the profile page', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/dashboard');
+  await finishAreas(page);
+  await page.getByRole('link', { name: 'Start my profile' }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+});
+
+test('no invite while there is no profile page', async ({ page }) => {
+  await signedIn(page, { profilePage: false });
+  await page.goto('/dashboard');
+  await finishAreas(page);
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('skipping is remembered on the account', async ({ page }) => {
+  const account = await signedIn(page);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: DIALOG })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect.poll(() => account.saves.length).toBe(1);
+});
+
+test('an account that was already asked is left alone on a new device', async ({ page }) => {
+  await signedIn(page, { asked: true });
+  const checked = page.waitForResponse((response) => response.url().includes('/rest/v1/profiles'));
+  await page.goto('/dashboard');
+  await checked;
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('areas picked while signed out are not asked for again', async ({ page }) => {
+  const account = await signedIn(page);
+  await device(page, { onboarded: true, interests: [{ id: 'physics/optics', field: 'Physics', subfield: 'Optics', label: 'Optics' }] });
+  await page.goto('/dashboard');
+  await expect.poll(() => account.saves.length).toBe(1);
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
