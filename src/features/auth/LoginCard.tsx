@@ -4,6 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
+import { emailLinkClient } from './emailLinks';
 import { authMessage } from './errors';
 import styles from './Auth.module.css';
 
@@ -45,14 +46,14 @@ export default function LoginCard({ initialMode, initialError = '' }: { initialM
     const callback = `${window.location.origin}/auth/callback`;
     try {
       if (mode === 'reset') {
-        const { error: failed } = await auth.resetPasswordForEmail(email, { redirectTo: `${callback}?next=/login/new-password` });
+        const { error: failed } = await emailLinkClient().resetPasswordForEmail(email, { redirectTo: `${callback}?next=/login/new-password` });
         if (failed) setError(authMessage(failed));
-        else setSent(`If ${email} has an account, a reset link is on its way. Open it in this browser.`);
+        else setSent(`If ${email} has an account, a reset link is on its way.`);
       } else if (mode === 'signup') {
-        const { data, error: failed } = await auth.signUp({ email, password, options: { emailRedirectTo: callback } });
+        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: callback } });
         if (failed) setError(authMessage(failed));
-        else if (data.session) { router.replace('/dashboard'); return; }
-        else setSent(`Check ${email} for a link to finish signing up. Open it in this browser.`);
+        else if (data.session) { await auth.setSession(data.session); router.replace('/dashboard'); return; }
+        else setSent(`Check ${email} for a link to finish signing up.`);
       } else {
         const { error: failed } = await auth.signInWithPassword({ email, password });
         if (failed) setError(authMessage(failed));

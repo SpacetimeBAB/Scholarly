@@ -54,3 +54,42 @@ test('the new-password screen needs a reset link', async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?error=reset/);
   await expect(page.locator('form').getByRole('alert')).toContainText('didn’t work');
 });
+
+// An emailed link opened in a browser that never asked for it (nothing stored, sign-in is after "#").
+const jwt = `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: 'u1', exp: 4102444800 })).toString('base64url')}.sig`;
+
+test('sign-up and reset emails do not depend on the browser that asked for them', async ({ page }) => {
+  const calls = await fakeAuth(page);
+  const bodies: string[] = [];
+  page.on('request', (request) => { if (/\/(signup|recover)/.test(request.url())) bodies.push(request.postData() ?? ''); });
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('student@example.com');
+  await page.getByLabel('Password').fill('a-long-password');
+  await page.locator('form').getByRole('button', { name: 'Sign up' }).click();
+  await expect(page.getByRole('status')).toContainText('finish signing up');
+  const signup = calls.find((call) => call.includes('/signup')) ?? '';
+  expect(decodeURIComponent(signup)).toContain(`redirect_to=${new URL(page.url()).origin}/auth/callback`);
+  expect(JSON.parse(bodies[0]).code_challenge ?? null).toBeNull();
+});
+
+for (const [type, next, landing] of [['signup', '', '/dashboard'], ['recovery', '?next=/login/new-password', '/login/new-password']]) {
+  test(`a ${type} link opened in a fresh browser signs in and goes to ${landing}`, async ({ page }) => {
+    await page.route('**/auth/v1/**', (route) => route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      json: { id: 'u1', aud: 'authenticated', email: 'student@example.com' },
+    }));
+    // The dashboard and new-password pages check the sign-in on the server, which the fake can't satisfy: stand in for them.
+    let reached = '';
+    await page.route((url) => url.pathname === landing, (route) => { reached = landing; return route.fulfill({ contentType: 'text/html', body: 'ok' }); });
+    await page.goto(`/auth/callback${next}#access_token=${jwt}&refresh_token=r1&expires_in=3600&token_type=bearer&type=${type}`);
+    await expect.poll(() => reached).toBe(landing);
+    const cookies = await page.context().cookies();
+    expect(cookies.some((cookie) => cookie.name.includes('auth-token'))).toBe(true);
+  });
+}
+
+test('an expired email link goes back to log in with a message', async ({ page }) => {
+  await fakeAuth(page);
+  await page.goto('/auth/callback?error=access_denied&error_code=otp_expired');
+  await expect(page.locator('form').getByRole('alert')).toContainText('didn’t work');
+});
