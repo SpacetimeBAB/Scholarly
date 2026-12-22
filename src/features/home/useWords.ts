@@ -24,7 +24,7 @@ export function useWords(paper: RefObject<HTMLDivElement | null>, field: string 
     let timer = 0;
     const redo = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setSize((n) => n + 1), 150); };
     window.addEventListener('resize', redo);
-    void document.fonts.ready.then(redo);
+    if (document.fonts.status !== 'loaded') void document.fonts.ready.then(redo); // skipped when already here: no need to work twice
     return () => { window.clearTimeout(timer); window.removeEventListener('resize', redo); };
   }, []);
 
