@@ -2,18 +2,20 @@ import { NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
 import { mapWork, normalizeWorkId, type Work } from '../../../../lib/papers/mapper';
-import { requireApiAccess } from '../../../../lib/api/guard';
+import { isAllowedOrigin, requireApiAccess } from '../../../../lib/api/guard';
 
+// Fills saved papers with fresh details from OpenAlex, in one batched call
 export async function POST(request: Request) {
   const auth = await requireApiAccess('saved-papers-enrich');
   if (auth.response) return auth.response;
+  if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403 });
   let body: { ids?: unknown };
   try {
     body = await request.json() as { ids?: unknown };
   } catch {
     return NextResponse.json({ error: 'Malformed JSON.' }, { status: 400 });
   }
-  if (!Array.isArray(body.ids) || body.ids.length > 20 || body.ids.some((id) => typeof id !== 'string')) {
+  if (!Array.isArray(body?.ids) || body.ids.length > 20 || body.ids.some((id) => typeof id !== 'string')) {
     return NextResponse.json({ error: 'Paper ids are invalid.' }, { status: 400 });
   }
   const normalized = body.ids.map((id) => normalizeWorkId(id as string));

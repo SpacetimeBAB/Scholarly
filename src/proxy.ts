@@ -27,10 +27,6 @@ export async function proxy(request: NextRequest) {
   let finalResponse = response;
   if (!user && request.nextUrl.pathname.startsWith('/api/') && !PUBLIC_API.some((re) => re.test(request.nextUrl.pathname))) {
     finalResponse = NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  } else if (!user && request.nextUrl.pathname.startsWith('/login/signup-interests/')) {
-    finalResponse = NextResponse.redirect(new URL('/', request.url));
-  } else if (!user) {
-    finalResponse = response;
   }
 
   finalResponse.headers.set(

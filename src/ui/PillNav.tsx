@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../lib/supabase/client';
+import { useSignedIn } from '../lib/auth/useSignedIn';
 import Scramble from './Scramble';
 import styles from './PillNav.module.css';
 
@@ -75,15 +76,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
   const router = useRouter();
   const [open, setOpen] = useState(false); // the secondary pill beside the logo (app variant only)
   const [plays, setPlays] = useState(0);
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-
-  // Tracks whether someone is signed in so the right-hand pill says "Log in" or "Sign out".
-  useEffect(() => {
-    const supabase = getSupabaseClient();
-    void supabase.auth.getUser().then(({ data: { user } }) => setSignedIn(Boolean(user)));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(Boolean(session?.user)));
-    return () => data.subscription.unsubscribe();
-  }, []);
+  const signedIn = useSignedIn(); // decides whether the right-hand pill says "Log in" or "Sign out"
 
   function show() {
     if (variant === 'app' && !open) { setOpen(true); setPlays((n) => n + 1); }

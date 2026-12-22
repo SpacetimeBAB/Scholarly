@@ -10,20 +10,20 @@ Scholarly connects high-school students with real research. A student picks a re
 
 ## 2. Stack and conventions
 - Next.js App Router (TypeScript), Supabase (auth + Postgres + RLS), OpenAlex (server-side only), MapTiler + maplibre-gl 6 (worker copied to public/maplibre by postinstall), TanStack Query, Playwright. No new dependency unless a feature brief names it.
-- Styling: use the CSS tokens in src/app/globals.css rather than hard-coded hex. The front end is due for a redesign; the visual system will be decided with the owner then.
+- Styling: see DESIGN.md; tokens live in src/styles/tokens.css.
 - One source of truth. ONE shared module each for: API guard, validators, OpenAlex client, paper mapper, rankPapers, shared types, and one config module per area (matching, papers). Grep before adding any helper, component or type.
 - Accessible by default: keyboard, focus states, aria labels, prefers-reduced-motion, contrast. Be creative where it helps students; keep it maintainable.
 - No window.prompt/alert/confirm. Modals use the shared native <dialog> component.
 - Cached values must be plain JSON (never Map, Set or Date) when they pass through Next's data cache.
 
 ## 3. Workflow
-See CLAUDE.md: the no-guessing rule (ask, plan, get approval, then implement) and the commands and test rules. Per-feature briefs live in docs/features/; finished briefs move to docs/archive/.
+See CLAUDE.md: the no-guessing rule (ask, plan, get approval, then implement) and the commands and test rules. Product decisions live in docs/DECISIONS.md, per-feature briefs in docs/features/.
 
 ## 4. Security and privacy (non-negotiable)
 - **OpenAlex** is server-side only, through ONE shared client: attaches the key, per-endpoint timeouts, classifies failures (timeout, rate_limited, unauthorized, upstream_5xx, network, bad_response), logs one sanitized line per failure that never contains a URL, query string or key. Public env vars are only: Supabase URL and anon key, NEXT_PUBLIC_MAPTILER_KEY, NEXT_PUBLIC_MAP_STYLE.
 - **Location:** ask consent first, with one plain sentence. Store only location_geohash (precision 5), location_label, location_consent_at. Never store, log, cache or forward raw coordinates or a raw ZIP. The server reduces any incoming lat/lng to a geohash immediately and uses the cell center as the origin; labels come from the local Census places index (no third-party geocoder). Profiles are written only when the request has persist:true (from "Use my location" and the City/ZIP confirm). Search this area, right-click search, topic searches and radius changes never write. "Remove my location" nulls all three columns.
 - **API routes:** every route starts with the shared guard: session required (401 JSON), per-user rate limit with per-route budgets (recommendations 20/min, papers 30/min, researchers/[id] 60/min, saved-researchers 30/min, places 60/min), Origin check on POST/PUT/PATCH/DELETE (403), malformed JSON (400), generic JSON errors only. The shared validators module owns: geohash ^[0-9bcdefghjkmnpqrstuvwxyz]{5}$; placeId <= 32 chars [A-Za-z0-9_-]; researcher id ^A\d{1,15}$; work id ^W\d{1,15}$; topic 2-100 chars; radius integer 5-500; page integer 1-4; saved-researchers cursor `<ISO timestamp>|A<digits>` validated before use in any filter. ?debug=1 works only when NODE_ENV !== 'production'.
-- **proxy.ts:** protected pages redirect to /; /api/* returns 401 JSON, never a redirect. The security headers and CSP live here and in next.config (see docs/features/csp-headers.md).
+- **proxy.ts:** protected pages redirect to /; /api/* returns 401 JSON, never a redirect. The security headers and CSP live here and in next.config.
 - **Database:** every table has RLS, own rows only, policies written with (select auth.uid()). Never recreate an existing policy without reading it. Saved items are capped at 200 per user (trigger error code SC200, mapped to a friendly message). recent_searches keeps the newest 10 per user (trigger), unique (user_id, kind, query), written with one upsert. Migrations are idempotent files in supabase/migrations/.
 - **Outbound links:** https only, target="_blank" rel="noopener noreferrer"; the arXiv button requires host exactly arxiv.org or www.arxiv.org.
 - Keep map attribution visible (MapTiler and OpenStreetMap).
@@ -69,4 +69,4 @@ Pool of 25 per page (max 4 pages), cached 24h with PAPERS_VERSION in the key. Th
 - Below 900px Find uses List/Map tabs (map.resize() when shown); the dashboard sidebar becomes a bottom bar below 768px.
 
 ## 9. Out of scope for now
-Researcher accounts, messaging, embeddings, native app, custom map styling. Planned as separate briefs: saved-researcher notes and status. (Cold-email composer is now in scope: see docs/features/PLAN.md.)
+Researcher accounts, messaging, embeddings, native app, custom map styling. Planned as separate briefs: saved-researcher notes and status. (Cold-email composer is now in scope: see docs/DECISIONS.md.)

@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-Guidance for Claude Code in this repo. `@AGENTS.md` carries the auto-generated Next.js block.
-
 @AGENTS.md
 
 ## Mandatory for every task (in this order)
@@ -20,7 +18,7 @@ All design authority belongs to Jeremías. Never guess a design or implementatio
 - Commit messages and PR bodies keep the attribution lines the session gives.
 
 ## Project
-Scholarly helps high-school students find researchers near them and read papers. Next.js 16 App Router, TypeScript, Supabase, OpenAlex (server only), MapLibre/MapTiler. `SPEC.md` is the contract, `docs/V2-HANDOFF.md` the V2 notes, `DESIGN.md` the look, `PLAN.md` the checklist.
+Scholarly helps high-school students find researchers near them and read papers. Next.js 16 App Router, TypeScript, Supabase, OpenAlex (server only), MapLibre/MapTiler. `SPEC.md` is the contract, `DESIGN.md` the look, `PLAN.md` the checklist, `docs/DECISIONS.md` the product decisions.
 
 ## Commands
 ```bash
@@ -41,9 +39,8 @@ Full e2e needs `.env.local`, `.env.test.local` and a disposable Supabase user. D
 - Location privacy is a hard rule: only a precision-5 geohash and a place name are kept; raw coordinates and ZIPs are dropped immediately.
 
 ## Conventions
-- Follow `DESIGN.md` exactly. No mock data, no dark mode, no handwriting fonts, glass only on pill navs and modals.
+- Follow `DESIGN.md` exactly.
 - Short comments label what each piece does (for example `// Fetches researcher data`).
 - Use the shared `Modal` (native `<dialog>`), never `window.prompt/alert/confirm`.
 - Values cached by Next's data cache must be plain JSON.
 - Use `executablePath: '/opt/pw-browsers/chromium'` with `--no-sandbox` for screenshots.
-- Never weaken an assertion to get green.
