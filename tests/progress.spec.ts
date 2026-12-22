@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { FULL_SCORE, PROGRESS_KEY, SCORE_WEIGHTS, addEntries, claimProgress, deciphered, emptyProgress, founderUnlocked, keyFor, readProgress, score, topField, type Entry, type Progress, type ProgressEvent } from '../src/storage/progress';
+import { FULL_SCORE, PROGRESS_KEY, SCORE_WEIGHTS, addEntries, claimProgress, deciphered, itemCode, markWordsSeen, wordsSeen, emptyProgress, founderUnlocked, keyFor, readProgress, score, topField, type Entry, type Progress, type ProgressEvent } from '../src/storage/progress';
+import { unlockLabel, unlockedBy } from '../src/features/home/unlocks';
+import { makeInterest } from '../src/storage/preferences';
 import { createSync } from '../src/features/progress/sync';
 import { buildPaper, type Block, type Token } from '../src/features/home/layout';
 import { vocabularyFor, vocabularyKey } from '../src/features/home/vocabulary';
@@ -8,7 +10,7 @@ import { scrambled } from '../src/ui/Scramble';
 // Every bar/word token on the page, in order
 const allTokens = (columns: ReturnType<typeof buildPaper>): Token[] => columns.flatMap((column) => column.blocks.flatMap((block: Block) => {
   if (block.kind === 'paragraph' || block.kind === 'heading') return block.tokens;
-  if (block.kind === 'hero') return [...block.before, ...block.afterTitle, ...block.afterTagline, ...block.afterButton];
+  if (block.kind === 'hero') return [...block.before, ...block.afterTitle, ...block.afterTagline, ...block.lead, ...block.afterButton];
   return [];
 }));
 
@@ -75,6 +77,30 @@ test('each account keeps its own progress, and signed-out progress moves to the 
   expect(readProgress(storage, keyFor('ana')).entries).toHaveLength(1);
   expect(readProgress(storage, keyFor('ben')).entries).toEqual([]);
   expect(readProgress(storage).entries).toEqual([]);
+});
+
+test('each word says which action unlocked it, in the order things were done', () => {
+  const some = done(entry('email', 'b', 'physics', '2026-02-02T00:00:00.000Z'), entry('search', 'a', 'biology'));
+  expect(unlockedBy(some, 0)?.event).toBe('search');
+  expect(unlockedBy(some, 1)?.event).toBe('email');
+  expect(unlockedBy(some, 40)).toBeNull();
+  expect(unlockLabel(unlockedBy(some, 0)!, [])).toBe('Unlocked by a biology search · Jan 1');
+  const area = makeInterest('Physics', 'Plasma physics');
+  const search = { ...entry('search', 'a'), item: itemCode(area.id), at: '2026-12-22T12:00:00.000Z' };
+  expect(unlockLabel(search, [area])).toBe('Unlocked by searching Plasma physics · Dec 22');
+  const words = allTokens(buildPaper('physics', deciphered(some))).filter((t) => t.kind === 'word');
+  expect(words.map((t) => t.rank).sort((a, b) => a! - b!)).toEqual(words.map((_, i) => i));
+});
+
+test('words already shown are remembered for each account, and move with signed-out progress', () => {
+  const storage = memory({ [PROGRESS_KEY]: JSON.stringify(done(entry('search', 'a'))) });
+  expect(wordsSeen(null, storage)).toBe(0);
+  markWordsSeen(null, 7, storage);
+  markWordsSeen(null, 3, storage);
+  expect(wordsSeen(null, storage)).toBe(7);
+  claimProgress(storage, 'ana');
+  expect(wordsSeen('ana', storage)).toBe(7);
+  expect(wordsSeen(null, storage)).toBe(0);
 });
 
 // A stand-in for the account's table

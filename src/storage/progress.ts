@@ -95,12 +95,26 @@ export function activeField(): string {
 // ---- whose progress is it ----
 export const keyFor = (owner: string | null) => (owner ? `${PROGRESS_KEY}:${owner}` : PROGRESS_KEY);
 
+// How many words the homepage has already shown this owner (kept on this device only).
+const seenKey = (owner: string | null) => (owner ? `scholarly.progress.seen.v1:${owner}` : 'scholarly.progress.seen.v1');
+
+export function wordsSeen(owner: string | null, storage: Pick<Storage, 'getItem'> = window.localStorage): number {
+  try { return Number(storage.getItem(seenKey(owner))) || 0; } catch { return 0; }
+}
+
+export function markWordsSeen(owner: string | null, count: number, storage: Pick<Storage, 'getItem' | 'setItem'> = window.localStorage) {
+  if (count <= wordsSeen(owner, storage)) return;
+  try { storage.setItem(seenKey(owner), String(count)); } catch { /* blocked: the words just reveal again next time */ }
+}
+
 /** Moves what was done signed out into the account that signs in, so the next account doesn't get it too. */
 export function claimProgress(storage: StorageLike, owner: string) {
   const anonymous = readProgress(storage);
   if (!anonymous.entries.length) return;
   storage.setItem(keyFor(owner), JSON.stringify(addEntries(readProgress(storage, keyFor(owner)), anonymous.entries)));
   storage.removeItem(PROGRESS_KEY);
+  markWordsSeen(owner, wordsSeen(null, storage), storage);
+  storage.removeItem(seenKey(null));
 }
 
 // ---- browser binding (React reads this through useProgress) ----

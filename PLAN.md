@@ -19,7 +19,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 ## Cross-cutting
 - [x] Local-first progress and preferences stores (this device only)
-- [x] Home deciphers as the student searches, opens researcher profiles, copies a draft, publishes and signs in; words from their most used field. Open: count papers read (needs the Papers screen)
+- [x] Home deciphers as the student searches, opens researcher profiles, copies a draft, publishes and signs in; words from their most used field, bold, revealed on the next visit to Home, each saying what unlocked it. Open: count papers read (needs the Papers screen)
 - [x] Routing: Research and "Explore research" go straight to `/dashboard`; login optional
 - [x] Always-visible app pill + secondary Home/About/Research pill from the logo
 - [x] Remove handwriting font everywhere
