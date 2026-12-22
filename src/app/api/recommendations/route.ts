@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
-import { authorNameKey, interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
+import { authorMergeKeys, interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
 import type { ResolvedLocation } from '../../../lib/recommendations/location';
@@ -190,8 +190,10 @@ async function deriveRecommendations(
     interestHits: number;
     sourceWorks: number;
   }>();
-  for (const input of rawAuthorInputs.values()) {
-    const key = authorNameKey(input.authorName, input.institution.id);
+  const inputs = [...rawAuthorInputs.values()];
+  const mergeKeys = authorMergeKeys(inputs.map((input) => ({ name: input.authorName, institutionId: input.institution.id })));
+  for (const [index, input] of inputs.entries()) {
+    const key = mergeKeys[index];
     const existing = authorInputs.get(key);
     if (existing) {
       existing.authorIds.push(...input.authorIds);
