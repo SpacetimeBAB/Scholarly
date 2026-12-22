@@ -14,6 +14,8 @@
   --redact: #dcdee4;         /* soft cool-grey redaction bars */
   --focus: #3052d6;
   --error: #b3261e;
+  --globe-water: #e9eef8;      /* login Earth, from the sketch */
+  --globe-land: #43b95a;       /* login Earth coastlines */
 
   --radius-panel: 20px;
   --radius-pill: 999px;

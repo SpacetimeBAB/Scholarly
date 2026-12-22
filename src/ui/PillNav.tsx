@@ -115,7 +115,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
       {variant === 'app' && (
         signedIn
           ? <button type="button" className={styles.account} onClick={() => void signOut()}>Sign out</button>
-          : <Link href="/login" className={styles.account}>Log in</Link>
+          : <Link href="/login?mode=login" className={styles.account}>Log in</Link>
       )}
     </header>
   );
