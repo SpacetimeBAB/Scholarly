@@ -7,7 +7,7 @@ import type { Institution } from '../../../lib/recommendations/types';
 import type { ResolvedLocation } from '../../../lib/recommendations/location';
 import { resolvePlaceId } from '../../../lib/places';
 import { nearestPlaceLabel } from '../../../lib/places';
-import { debugEnabled, fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
+import { debugEnabled, fetchOpenAlex, openAlexFailureResponse, OpenAlexError, type OpenAlexFailureKind } from '../../../lib/openalex/client';
 import { isAllowedOrigin, isValidGeohash, requireApiAccess, requireApiUser } from '../../../lib/api/guard';
 import { checkRateLimit } from '../../../lib/rate-limit';
 import { settleBatches } from '../../../lib/recommendations/batches';
@@ -356,6 +356,12 @@ function getDerivedRecommendations(
   return promise;
 }
 
+// Answers a search that got nothing back from OpenAlex
+function failedSearch(kind: OpenAlexFailureKind | null) {
+  const { error, status } = openAlexFailureResponse(kind);
+  return NextResponse.json({ error }, { status, ...(kind === 'rate_limited' ? { headers: { 'Retry-After': '60' } } : {}) });
+}
+
 // Fetches Researcher data: location -> nearby institutions -> ranked researchers
 export async function POST(request: NextRequest) {
   const timing = createRequestTiming('recommendations');
@@ -436,12 +442,7 @@ export async function POST(request: NextRequest) {
     try {
       resolvedTopics = await resolveTopics(requestedTopic);
     } catch (error) {
-      if (error instanceof OpenAlexError) {
-        return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, {
-          status: error.kind === 'rate_limited' ? 503 : 502,
-          ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
-        });
-      }
+      if (error instanceof OpenAlexError) return failedSearch(error.kind);
       resolvedTopics = [];
     }
   }
@@ -506,10 +507,9 @@ export async function POST(request: NextRequest) {
   timing.mark('openalex');
   const loaded = settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
   if (loaded.length === 0) {
-    const limited = settled.some((result) => result.status === 'rejected' && result.reason instanceof OpenAlexError && result.reason.kind === 'rate_limited');
-    return limited
-      ? NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } })
-      : NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
+    const reasons = settled.flatMap((result) => (result.status === 'rejected' && result.reason instanceof OpenAlexError ? [result.reason.kind] : []));
+    // Being rate limited explains the other failures, so it wins.
+    return failedSearch(reasons.includes('rate_limited') ? 'rate_limited' : reasons[0] ?? null);
   }
   const derived: DerivedRecommendations = loaded[0];
   const partial = loaded.length < batches.length;
