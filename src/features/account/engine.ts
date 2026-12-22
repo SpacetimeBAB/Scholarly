@@ -105,6 +105,23 @@ export function sync(kind: SaveKind): Promise<void> {
 
 export const syncAll = () => Promise.all(KINDS.map(sync));
 
+// The coarse place saved on the account (a 5-character geohash and a name, never coordinates).
+async function loadLocation(owner: string) {
+  const before = JSON.stringify(getPreferences().location);
+  const { data } = await getSupabaseClient().from('profiles').select('location_geohash, location_label').eq('id', owner).maybeSingle();
+  if (!data?.location_geohash || !data.location_label) return;
+  // Not if the student has signed out or picked another place while this was loading.
+  if (getSync().account !== owner || JSON.stringify(getPreferences().location) !== before) return;
+  const location = { geohash: data.location_geohash, label: data.location_label };
+  apply(() => updatePreferences((p) => ({ ...p, location })));
+}
+
+// "Change": forgets the place here and on the account.
+export function forgetLocation() {
+  updatePreferences((p) => ({ ...p, location: null }));
+  if (getSync().account) void fetch('/api/recommendations', { method: 'DELETE' }).catch(() => {});
+}
+
 // Called when someone signs in or out.
 export async function switchAccount(owner: string | null) {
   if (getSync().account === owner) return;
@@ -123,7 +140,9 @@ export async function switchAccount(owner: string | null) {
       if (claimPreferences(window.localStorage, owner)) setPreferencesOwner(owner);
     } catch { /* storage full or blocked: it stays signed out */ }
   }
-  if (getSync().account === owner) await syncAll();
+  if (getSync().account !== owner) return;
+  void loadLocation(owner).catch(() => {}); // unreachable: this browser's place is used
+  await syncAll();
 }
 
 /** Something changed in this browser: note when, and say whether the account is behind. */

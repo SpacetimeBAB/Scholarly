@@ -3,11 +3,11 @@
 Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.md` (checklist) or `SPEC.md` (contract).
 
 ## Onboarding (approved)
-- Pick big fields, then subfields (at least one), then an optional "what excites you" note mapped to OpenAlex topics. Keep the copy short. Steps 1 and 3 are skippable.
+- Pick big fields, then subfields (at least one), then an optional "what excites you" note mapped to OpenAlex topics. Keep the copy short. Picking at least one area is required, signed in or not (a typed one counts); only the note can be skipped (Dec 22).
 - Behavior (searches, saves, reads, emails) keeps refining the weights. Subfields fill the "Researching: ▾" menu, with one active area.
 - The note is personal data (users may be minors): local or own-account only, and the Privacy page must say so.
 - Mockup: https://claude.ai/artifact/BKMMtU7psA5GTokSCrXSUr
-- Opens by itself once per account on its first login (`profiles.has_completed_onboarding`), or once per device when signed out. Not asked if areas are already picked. After finishing, it invites the student to start their profile; "Not now" closes it (Dec 22).
+- Opens on any app page while no area is picked, including for people who skipped before. Home, About, login and share links stay open. After finishing, a signed-in student is invited to start their profile; "Not now" closes it (Dec 22).
 
 ## Home progress
 - Progress follows the account to other devices (decided Dec 22).
@@ -39,7 +39,9 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## Saving to the account
 - A signed-in student's research areas, note and profile draft (with pictures) are saved to their account (`student_saves`, owner-only), and still kept in the browser (Dec 22, he approved the table).
-- Location, the daily AI count and any AI key stay in the browser only, one copy per account.
+- The coarse location (5-character geohash and place name) is also saved to the account when picked, and "Change" removes it (Dec 22).
+- The daily AI count and any AI key stay in the browser only, one copy per account.
+- The profile page is for signed-in students; signed-out visitors log in and come back. Share links stay public. Signed-out visitors can pick areas but get no profile invite (Dec 22).
 - Signed-out areas move into an account that has none saved yet. A signed-out paper still asks "Is this paper yours?".
 - Two different drafts: ask which to keep and back up the other on the device (coordinator's call, Dec 22; not yet confirmed by Jeremías). Areas changed in two places are combined.
 

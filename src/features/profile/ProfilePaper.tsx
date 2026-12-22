@@ -1,7 +1,8 @@
 'use client';
 
 // ProfilePaper: the student's profile, written as a preprint they fill in and publish.
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePreferences } from '../../storage/usePreferences';
 import {
   claimPaper, clearProfile, declinePaper, emptyProfile, getFigures, getProfile, hasContactDetails, missingForPublish, paperToClaim,
@@ -254,8 +255,11 @@ function Editor() {
   );
 }
 
-// Waits to know who is signed in (and for their saved paper) before showing one, so one student's never flashes up for another.
+// The profile is for signed-in students. Waits to know who that is (and for their saved paper) before showing one,
+// so one student's never flashes up for another.
 export default function ProfilePaper() {
+  const router = useRouter();
+  const wasSignedIn = useRef(false); // signing out here already leads home, so only newcomers are sent to log in
   const { account, paperReady } = useSync();
   const [answered, setAnswered] = useState<string | null>(null); // the account that has just answered
   const [problem, setProblem] = useState('');
@@ -275,12 +279,18 @@ export default function ProfilePaper() {
     setProblem('');
   }
 
-  if (account === undefined || !paperReady) return <main className={styles.page} aria-busy="true" />;
+  // Signed-out visitors log in first, then come straight back.
+  useEffect(() => {
+    if (account) wasSignedIn.current = true;
+    else if (account === null && !wasSignedIn.current) router.replace('/login?next=/profile');
+  }, [account, router]);
+
+  if (!account || !paperReady) return <main className={styles.page} aria-busy="true" />;
 
   return (
     <>
       {/* The key starts the editor fresh when the account changes */}
-      <Editor key={account ?? 'signed-out'} />
+      <Editor key={account} />
       {/* Two different drafts (this device and the account): the student picks */}
       <ChoosePaper />
       <Modal open={claim !== null} title="Is this paper yours?">

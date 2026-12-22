@@ -30,13 +30,15 @@ async function signedIn(page: Page, rows: Map<string, Row>) {
   });
 }
 
+const researchRow = (): Row => ({ updated_at: '2026-01-01T00:00:00.000Z', content: { onboarded: true, interests: [{ id: 'physics/optics', field: 'Physics', subfield: 'Optics', label: 'Optics' }], activeId: 'physics/optics', note: '' } });
+
 const paperRow = (name: string, abstract: string): Row => ({
   updated_at: '2026-01-01T00:00:00.000Z',
   content: { profile: { field: 'Physics', name, goal: 'the sky', affiliations: [{ id: 'first', school: '', detail: '' }], abstract, keywords: [], skills: [], projects: [], references: [], published: null }, figures: [] },
 });
 
 test('a draft typed signed in is on the account and appears in a new browser', async ({ page, browser }) => {
-  const rows = new Map<string, Row>();
+  const rows = new Map<string, Row>([['research', researchRow()]]);
   await signedIn(page, rows);
   await page.goto('/profile');
   await page.getByRole('textbox', { name: 'Abstract' }).fill('I measure shadows.');
@@ -59,7 +61,7 @@ test('areas saved on the account show up on a new browser', async ({ page }) => 
 });
 
 test('two different drafts: the student picks one and the other is backed up', async ({ page }) => {
-  const rows = new Map<string, Row>([['paper', paperRow('Account Ada', 'Written on the laptop.')]]);
+  const rows = new Map<string, Row>([['research', researchRow()], ['paper', paperRow('Account Ada', 'Written on the laptop.')]]);
   await signedIn(page, rows);
   await page.addInitScript((value) => {
     if (!window.localStorage.getItem('scholarly.profile.v1:u1')) window.localStorage.setItem('scholarly.profile.v1:u1', value);
@@ -87,4 +89,54 @@ test('Home picks its words from the areas saved on the account', async ({ page }
     const biology = VOCABULARY.biology.map((w) => w.toLowerCase());
     return shown.filter((w) => biology.includes(w.toLowerCase())).length;
   }).toBeGreaterThan(0);
+});
+
+test('a signed-out visitor to the profile is sent to log in; a share link is not', async ({ page }) => {
+  await page.route((url) => url.pathname.startsWith('/auth/v1/'), (route) => route.fulfill({ headers: cors, json: {} }));
+  await page.goto('/profile');
+  await expect(page).toHaveURL(/\/login\?next=\/profile$/);
+  await page.goto(`/p/${'0'.repeat(32)}`);
+  await expect(page).toHaveURL(/\/p\//);
+});
+
+test('signed-out visitors must pick an area and are not invited to a profile', async ({ page }) => {
+  await page.goto('/dashboard');
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeHidden();
+  await page.getByRole('button', { name: 'Physics', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('dialog').locator('section button').first().click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('a picture shows that it is saving, and says so when it cannot', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await page.goto('/profile');
+  await expect(page.getByText('+ Add a picture')).toBeVisible();
+  await page.route((url) => url.pathname === '/rest/v1/student_saves', (route) =>
+    route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ status: 400, headers: cors, json: { message: 'no' } }));
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.locator('input[type=file]').setInputFiles({ name: 'plot.png', mimeType: 'image/png', buffer: png });
+  await expect(page.getByText('Saving to your account…').first()).toBeVisible();
+  await expect(page.getByText('Couldn’t save this picture to your account.', { exact: false })).toBeVisible();
+});
+
+test('the coarse place saved on the account is used on a new browser', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', { updated_at: '2026-01-01T00:00:00.000Z', content: { onboarded: true, interests: [{ id: 'physics/optics', field: 'Physics', subfield: 'Optics', label: 'Optics' }], activeId: 'physics/optics', note: '' } }]]);
+  await signedIn(page, rows);
+  await page.route((url) => url.pathname === '/rest/v1/profiles', (route) =>
+    route.fulfill({ headers: cors, json: [{ has_completed_onboarding: true, location_geohash: 'dr5ru', location_label: 'New York, NY' }] }));
+  const asked: Array<Record<string, unknown>> = [];
+  await page.route((url) => url.pathname === '/api/recommendations', (route) => {
+    asked.push(route.request().method() === 'DELETE' ? { removed: true } : route.request().postDataJSON());
+    return route.fulfill({ json: { recommendations: [] } });
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByText('Near: New York, NY')).toBeVisible();
+  await expect.poll(() => asked[0]).toMatchObject({ geohash: 'dr5ru', persist: false });
+  await page.getByRole('button', { name: 'Change' }).click();
+  await expect.poll(() => asked.some((a) => a.removed)).toBe(true);
 });

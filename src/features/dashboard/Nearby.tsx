@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { updatePreferences, type Interest, type StoredLocation } from '../../storage/preferences';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { recordProgress } from '../../storage/progress';
+import { forgetLocation } from '../account/engine';
 import styles from './Dashboard.module.css';
 
 type Source = { placeId: string } | { latitude: number; longitude: number };
@@ -17,7 +18,7 @@ const MILES_PER_KM = 0.621371;
 
 // Asks the recommendations endpoint for researchers near one location for one research area.
 async function fetchNear(location: Source | { geohash: string }, topic: string, signal: AbortSignal) {
-  const response = await fetch('/api/recommendations', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, radiusKm: RADIUS_KM, topic, ...location }) });
+  const response = await fetch('/api/recommendations', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, radiusKm: RADIUS_KM, topic, ...location, persist: !('geohash' in location) }) }); // a newly picked place is saved to the account
   const data = await response.json() as { recommendations?: ResearcherSummary[]; location?: StoredLocation; error?: string };
   if (!response.ok) throw new Error(data.error ?? 'Could not load nearby research.');
   return data;
@@ -85,9 +86,10 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
   return (
     <section className={styles.block} aria-labelledby="nearby-title">
       <h2 id="nearby-title" className={styles.heading}>Nearby research</h2>
-      {location && <p className={styles.near}>Near: {location.label} <button type="button" className={styles.linkButton} onClick={() => updatePreferences((p) => ({ ...p, location: null }))}>Change</button></p>}
+      {location && <p className={styles.near}>Near: {location.label} <button type="button" className={styles.linkButton} onClick={forgetLocation}>Change</button></p>}
       {!location && (
         <div className={styles.locate}>
+          <p className={styles.meta}>Only a coarse area is kept, never your exact location.</p>
           <button type="button" className={styles.small} onClick={useMyLocation} disabled={loading}>Use my location</button>
           <form onSubmit={search} className={styles.row}>
             <input className={styles.keyInput} value={query} onChange={(e) => setQuery(e.target.value)} name="place" autoComplete="off" placeholder="ZIP or city…" aria-label="ZIP or city" maxLength={60} />

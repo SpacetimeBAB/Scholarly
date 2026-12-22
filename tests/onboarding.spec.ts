@@ -76,20 +76,36 @@ test('no invite while there is no profile page', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden();
 });
 
-test('skipping is remembered on the account', async ({ page }) => {
-  const account = await signedIn(page);
-  await page.goto('/dashboard');
+test('an area is required: no skip and Escape does not close it, but Home stays reachable', async ({ page }) => {
+  await signedIn(page, { asked: true }); // skipped before: asked again
+  await page.goto('/researchers');
   await expect(page.getByRole('heading', { name: DIALOG })).toBeVisible();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await expect.poll(() => account.saves.length).toBe(1);
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { name: DIALOG })).toBeVisible();
+  await page.getByRole('dialog').getByRole('link', { name: 'Home' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
-test('an account that was already asked is left alone on a new device', async ({ page }) => {
+test('a typed interest counts as a pick', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/papers');
+  await page.getByLabel('Add your own interest').fill('dark matter');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'Start your profile' })).toBeVisible();
+});
+
+test('an account with areas saved is not asked on a new device', async ({ page }) => {
   await signedIn(page, { asked: true });
-  const checked = page.waitForResponse((response) => response.url().includes('/rest/v1/profiles'));
+  await page.route((url) => url.pathname === '/rest/v1/student_saves', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+    json: [{ updated_at: '2026-01-01T00:00:00.000Z', content: { onboarded: true, interests: [{ id: 'physics/optics', field: 'Physics', subfield: 'Optics', label: 'Optics' }], activeId: 'physics/optics', note: '' } }],
+  }));
   await page.goto('/dashboard');
-  await checked;
+  await expect(page.getByText('Optics').first()).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
 });
 

@@ -68,6 +68,11 @@
 .drop:hover { background: var(--highlight-soft); }
 .drop:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .drop small { font-size: 12px; }
+/* While a picture is processed or saved: the same slow pulse as other loading bars */
+.busy { background: var(--redact); cursor: progress; animation: pulse 1.2s ease-in-out infinite; }
+.uploading { margin: 8px 0 0; font-family: var(--font-ui); font-size: 13px; color: var(--ink-soft); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .busy, .uploading { animation: none; } }
 
 .references { list-style: none; margin: 0 0 12px; padding: 0; font-size: 15px; }
 .references li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-bottom: 8px; }

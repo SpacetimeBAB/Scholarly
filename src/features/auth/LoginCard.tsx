@@ -10,7 +10,7 @@ import styles from './Auth.module.css';
 
 export type Mode = 'signup' | 'login' | 'reset';
 
-export default function LoginCard({ initialMode, initialError = '' }: { initialMode: Mode; initialError?: string }) {
+export default function LoginCard({ initialMode, initialError = '', next = '/dashboard' }: { initialMode: Mode; initialError?: string; next?: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
@@ -44,24 +44,25 @@ export default function LoginCard({ initialMode, initialError = '' }: { initialM
     setBusy(true);
     const { auth } = getSupabaseClient();
     const callback = `${window.location.origin}/auth/callback`;
+    const back = next === '/dashboard' ? callback : `${callback}?next=${next}`; // where emailed and Google sign-ins land
     try {
       if (mode === 'reset') {
         const { error: failed } = await emailLinkClient().resetPasswordForEmail(email, { redirectTo: `${callback}?next=/login/new-password` });
         if (failed) setError(authMessage(failed));
         else { rememberLinkEmail(email); setSent(`If ${email} has an account, a reset link is on its way.`); }
       } else if (mode === 'signup') {
-        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: callback } });
+        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: back } });
         if (failed) setError(authMessage(failed));
         else if (data.session) {
           const { error: notSaved } = await auth.setSession(data.session);
           if (notSaved) setError(authMessage(notSaved));
-          else { router.replace('/dashboard'); return; }
+          else { router.replace(next); return; }
         }
         else { rememberLinkEmail(email); setSent(`Check ${email} for a link to finish signing up.`); }
       } else {
         const { error: failed } = await auth.signInWithPassword({ email, password });
         if (failed) setError(authMessage(failed));
-        else { router.replace('/dashboard'); return; }
+        else { router.replace(next); return; }
       }
     } catch {
       setError(authMessage({}));
@@ -74,7 +75,7 @@ export default function LoginCard({ initialMode, initialError = '' }: { initialM
     setError('');
     const { error: failed } = await getSupabaseClient().auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: `${window.location.origin}/auth/callback${next === '/dashboard' ? '' : `?next=${next}`}` },
     });
     if (failed) setError(authMessage(failed));
   }
