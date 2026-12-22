@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { escapeLatex, toLatex } from '../src/features/profile/latex';
 import { cleanShared } from '../src/features/profile/shared';
-import { emptyProfile, hasContactDetails, missingForPublish, publish, readFigures, readProfile, signature, type Profile } from '../src/storage/profile';
+import { claimPaper, declinePaper, emptyProfile, hasContactDetails, keyFor, paperToClaim, PROFILE_KEY, missingForPublish, publish, readFigures, readProfile, signature, type Profile } from '../src/storage/profile';
 
 const memory = (value?: string) => ({ getItem: () => value ?? null, setItem: () => {} });
 const filled = (): Profile => ({ ...emptyProfile(), field: 'Physics', name: 'Ada', goal: 'dark energy', abstract: 'I like the sky.' });
@@ -29,6 +29,9 @@ test('each publish is a new version and edits afterwards are noticed', () => {
 test('emails and phone numbers are caught, ordinary numbers are not', () => {
   expect(hasContactDetails({ ...filled(), abstract: 'write me at ada@example.com' }, [])).toBe(true);
   expect(hasContactDetails({ ...filled(), abstract: 'call (555) 123-4567' }, [])).toBe(true);
+  expect(hasContactDetails({ ...filled(), abstract: 'text 5552345678' }, [])).toBe(true);
+  expect(hasContactDetails({ ...filled(), abstract: 'text +15552345678' }, [])).toBe(true);
+  expect(hasContactDetails({ ...filled(), abstract: 'ISBN 0306406152' }, [])).toBe(false);
   expect(hasContactDetails({ ...filled(), abstract: 'arXiv:2401.01234, DOI 10.1103/PhysRevD.108.043520, class of 2027' }, [])).toBe(false);
 });
 
@@ -48,4 +51,16 @@ test('only a complete, published paper without contact details can be shared', (
   expect(shared).toMatchObject({ figures: [], profile: { name: 'Ada', published: { signature: '' } } });
   expect(JSON.stringify(shared)).not.toContain('secret');
   expect(cleanShared({ profile: { ...done, goal: 'ada@example.com' } })).toHaveProperty('problem');
+});
+
+test('each account has its own paper, and a signed-out one is only taken after asking', () => {
+  const items = new Map<string, string>([[PROFILE_KEY, JSON.stringify(filled())]]);
+  const storage = { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v), removeItem: (k: string) => void items.delete(k) };
+  declinePaper(storage, 'b');
+  expect(paperToClaim(storage, 'b')).toBeNull();
+  expect(paperToClaim(storage, 'a')).toMatchObject({ name: 'Ada' });
+  claimPaper(storage, 'a');
+  expect(items.has(PROFILE_KEY)).toBe(false);
+  expect(readProfile(storage, keyFor(PROFILE_KEY, 'a')).name).toBe('Ada');
+  expect(paperToClaim(storage, 'c')).toBeNull();
 });

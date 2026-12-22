@@ -1,17 +1,18 @@
 'use client';
 
 // ProfilePaper: the student's profile, written as a preprint they fill in and publish.
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { getSupabaseClient } from '../../../lib/supabase/client';
 import { usePreferences } from '../../storage/usePreferences';
 import {
-  clearProfile, emptyProfile, getFigures, getProfile, hasContactDetails, missingForPublish, publish, signature,
-  subscribeProfile, updateProfile, type Figure, type Profile, type Reference,
+  claimPaper, clearProfile, declinePaper, emptyProfile, getFigures, getProfile, hasContactDetails, missingForPublish, paperToClaim,
+  publish, setOwner, signature, subscribeProfile, updateProfile, type Figure, type Profile, type Reference,
 } from '../../storage/profile';
 import PaperLaunch from '../../ui/earth/PaperLaunch';
 import Modal from '../../ui/Modal';
 import Blank from './Blank';
 import Figures from './Figures';
-import { toLatex } from './latex';
+import { titleOf, toLatex } from './latex';
 import PaperView, { PrintSheet } from './PaperView';
 import ShareDialog, { shareRequest } from './ShareDialog';
 import Tags from './Tags';
@@ -32,15 +33,15 @@ function Unwritten({ written, target }: { written: number; target: string }) {
   );
 }
 
-export default function ProfilePaper() {
+function Editor() {
   const profile = useSyncExternalStore(subscribeProfile, getProfile, () => SERVER_PROFILE);
   const figures = useSyncExternalStore(subscribeProfile, getFigures, () => NO_FIGURES);
-  const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const interests = usePreferences().interests;
   const [notice, setNotice] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const [launch, setLaunch] = useState<{ from: DOMRect } | null>(null); // set while the publish animation plays
   const [dialog, setDialog] = useState<'published' | 'clear' | 'share' | null>(null);
+  const [shareUpdated, setShareUpdated] = useState(false); // true once publishing has refreshed a share link
   const sheet = useRef<HTMLElement>(null);
 
   // Saves every keystroke on this device.
@@ -77,6 +78,7 @@ export default function ProfilePaper() {
       return;
     }
     setNotice('');
+    setShareUpdated(false);
     setLaunch({ from: sheet.current!.getBoundingClientRect() });
     void refreshShared();
   }
@@ -84,9 +86,11 @@ export default function ProfilePaper() {
   // If a share link is on, publishing also updates what it shows.
   async function refreshShared() {
     const current = await shareRequest('GET');
-    if (current.status !== 'ready' || !current.token) return;
-    const updated = await shareRequest('POST', { profile: getProfile(), figures });
-    if (updated.status !== 'ready') setNotice('Your share link still shows the old version. Open Share to check it.');
+    if (current.status === 'signedOut' || (current.status === 'ready' && !current.token)) return;
+    // A failed check counts as a failure too: a link may be on and still showing the old version.
+    const updated = current.status === 'ready' ? await shareRequest('POST', { profile: getProfile(), figures, updateOnly: true }) : current;
+    if (updated.status !== 'ready') setNotice('Couldn’t update your share link. It may still show the old version. Open Share to check it.');
+    else if (updated.token) setShareUpdated(true);
   }
 
   async function copyLatex() {
@@ -97,8 +101,6 @@ export default function ProfilePaper() {
       setNotice('Your browser blocked copying.');
     }
   }
-
-  if (!hydrated) return <main className={styles.page} aria-busy="true" />;
 
   return (
     <main className={styles.page}>
@@ -229,7 +231,9 @@ export default function ProfilePaper() {
           ) : (
             <>
               <h2>{published?.version === 1 ? 'You published your first paper.' : `Version ${published?.version} is published.`}</h2>
-              <p>It’s private unless you share it. Download the PDF or make a share link to send it to professors. You can keep editing and publish new versions any time.</p>
+              <p>{shareUpdated
+                ? 'Your share link now shows this version. You can keep editing and publish new versions any time.'
+                : 'It’s private unless you share it. Download the PDF or make a share link to send it to professors. You can keep editing and publish new versions any time.'}</p>
               <div><button type="button" className={styles.primary} onClick={() => setDialog(null)}>Back to my paper</button></div>
             </>
           )}
@@ -237,5 +241,57 @@ export default function ProfilePaper() {
         )}
       </Modal>
     </main>
+  );
+}
+
+// Finds out who is signed in before showing a paper, so one student's never flashes up for another.
+export default function ProfilePaper() {
+  const [account, setAccount] = useState<string | null | undefined>(undefined); // undefined: still checking
+  const [claim, setClaim] = useState<Profile | null>(null); // a signed-out paper this account is being asked about
+  const [problem, setProblem] = useState('');
+
+  useEffect(() => {
+    const { data } = getSupabaseClient().auth.onAuthStateChange((_event, session) => {
+      const id = session?.user.id ?? null;
+      setOwner(id);
+      setAccount(id);
+      setClaim(id ? paperToClaim(window.localStorage, id) : null);
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  function answer(mine: boolean) {
+    try {
+      if (mine) claimPaper(window.localStorage, account!);
+      else declinePaper(window.localStorage, account!);
+    } catch {
+      setProblem('This browser couldn’t save your answer.');
+      return;
+    }
+    setOwner(account!); // rereads the paper
+    setClaim(null);
+    setProblem('');
+  }
+
+  if (account === undefined) return <main className={styles.page} aria-busy="true" />;
+
+  return (
+    <>
+      {/* The key starts the editor fresh when the account changes */}
+      <Editor key={account ?? 'signed-out'} />
+      <Modal open={claim !== null} title="Is this paper yours?">
+        {claim && (
+          <div className={styles.dialog}>
+            <h2>Is this paper yours?</h2>
+            <p>Someone wrote this on this device while signed out: “{titleOf(claim)}”</p>
+            {problem && <p role="alert">{problem}</p>}
+            <div>
+              <button type="button" className={styles.ghost} onClick={() => answer(false)}>No, it isn’t</button>
+              <button type="button" className={styles.primary} onClick={() => answer(true)}>Yes, it’s mine</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
   );
 }

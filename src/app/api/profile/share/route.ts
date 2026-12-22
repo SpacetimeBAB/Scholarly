@@ -29,14 +29,23 @@ export async function POST(request: Request) {
   const paper = cleanShared(body);
   if ('problem' in paper) return fail(paper.problem, 400);
 
-  // The link stays the same when the paper is updated.
-  const existing = await supabase.from('student_profiles').select('share_token').eq('user_id', user.id).maybeSingle();
-  if (existing.error) return dbFail(existing.error.code);
-  const token = existing.data?.share_token ?? randomBytes(16).toString('hex');
-  const { error } = await supabase.from('student_profiles')
-    .upsert({ user_id: user.id, share_token: token, content: paper, updated_at: new Date().toISOString() });
-  if (error) return dbFail(error.code);
-  return NextResponse.json({ token });
+  // Updates an existing link without ever writing its token, so a link that was turned off can't come back.
+  const row = { content: paper, updated_at: new Date().toISOString() };
+  const update = () => supabase.from('student_profiles').update(row).eq('user_id', user.id).select('share_token').maybeSingle();
+  const updated = await update();
+  if (updated.error) return dbFail(updated.error.code);
+  if (updated.data) return NextResponse.json({ token: updated.data.share_token });
+  // Publishing only refreshes a link; only "Create link" may make one.
+  if ((body as { updateOnly?: unknown } | null)?.updateOnly === true) return NextResponse.json({ token: null });
+
+  const token = randomBytes(16).toString('hex');
+  const { error } = await supabase.from('student_profiles').insert({ user_id: user.id, share_token: token, ...row });
+  if (!error) return NextResponse.json({ token });
+  if (error.code !== '23505') return dbFail(error.code);
+  // Another tab created the link first: keep that one.
+  const second = await update();
+  if (second.error || !second.data) return dbFail(second.error?.code);
+  return NextResponse.json({ token: second.data.share_token });
 }
 
 // Turning the link off deletes the shared copy from the server.

@@ -7,7 +7,7 @@ import styles from './Profile.module.css';
 
 type State = { status: 'loading' | 'signedOut' } | { status: 'error'; message: string } | { status: 'ready'; token: string | null };
 
-export async function shareRequest(method: 'GET' | 'POST' | 'DELETE', paper?: { profile: Profile; figures: Figure[] }): Promise<State> {
+export async function shareRequest(method: 'GET' | 'POST' | 'DELETE', paper?: { profile: Profile; figures: Figure[]; updateOnly?: boolean }): Promise<State> {
   try {
     const response = await fetch('/api/profile/share', {
       method, ...(paper && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(paper) }),

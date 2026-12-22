@@ -10,9 +10,11 @@ export const metadata = { title: 'Student preprint · Scholarly', robots: { inde
 export default async function SharedPaperPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   let paper: ReturnType<typeof cleanShared> | null = null;
+  let failed = false; // a server problem, which is not the same as a link that was turned off
   if (/^[0-9a-f]{32}$/.test(token)) {
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase.rpc('get_shared_profile', { p_token: token });
+    failed = Boolean(error);
     if (!error && data) paper = cleanShared(data);
   }
 
@@ -20,7 +22,7 @@ export default async function SharedPaperPage({ params }: { params: Promise<{ to
     <main className={styles.page}>
       {paper && !('problem' in paper)
         ? <PrintSheet><PaperView profile={paper.profile} figures={paper.figures} /></PrintSheet>
-        : <p className={styles.gone}>This paper isn’t available. The link may have been turned off.</p>}
+        : <p className={styles.gone}>{failed ? 'This paper couldn’t be loaded. Try again in a moment.' : 'This paper isn’t available. The link may have been turned off.'}</p>}
       <p className={styles.gone}><Link href="/">Made with Scholarly</Link></p>
     </main>
   );

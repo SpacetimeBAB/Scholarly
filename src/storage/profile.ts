@@ -1,4 +1,5 @@
 // Profile store: the student's "preprint" profile. Saved in this browser only; nothing here is sent anywhere.
+// Each account has its own paper, so people sharing a computer don't see each other's. Signed out has one too.
 // Pictures live under their own key so typing doesn't rewrite them on every keystroke.
 
 export const PROFILE_KEY = 'scholarly.profile.v1';
@@ -40,11 +41,11 @@ const rows = (value: unknown) => (Array.isArray(value) ? value.filter(record).fi
 const words = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v !== '') : []);
 
 // Rebuilds a profile from storage, dropping anything malformed instead of breaking the page.
-export function readProfile(storage: StorageLike | null): Profile {
+export function readProfile(storage: StorageLike | null, key = PROFILE_KEY): Profile {
   const base = emptyProfile();
   if (!storage) return base;
   try {
-    const parsed: unknown = JSON.parse(storage.getItem(PROFILE_KEY) ?? 'null');
+    const parsed: unknown = JSON.parse(storage.getItem(key) ?? 'null');
     if (!record(parsed)) return base;
     const affiliations = rows(parsed.affiliations).map((r) => ({ id: r.id as string, school: text(r.school), detail: text(r.detail) }));
     const p = parsed.published;
@@ -65,10 +66,10 @@ export function readProfile(storage: StorageLike | null): Profile {
   }
 }
 
-export function readFigures(storage: StorageLike | null): Figure[] {
+export function readFigures(storage: StorageLike | null, key = FIGURES_KEY): Figure[] {
   if (!storage) return [];
   try {
-    const parsed: unknown = JSON.parse(storage.getItem(FIGURES_KEY) ?? '[]');
+    const parsed: unknown = JSON.parse(storage.getItem(key) ?? '[]');
     return rows(parsed)
       .filter((r) => text(r.image).startsWith('data:image/'))
       .map((r) => ({ id: r.id as string, image: r.image as string, caption: text(r.caption) }))
@@ -101,7 +102,9 @@ export function hasContactDetails(profile: Profile, figures: Figure[]): boolean 
   ].join('\n');
   const email = /[\w.+-]+@[\w-]+\.[\w.-]+/;
   const phone = /(?<![\w./-])(\+?1[\s.-]?)?(\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?![\w/-])/;
-  return email.test(all) || phone.test(all);
+  // Ten digits run together. US area codes and exchanges never start with 0 or 1, which also spares most ISBNs.
+  const unspaced = /(?<![\w./-])(\+?1)?[2-9]\d{2}[2-9]\d{6}(?![\w/-])/;
+  return email.test(all) || phone.test(all) || unspaced.test(all);
 }
 
 /** Version 1 the first time, then v2, v3… like a preprint server. */
@@ -118,39 +121,97 @@ export function publish(profile: Profile, figures: Figure[], now = new Date()): 
   };
 }
 
+// ---- whose paper is it ----
+type FullStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** The storage key for one account's copy; signed out (null) uses the plain key. */
+export const keyFor = (base: string, owner: string | null) => (owner ? `${base}:${owner}` : base);
+const declinedKey = (owner: string) => keyFor('scholarly.profile.notmine.v1', owner);
+
+function hasPaper(storage: FullStorage, owner: string | null): boolean {
+  const profile = readProfile(storage, keyFor(PROFILE_KEY, owner));
+  return readFigures(storage, keyFor(FIGURES_KEY, owner)).length > 0 || signature(profile, []) !== signature(emptyProfile(), []);
+}
+
+/** The signed-out paper to ask a newly signed-in student about, if there is one. */
+export function paperToClaim(storage: FullStorage, owner: string): Profile | null {
+  if (storage.getItem(declinedKey(owner)) || hasPaper(storage, owner) || !hasPaper(storage, null)) return null;
+  return readProfile(storage);
+}
+
+/** "It's mine": moves the signed-out paper into the account. Moving, not copying, so pictures don't fill the storage. */
+export function claimPaper(storage: FullStorage, owner: string) {
+  for (const base of [PROFILE_KEY, FIGURES_KEY]) {
+    const value = storage.getItem(base);
+    if (value === null) continue;
+    storage.removeItem(base);
+    try {
+      storage.setItem(keyFor(base, owner), value);
+    } catch (error) {
+      storage.setItem(base, value); // put it back rather than lose it
+      throw error;
+    }
+  }
+}
+
+/** "It isn't mine": leaves the paper where it is and doesn't ask this account again. */
+export function declinePaper(storage: FullStorage, owner: string) {
+  storage.setItem(declinedKey(owner), '1');
+}
+
 // ---- browser binding (React reads this through useSyncExternalStore) ----
+let owner: string | null = null;
 const listeners = new Set<() => void>();
 let profileCache: Profile | null = null;
 let figureCache: Figure[] | null = null;
 const browser = () => (typeof window === 'undefined' ? null : window.localStorage);
 const emit = () => listeners.forEach((listener) => listener());
 
-export const getProfile = () => (profileCache ??= readProfile(browser()));
-export const getFigures = () => (figureCache ??= readFigures(browser()));
+export const getProfile = () => (profileCache ??= readProfile(browser(), keyFor(PROFILE_KEY, owner)));
+export const getFigures = () => (figureCache ??= readFigures(browser(), keyFor(FIGURES_KEY, owner)));
+
+// Switches to another account's paper (also call after claiming one, to reread it).
+export function setOwner(next: string | null) {
+  owner = next;
+  profileCache = null;
+  figureCache = null;
+  emit();
+}
 
 export function subscribeProfile(listener: () => void): () => void {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  // Rereads the paper when another tab changes it, so this tab doesn't save its old copy over it.
+  const fromOtherTab = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== keyFor(PROFILE_KEY, owner) && event.key !== keyFor(FIGURES_KEY, owner)) return;
+    profileCache = null;
+    figureCache = null;
+    listener();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('storage', fromOtherTab);
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', fromOtherTab);
+  };
 }
 
 // Text is kept on screen even if the device refuses to save it; the error still reaches the caller.
 export function updateProfile(change: (current: Profile) => Profile) {
   profileCache = change(getProfile());
   emit();
-  window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profileCache));
+  window.localStorage.setItem(keyFor(PROFILE_KEY, owner), JSON.stringify(profileCache));
 }
 
 // A picture is only shown once it has really been saved (pictures are what can fill the storage).
 export function updateFigures(change: (current: Figure[]) => Figure[]) {
   const next = change(getFigures());
-  window.localStorage.setItem(FIGURES_KEY, JSON.stringify(next));
+  window.localStorage.setItem(keyFor(FIGURES_KEY, owner), JSON.stringify(next));
   figureCache = next;
   emit();
 }
 
 export function clearProfile() {
-  window.localStorage.removeItem(PROFILE_KEY);
-  window.localStorage.removeItem(FIGURES_KEY);
+  window.localStorage.removeItem(keyFor(PROFILE_KEY, owner));
+  window.localStorage.removeItem(keyFor(FIGURES_KEY, owner));
   profileCache = emptyProfile();
   figureCache = [];
   emit();

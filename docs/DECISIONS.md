@@ -23,6 +23,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## Student profile
 - The profile is a preprint the student fills in: "Aspiring [field] Researcher: [name] researches [goal]", education, abstract and keywords, skills/tools/projects, figures, references (classes and reading). Button: Publish, with the paper flying off the Earth.
+- Each account on a browser has its own paper. A paper written signed out moves into an account only after the student says it's theirs (coordinator's call, Dec 22; not yet confirmed by Jeremías).
 - Private by default. The student can download it, or create a share link to send to professors or post (LinkedIn). Professor accounts that see student profiles come later; do not build them yet.
 - Share link safeguards (minors): off until created, unguessable, can be turned off (deletes the server copy), not indexed, and publishing is blocked while the paper holds an email address or phone number.
 
