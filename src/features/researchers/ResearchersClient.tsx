@@ -31,6 +31,7 @@ export default function ResearchersClient() {
   const [radius, setRadius] = useState(DEFAULT_MILES);
   const [searchRadius, setSearchRadius] = useState(DEFAULT_MILES); // follows the slider once it rests
   const [spot, setSpot] = useState<string | null>(null); // "Search this area" point; never saved
+  const [filterId, setFilterId] = useState<string | null>(null); // university pin filter; kept while a profile is open
   const [paging, setPaging] = useState({ key: '', shown: PAGE_SIZE });
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
   const { state, resolve, retry } = useRanked(active, prefs.location, spot, kmFromMiles(searchRadius));
@@ -56,13 +57,19 @@ export default function ResearchersClient() {
     refreshing: state.refreshing || radius !== searchRadius,
     error: state.error,
     partial: state.partial,
+    unverified: state.unverified,
     onRetry: retry,
+  };
+
+  // Grows the list far enough that this researcher's row is on it.
+  const revealRow = (id: string | null) => {
+    const position = state.results.findIndex((other) => other.id === id);
+    if (position >= shown) setPaging({ key: pageKey, shown: Math.ceil((position + 1) / PAGE_SIZE) * PAGE_SIZE });
   };
 
   // Map to profile: the searched area and radius stay as they are, so "Map" leads back to the same search.
   const openProfile = (r: ResearcherSummary) => {
-    const position = state.results.findIndex((other) => other.id === r.id);
-    setPaging({ key: pageKey, shown: Math.max(shown, Math.ceil((position + 1) / PAGE_SIZE) * PAGE_SIZE) }); // keep their row visible
+    revealRow(r.id);
     setSelectedId(r.id);
     setOpenedId(r.id);
     setFocusId(null);
@@ -80,18 +87,18 @@ export default function ResearchersClient() {
   } else if (view === 'people') {
     body = <PeopleView {...list} area={active.label} from={spot ? 'your custom spot' : prefs.location!.label} customSpot={spot !== null} reveal={openedId !== null} onOpenMap={(universityId) => { setFocusId(universityId); setView('map'); }} />;
   } else {
-    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} onOpenProfile={openProfile} />;
+    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} filterId={filterId} onFilter={setFilterId} onOpenProfile={openProfile} />;
   }
 
   return (
     <main className={dash.page}>
       <div className={styles.top}>
         <ResearchingMenu prefs={prefs} onEdit={() => router.push('/dashboard')} />
-        <ViewSwitch view={view} onChange={(v) => { setFocusId(null); setOpenedId(null); setView(v); }} />
+        <ViewSwitch view={view} onChange={(v) => { if (v === 'people') revealRow(selectedId); setFocusId(null); setOpenedId(null); setView(v); }} />
       </div>
       {prefs.location && (
         <p className={styles.near}>
-          {spot ? <>Near a custom spot (not saved) <button type="button" className={styles.linkButton} onClick={() => setSpot(null)}>Back to my area</button></>
+          {spot ? <>Near a custom spot (not saved) <button type="button" className={styles.linkButton} onClick={() => { setSpot(null); setFilterId(null); }}>Back to my area</button></>
             : <>Near {prefs.location.label} <button type="button" className={styles.linkButton} onClick={() => updatePreferences((p) => ({ ...p, location: null }))}>Change</button></>}
         </p>
       )}

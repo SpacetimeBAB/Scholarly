@@ -18,17 +18,12 @@ export async function requireApiUser(key: string, limit = 24) {
 export async function requireApiAccess(key: string, limit = 24, anonymousLimit = 12) {
   const supabase = await createSupabaseServerClient();
   const user = await getAuthUser(supabase);
-  if (user) {
-    if (!checkRateLimit(`api:${key}:${user.id}`, limit)) {
-      return { supabase, user, response: NextResponse.json({ error: 'Too many requests.' }, { status: 429 }) };
-    }
-    return { supabase, user, response: null };
+  // Who the limit counts against: the account, or the IP when signed out.
+  const caller = user ? user.id : `anon:${(await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'}`;
+  if (!checkRateLimit(`api:${key}:${caller}`, user ? limit : anonymousLimit)) {
+    return { supabase, user, caller, response: NextResponse.json({ error: 'Too many requests.' }, { status: 429 }) };
   }
-  const forwarded = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-  if (!checkRateLimit(`api:${key}:anon:${forwarded}`, anonymousLimit)) {
-    return { supabase, user: null, response: NextResponse.json({ error: 'Too many requests.' }, { status: 429 }) };
-  }
-  return { supabase, user: null, response: null };
+  return { supabase, user, caller, response: null };
 }
 
 export function isValidGeohash(value: unknown): value is string {

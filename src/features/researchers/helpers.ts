@@ -80,5 +80,5 @@ const FILLER = new Set(['and', 'the', 'for', 'science', 'sciences', 'studies']);
 export function touchesArea(paper: Publication, area: string): boolean {
   const words = area.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !FILLER.has(w));
   const text = [paper.title, ...(paper.tags ?? [])].join(' ').toLowerCase();
-  return words.length > 0 && words.every((w) => new RegExp(`\\b${w}`).test(text));
+  return words.length > 0 && words.every((w) => new RegExp(`\\b${w}(e?s)?\\b`).test(text));
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { mapWork, type Work } from '../../../../lib/papers/mapper';
-import { OPENALEX_API, fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
+import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
 import { requireApiAccess } from '../../../../lib/api/guard';
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -28,7 +28,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   return NextResponse.json({
     id, name: author.display_name ?? 'Researcher', worksCount: author.works_count ?? 0, citedByCount: author.cited_by_count ?? 0,
     hIndex: author.summary_stats?.h_index ?? null, recentPublications, topPublications,
-    links: { openalex: `${OPENALEX_API}/authors/${id}`, ...(author.orcid ? { orcid: author.orcid } : {}) },
+    links: { openalex: `https://openalex.org/${id}`, ...(author.orcid ? { orcid: author.orcid } : {}) },
   }, { headers: { 'Cache-Control': 'private, max-age=86400' } });
   } catch (error) {
     if (error instanceof OpenAlexError) {

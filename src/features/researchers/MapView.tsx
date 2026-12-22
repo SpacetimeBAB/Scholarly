@@ -23,15 +23,16 @@ type Props = ListProps & {
   onSearchAt: (geohash: string) => void;
   onBackToMyArea: () => void;
   focusId: string | null; // university to centre on (from "Open in Map")
+  filterId: string | null; // set only by clicking a pin
+  onFilter: (next: string | null) => void;
   onOpenProfile: (researcher: ResearcherSummary) => void;
 };
 
-export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea, focusId, onOpenProfile, ...list }: Props) {
+export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea, focusId, filterId, onFilter, onOpenProfile, ...list }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
-  const [filterId, setFilterId] = useState<string | null>(null); // set only by clicking a pin
   const [moved, setMoved] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; geohash: string } | null>(null);
   const groups = useMemo(() => groupByUniversity(list.researchers), [list.researchers]);
@@ -40,14 +41,14 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
   const problem = key ? mapError : 'The map needs a MapTiler key, which is not set up yet. The list still works.';
   const centre = useMemo(() => decodeGeohash(origin), [origin]);
   const radiusKm = kmFromMiles(list.radius);
-  const live = useRef({ centre, radiusKm });
-  useEffect(() => { live.current = { centre, radiusKm }; }, [centre, radiusKm]);
+  const live = useRef({ centre, radiusKm, filterId, onFilter });
+  useEffect(() => { live.current = { centre, radiusKm, filterId, onFilter }; }, [centre, radiusKm, filterId, onFilter]);
 
   // Fits the whole search circle in view.
   const fitCircle = useCallback(() => {
     const ring = circleRing(live.current.centre.latitude, live.current.centre.longitude, live.current.radiusKm);
     const bounds = ring.reduce((b, point) => b.extend(point), new maplibregl.LngLatBounds(ring[0], ring[0]));
-    mapRef.current?.fitBounds(bounds, { padding: 48, duration: still() ? 0 : 500 });
+    mapRef.current?.fitBounds(bounds, { padding: 48, duration: still() ? 0 : 500 }, { fitted: true });
   }, []);
 
   // Creates the map once with its empty layers; later changes only swap the data.
@@ -55,13 +56,22 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     const el = container.current;
     if (!el || !key) return;
     const { centre: c } = live.current;
-    const map = new maplibregl.Map({ container: el, style: `https://api.maptiler.com/maps/${STYLE}/style.json?key=${key}`, center: [c.longitude, c.latitude], zoom: 7, dragRotate: false, pitchWithRotate: false });
+    let map: MapLibreMap;
+    try {
+      map = new maplibregl.Map({ container: el, style: `https://api.maptiler.com/maps/${STYLE}/style.json?key=${key}`, center: [c.longitude, c.latitude], zoom: 7, dragRotate: false, pitchWithRotate: false });
+    } catch {
+      // No WebGL (old or locked-down device): say so instead of breaking the whole screen.
+      queueMicrotask(() => setMapError('This browser cannot show the map. The list still works.'));
+      return;
+    }
     mapRef.current = map;
     if (process.env.NODE_ENV !== 'production') (window as Window & { __map?: MapLibreMap }).__map = map;
     map.touchZoomRotate.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.on('error', () => setMapError('Map tiles could not be loaded. The list still works.'));
+    let loaded = false;
     map.on('load', () => {
+      loaded = true;
       const empty: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
       map.addSource('circle', { type: 'geojson', data: empty });
       map.addSource('you', { type: 'geojson', data: empty });
@@ -75,7 +85,7 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
       map.addLayer({ id: 'pin-counts', type: 'symbol', source: 'universities', layout: { 'text-field': ['get', 'count'], 'text-size': 13, 'text-allow-overlap': true, ...(font ? { 'text-font': font } : {}) }, paint: { 'text-color': COLOR.white } });
       map.on('click', 'pins', (event) => {
         const id = event.features?.[0]?.properties?.id as string | undefined;
-        if (id) setFilterId((cur) => (cur === id ? null : id));
+        if (id) live.current.onFilter(live.current.filterId === id ? null : id);
       });
       map.on('mouseenter', 'pins', () => { map.getCanvas().style.cursor = 'pointer'; });
       map.on('mouseleave', 'pins', () => { map.getCanvas().style.cursor = ''; });
@@ -83,13 +93,15 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     });
     // Offer "Search this area" once the view has moved more than a quarter of the radius from the search point.
     map.on('moveend', (event) => {
-      if (!event.originalEvent) return; // ignore moves the app made itself
-      const view = map.getCenter();
+      if ((event as { fitted?: boolean }).fitted) { setMoved(false); return; } // the map just showed the whole circle
+      if (!event.originalEvent) return; // ignore other moves the app made itself
+      const view = map.getCenter().wrap();
       setMoved(distanceInKilometers(live.current.centre, { latitude: view.lat, longitude: view.lng }) > live.current.radiusKm * 0.25);
     });
-    map.on('movestart', () => setMenu(null));
+    // A passing tile error clears on the next move; a map that never loaded keeps its message.
+    map.on('movestart', () => { setMenu(null); if (loaded) setMapError(null); });
     // Right-click: offer to search from that point (only a coarse geohash leaves this handler).
-    map.on('contextmenu', (event) => setMenu({ x: event.point.x, y: event.point.y, geohash: encodeGeohash(event.lngLat.lat, event.lngLat.lng, 5) }));
+    map.on('contextmenu', (event) => setMenu({ x: event.point.x, y: event.point.y, geohash: encodeGeohash(event.lngLat.lat, event.lngLat.wrap().lng, 5) }));
     map.on('click', () => setMenu(null));
     return () => { map.remove(); mapRef.current = null; };
   }, [key]);
@@ -129,7 +141,7 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     return () => document.removeEventListener('keydown', esc);
   }, [menu]);
 
-  const searchAt = (geohash: string) => { setMenu(null); setMoved(false); setFilterId(null); onSearchAt(geohash); };
+  const searchAt = (geohash: string) => { setMenu(null); setMoved(false); onFilter(null); onSearchAt(geohash); };
 
   return (
     <div className={`${styles.people} ${styles.mapGrid}`}>
@@ -137,19 +149,19 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
         {...list}
         onOpen={onOpenProfile}
         researchers={filtered ? filtered.researchers : list.researchers}
-        heading={filtered && <>{filtered.name} <button type="button" className={styles.linkButton} onClick={() => setFilterId(null)}>Show all</button></>}
+        heading={filtered && <>{filtered.name} <button type="button" className={styles.linkButton} onClick={() => onFilter(null)}>Show all</button></>}
         onSelect={(r) => { list.onSelect(r); mapRef.current?.flyTo({ center: [r.institution.lng, r.institution.lat], zoom: 11, duration: still() ? 0 : 600 }); }}
       />
       <div className={styles.mapCol}>
         <div ref={container} className={styles.map} role="region" aria-label="Map of universities" />
         {ready && (moved || customSpot) && (
           <div className={styles.toolbar} role="toolbar" aria-label="Map search">
-            {moved && <button type="button" className={styles.primary} onClick={() => { const c = mapRef.current!.getCenter(); searchAt(encodeGeohash(c.lat, c.lng, 5)); }}>Search this area</button>}
-            {customSpot && <button type="button" className={styles.secondary} onClick={() => { setMoved(false); setFilterId(null); onBackToMyArea(); }}>Back to my area</button>}
+            {moved && <button type="button" className={styles.primary} onClick={() => { const c = mapRef.current!.getCenter().wrap(); searchAt(encodeGeohash(c.lat, c.lng, 5)); }}>Search this area</button>}
+            {customSpot && <button type="button" className={styles.secondary} onClick={() => { setMoved(false); onFilter(null); onBackToMyArea(); }}>Back to my area</button>}
           </div>
         )}
         {menu && (
-          <div className={styles.contextMenu} role="menu" style={{ left: menu.x, top: menu.y }}>
+          <div className={styles.contextMenu} role="menu" style={{ left: `min(${menu.x}px, 100% - 170px)`, top: `min(${menu.y}px, 100% - 52px)` }}>
             <button type="button" role="menuitem" autoFocus onClick={() => searchAt(menu.geohash)}>Search from here</button>
           </div>
         )}

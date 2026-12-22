@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { settleBatches } from '../src/lib/recommendations/batches';
+import { checkRateLimit } from '../src/lib/rate-limit';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
 
 const person = (id: string, instId: string): ResearcherSummary => ({
@@ -46,4 +48,31 @@ test('touchesArea matches on title or topic tags only, never on part of a word',
   expect(touchesArea(paper, 'Cosmology')).toBe(true);
   expect(touchesArea(paper, 'Genetics')).toBe(false);
   expect(touchesArea({ ...paper, tags: [], title: 'Start of a study' }, 'Art')).toBe(false);
+});
+
+test('touchesArea does not count a longer word that only starts the same way', () => {
+  const paper = { id: 'W1', title: 'Artificial intelligence in clinics', year: 2026, venue: null, citedBy: 0, tags: ['Neural Networks'] };
+  expect(touchesArea(paper, 'Art')).toBe(false);
+  expect(touchesArea(paper, 'Neural Network')).toBe(true);
+});
+
+test('settleBatches runs a few at a time, keeps what loads and gives up on slow ones', async () => {
+  let running = 0;
+  let most = 0;
+  const results = await settleBatches([1, 2, 3, 4, 5], async (n) => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, n === 4 ? 2_000 : 10));
+    running -= 1;
+    if (n === 2) throw new Error('down');
+    return n;
+  }, 2, 300);
+  expect(most).toBeLessThanOrEqual(3); // the slow one keeps running after it is given up on
+  expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'rejected', 'fulfilled']);
+});
+
+test('a weighted rate limit refuses what does not fit without using it up', () => {
+  const key = `test-${Math.random()}`;
+  expect(checkRateLimit(key, 10, 60_000, 8)).toBe(true);
+  expect(checkRateLimit(key, 10, 60_000, 8)).toBe(false);
+  expect(checkRateLimit(key, 10, 60_000, 2)).toBe(true);
 });

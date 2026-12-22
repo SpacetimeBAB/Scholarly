@@ -15,11 +15,12 @@ export type ListProps = {
   onShowMore: () => void;
   refreshing: boolean;
   partial?: boolean; // some universities could not be loaded
+  unverified?: boolean; // the current-affiliation check could not run
   error: string | null;
   onRetry: () => void;
 };
 
-export default function ResearcherList({ researchers, selectedId, onSelect, radius, onRadius, shown, onShowMore, refreshing, partial, error, onRetry, heading, onOpen }: ListProps & {
+export default function ResearcherList({ researchers, selectedId, onSelect, radius, onRadius, shown, onShowMore, refreshing, partial, unverified, error, onRetry, heading, onOpen }: ListProps & {
   heading?: React.ReactNode;
   onOpen?: (researcher: ResearcherSummary) => void; // Map view: go to this person's full profile
 }) {
@@ -31,9 +32,11 @@ export default function ResearcherList({ researchers, selectedId, onSelect, radi
         <span className={styles.sliderText}>Within {radius} miles</span>
         <input type="range" min={MIN_MILES} max={MAX_MILES} step={10} value={radius} onChange={(e) => onRadius(Number(e.target.value))} aria-valuetext={`${radius} miles`} />
       </label>
-      <p className={styles.status} role="status">{refreshing ? 'Updating…' : partial ? 'Some universities could not be loaded.' : ''}</p>
+      {/* Says when the list is updating or incomplete */}
+      <p className={styles.status} role="status">{refreshing ? 'Updating…' : [partial && 'Some universities could not be loaded.', unverified && 'Current affiliations could not be checked.'].filter(Boolean).join(' ')}</p>
+      {!refreshing && (partial || unverified) && <button type="button" className={styles.linkButton} onClick={onRetry}>Try again</button>}
       {error && <p role="alert" className={styles.error}>{error} <button type="button" className={styles.linkButton} onClick={onRetry}>Try again</button></p>}
-      {!error && !refreshing && researchers.length === 0 && <p className={styles.muted}>No researchers within {radius} miles. Try a wider distance or a broader research area.</p>}
+      {!error && !refreshing && !partial && !unverified && researchers.length === 0 && <p className={styles.muted}>No researchers within {radius} miles. Try a wider distance or a broader research area.</p>}
       <ul className={styles.list} aria-busy={refreshing}>
         {researchers.slice(0, shown).map((r) => {
           const d = miles(r.distanceKm);
