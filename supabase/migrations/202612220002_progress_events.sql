@@ -1,4 +1,5 @@
 -- Account sync for the deciphering homepage: one row for each thing a student has done, once.
+-- Applied to the live project on 2026-12-22 with the owner's approval.
 -- `item` is a scrambled code (not a researcher's name or a search), `field` is which word list it counts towards.
 create table if not exists public.progress_events (
   user_id uuid not null references auth.users(id) on delete cascade,

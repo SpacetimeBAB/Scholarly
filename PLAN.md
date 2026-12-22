@@ -29,7 +29,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits
 - [ ] Migrations (need Jeremías's approval first; never run SQL on the live DB)
 - [ ] Account sync of preferences
-- [ ] Account sync of progress: built; needs his approval to run `supabase/migrations/202612220002_progress_events.sql`
+- [x] Account sync of progress (`progress_events`, applied to the live project Dec 22 with his approval)
 - [ ] New per-screen e2e specs against a disposable test account
 - [ ] Gmail send scope check; Turnstile; Google OAuth branding
 
