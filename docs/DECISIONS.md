@@ -1,0 +1,32 @@
+# Decisions
+
+Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.md` (checklist) or `SPEC.md` (contract).
+
+## Onboarding (approved)
+- Pick big fields, then subfields (at least one), then an optional "what excites you" note mapped to OpenAlex topics. Keep the copy short. Steps 1 and 3 are skippable.
+- Behavior (searches, saves, reads, emails) keeps refining the weights. Subfields fill the "Researching: ▾" menu, with one active area.
+- The note is personal data (users may be minors): local or own-account only, and the Privacy page must say so.
+- Mockup: https://claude.ai/artifact/BKMMtU7psA5GTokSCrXSUr
+
+## AI box
+- 5 free messages a day. No provider chosen: keep a provider-agnostic placeholder. Answers anything appropriate, science-leaning.
+- Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge."
+
+## Email
+- In-app composer: send through the student's own Gmail sign-in, or keep a local draft. The student types the recipient address.
+- Gmail send scope is believed "sensitive", not "restricted": confirm against Google's scope table before launch.
+
+## Login (wireframe: `Scholarly 2.pdf`)
+- Centered white card over a swaying Earth globe with paper icons flying off; Log in / Sign up toggle; "Join us to understand all this jargon"; email and password; Google sign-in; Cloudflare Turnstile.
+- Google OAuth verification is in progress on his side; Turnstile comes later. Show an honest "not configured" state until keys exist.
+- Login is only needed for AI, sync and personalization. Wait for his profile wireframe before building user profiles.
+
+## Researchers and Papers
+- "Still at university": affiliation seen on a paper in the last 2 years, shown as a "verified recently" badge.
+- Photos only where reuse rights are clear (for example Wikimedia Commons, with attribution), otherwise initials.
+- Papers: in-app reader for open-access PDFs; paywalled papers show the abstract and a link. Sources for paywalled papers are a later discussion, including the legal risk. Do not start it.
+
+## Assets and scope
+- Logo stays `public/images/scholarly_trans.png` until he delivers a new one.
+- About uses `public/images/Jeremias-Branger.png`; story text is a placeholder until he writes it.
+- Out of scope: professor accounts ("scientist LinkedIn").

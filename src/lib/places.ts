@@ -1,5 +1,5 @@
 import placesData from '../../data/places.json';
-import { distanceInKilometers } from './recommendations/geohash';
+import { distanceInKilometers, encodeGeohash } from './recommendations/geohash';
 import { resolveZip, type ResolvedLocation } from './recommendations/location';
 
 export type Place = {
@@ -41,7 +41,7 @@ export async function searchPlaces(query: string): Promise<Array<{ id: string; l
 }
 
 export async function searchPlacesNearZip(zip: string): Promise<Array<{ id: string; label: string }>> {
-  const location = await resolveZip(zip);
+  const location = resolveZip(zip);
   if (!location) return [];
   const places = await loadPlaces();
   return places
@@ -54,7 +54,6 @@ export async function searchPlacesNearZip(zip: string): Promise<Array<{ id: stri
 export async function resolvePlaceId(id: string): Promise<ResolvedLocation | null> {
   const place = await getPlace(id);
   if (!place) return null;
-  const { encodeGeohash } = await import('./recommendations/geohash');
   return {
     latitude: place.latitude,
     longitude: place.longitude,
@@ -64,10 +63,13 @@ export async function resolvePlaceId(id: string): Promise<ResolvedLocation | nul
   };
 }
 
+// Names the closest place to a point (one pass, no sorting of the whole index)
 export async function nearestPlaceLabel(latitude: number, longitude: number): Promise<string> {
-  const places = await loadPlaces();
-  const nearest = places
-    .map((place) => ({ place, distance: distanceInKilometers({ latitude, longitude }, { latitude: place.latitude, longitude: place.longitude }) }))
-    .sort((first, second) => first.distance - second.distance)[0];
-  return nearest ? `${nearest.place.name}, ${nearest.place.state}` : 'Current area';
+  let nearest: Place | null = null;
+  let best = Infinity;
+  for (const place of await loadPlaces()) {
+    const distance = distanceInKilometers({ latitude, longitude }, place);
+    if (distance < best) { nearest = place; best = distance; }
+  }
+  return nearest ? `${nearest.name}, ${nearest.state}` : 'Current area';
 }
