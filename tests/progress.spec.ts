@@ -94,6 +94,14 @@ test('words already shown are remembered for each account, and move with signed-
   expect(wordsSeen(null, storage)).toBe(0);
 });
 
+test('the first time something was done is the one kept', () => {
+  const now = entry('account', 'a', 'general', '2026-06-01T00:00:00.000Z');
+  const first = entry('account', 'a', 'general', '2026-01-01T00:00:00.000Z');
+  expect(addEntries(done(now), [first]).entries).toEqual([first]);
+  const kept = done(first);
+  expect(addEntries(kept, [now])).toBe(kept);
+});
+
 // A stand-in for the account's table
 function account(rows: Array<Record<string, string>>, broken = false) {
   const error = broken ? { message: 'no such table' } : null;
@@ -148,6 +156,21 @@ test('every onboarding field has words of its own or a close neighbour\'s', () =
   }
   expect(vocabularyKey('dark energy')).toBe('physics');
   expect(vocabularyKey('Energy', 'Batteries')).toBe('energy');
+});
+
+test('a fetch that failed is tried again with the next action', async () => {
+  let online = false;
+  const rows: Array<Record<string, string>> = [];
+  const client = { from: () => ({
+    select: () => ({ eq: () => ({ limit: async () => (online ? { data: [], error: null } : { data: null, error: { message: 'offline' } }) }) }),
+    upsert: async (added: Array<Record<string, string>>) => { rows.push(...added); return { error: null }; },
+  }) } as unknown as Parameters<typeof createSync>[0];
+  const sync = createSync(client, device(done(entry('search', 'a'))));
+  await sync.pull();
+  expect(rows).toHaveLength(0);
+  online = true;
+  await sync.push();
+  expect(rows).toHaveLength(1);
 });
 
 test('a database without the newer fields still takes the other rows', async () => {

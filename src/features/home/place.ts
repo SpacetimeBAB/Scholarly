@@ -78,7 +78,11 @@ export function placeWords(paper: HTMLElement, field: string | null, count: numb
     return area;
   };
 
-  const bars = [...copy.querySelectorAll<HTMLElement>('span[data-bar]')].filter((bar) => inside(bar.getBoundingClientRect(), visibleArea(bar)));
+  // A bar in a column this screen size hides measures as nothing, and must not take a word
+  const bars = [...copy.querySelectorAll<HTMLElement>('span[data-bar]')].filter((bar) => {
+    const box = bar.getBoundingClientRect();
+    return box.width > 0 && inside(box, visibleArea(bar));
+  });
   const placed: HTMLElement[] = [];
   for (const bar of scattered(bars)) {
     if (chosen.size === count) break;
