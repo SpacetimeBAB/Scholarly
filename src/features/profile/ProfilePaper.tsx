@@ -1,8 +1,7 @@
 'use client';
 
 // ProfilePaper: the student's profile, written as a preprint they fill in and publish.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { getSupabaseClient } from '../../../lib/supabase/client';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { usePreferences } from '../../storage/usePreferences';
 import {
   claimPaper, clearProfile, declinePaper, emptyProfile, getFigures, getProfile, hasContactDetails, missingForPublish, paperToClaim,
@@ -10,7 +9,9 @@ import {
 } from '../../storage/profile';
 import PaperLaunch from '../../ui/earth/PaperLaunch';
 import Modal from '../../ui/Modal';
+import { useSync } from '../account/syncStore';
 import Blank from './Blank';
+import ChoosePaper from './ChoosePaper';
 import Figures from './Figures';
 import { titleOf, toLatex } from './latex';
 import PaperView, { PrintSheet } from './PaperView';
@@ -37,6 +38,7 @@ function Editor() {
   const profile = useSyncExternalStore(subscribeProfile, getProfile, () => SERVER_PROFILE);
   const figures = useSyncExternalStore(subscribeProfile, getFigures, () => NO_FIGURES);
   const interests = usePreferences().interests;
+  const { account, paper: saving } = useSync();
   const [notice, setNotice] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
   const [launch, setLaunch] = useState<{ from: DOMRect } | null>(null); // set while the publish animation plays
@@ -44,7 +46,7 @@ function Editor() {
   const [shareUpdated, setShareUpdated] = useState(false); // true once publishing has refreshed a share link
   const sheet = useRef<HTMLElement>(null);
 
-  // Saves every keystroke on this device.
+  // Saves every keystroke on this device; AccountSync then copies it to the account.
   function edit(change: Partial<Profile>) {
     setNotice('');
     try { updateProfile((p) => ({ ...p, ...change })); setSaveFailed(false); } catch { setSaveFailed(true); }
@@ -58,6 +60,10 @@ function Editor() {
 
   const published = profile.published;
   const changed = published !== null && published.signature !== signature(profile, figures);
+
+  // Says where the draft is saved right now.
+  const where = !account || saving === 'failed' ? 'Saved on this device.' : saving === 'saving' ? 'Saving to your account…' : 'Saved to your account.';
+  const savedWhere = `${where} Private unless you share it.`;
 
   // Checks the paper is complete and safe, then sends it off.
   function submit() {
@@ -195,7 +201,8 @@ function Editor() {
         <div className={styles.foot}>
           <p role="status">
             {saveFailed ? <span className={styles.error}>This browser couldn’t save your changes.</span>
-              : notice || (changed ? 'You have changes that aren’t published yet.' : 'Saved on this device. Private unless you share it.')}
+              : notice || (changed ? 'You have changes that aren’t published yet.' : savedWhere)}
+            {account && saving === 'failed' && !saveFailed && <span className={styles.error}> Couldn’t save to your account. Your work is on this device and we’ll try again.</span>}
           </p>
           <button type="button" className={styles.ghost} onClick={() => window.print()}>Download PDF</button>
           <button type="button" className={styles.ghost} onClick={() => setDialog('share')}>Share</button>
@@ -222,7 +229,7 @@ function Editor() {
           {dialog === 'clear' ? (
             <>
               <h2>Delete this paper?</h2>
-              <p>Everything you wrote and your pictures will be removed from this device. This can’t be undone. A share link stays on until you turn it off under Share.</p>
+              <p>Everything you wrote and your pictures will be removed from {account ? 'your account and this device' : 'this device'}. This can’t be undone. A share link stays on until you turn it off under Share.</p>
               <div>
                 <button type="button" className={styles.ghost} onClick={() => setDialog(null)}>Keep it</button>
                 <button type="button" className={styles.primary} onClick={() => { clearProfile(); setNotice(''); setDialog(null); }}>Delete paper</button>
@@ -244,21 +251,13 @@ function Editor() {
   );
 }
 
-// Finds out who is signed in before showing a paper, so one student's never flashes up for another.
+// Waits to know who is signed in (and for their saved paper) before showing one, so one student's never flashes up for another.
 export default function ProfilePaper() {
-  const [account, setAccount] = useState<string | null | undefined>(undefined); // undefined: still checking
-  const [claim, setClaim] = useState<Profile | null>(null); // a signed-out paper this account is being asked about
+  const { account, paperReady } = useSync();
+  const [answered, setAnswered] = useState<string | null>(null); // the account that has just answered
   const [problem, setProblem] = useState('');
-
-  useEffect(() => {
-    const { data } = getSupabaseClient().auth.onAuthStateChange((_event, session) => {
-      const id = session?.user.id ?? null;
-      setOwner(id);
-      setAccount(id);
-      setClaim(id ? paperToClaim(window.localStorage, id) : null);
-    });
-    return () => data.subscription.unsubscribe();
-  }, []);
+  // A signed-out paper this account is being asked about
+  const claim = account && paperReady && answered !== account ? paperToClaim(window.localStorage, account) : null;
 
   function answer(mine: boolean) {
     try {
@@ -269,16 +268,18 @@ export default function ProfilePaper() {
       return;
     }
     setOwner(account!); // rereads the paper
-    setClaim(null);
+    setAnswered(account!);
     setProblem('');
   }
 
-  if (account === undefined) return <main className={styles.page} aria-busy="true" />;
+  if (account === undefined || !paperReady) return <main className={styles.page} aria-busy="true" />;
 
   return (
     <>
       {/* The key starts the editor fresh when the account changes */}
       <Editor key={account ?? 'signed-out'} />
+      {/* Two different drafts (this device and the account): the student picks */}
+      <ChoosePaper />
       <Modal open={claim !== null} title="Is this paper yours?">
         {claim && (
           <div className={styles.dialog}>

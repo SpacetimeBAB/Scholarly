@@ -5,6 +5,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Modal from '../../ui/Modal';
+import { useSync } from '../account/syncStore';
 import { makeInterest, updatePreferences, type Preferences } from '../../storage/preferences';
 import { TAXONOMY } from './taxonomy';
 import styles from './Onboarding.module.css';
@@ -15,6 +16,7 @@ const CUSTOM_MAX = 60;
 export default function Onboarding({ open, editing, prefs, onDone, onClose }: { open: boolean; editing: boolean; prefs: Preferences; onDone: () => void; onClose: () => void }) {
   // When editing, start from what the student already saved so nothing is lost.
   const saved = editing ? prefs.interests : [];
+  const signedIn = Boolean(useSync().account);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [invite, setInvite] = useState(false); // the "start your profile" screen
   const [hasProfilePage, setHasProfilePage] = useState(false);
@@ -32,7 +34,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
     void fetch('/profile', { method: 'HEAD' }).then((response) => setHasProfilePage(response.ok), () => {});
   }, [open, editing]);
 
-  // Saves the choices on this device, then shows the profile invite (first time only) or closes.
+  // Saves the choices (AccountSync copies them to the account), then shows the profile invite (first time only) or closes.
   const finish = (skipped: boolean) => {
     updatePreferences((p) => {
       // Only subfields of fields that are still selected are kept.
@@ -117,7 +119,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
           <>
             <h2 className={styles.title}>Anything else on your mind?</h2>
             <label className="sr-only" htmlFor="note">What excites you</label>
-            <textarea id="note" name="note" autoComplete="off" className={styles.note} value={note} maxLength={NOTE_MAX} rows={4} placeholder="Optional. Saved on this device only." onChange={(e) => setNote(e.target.value)} />
+            <textarea id="note" name="note" autoComplete="off" className={styles.note} value={note} maxLength={NOTE_MAX} rows={4} placeholder={signedIn ? 'Optional. Only you can see it.' : 'Optional. Saved on this device only.'} onChange={(e) => setNote(e.target.value)} />
           </>
         )}
         <div className={styles.actions}>

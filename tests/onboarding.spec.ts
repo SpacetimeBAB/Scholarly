@@ -22,6 +22,13 @@ async function signedIn(page: Page, { asked = false, profilePage = true } = {}) 
     if (method === 'PATCH') { account.asked = true; account.saves.push(route.request().postDataJSON()); return route.fulfill({ status: 204, headers: cors }); }
     return route.fulfill({ headers: cors, json: [{ has_completed_onboarding: account.asked }] });
   });
+  // Nothing saved on the account yet; saves are accepted.
+  await page.route((url) => url.pathname === '/rest/v1/student_saves', (route) => {
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const method = route.request().method();
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    return route.fulfill({ headers: cors, json: method === 'GET' ? [] : [{ updated_at: '2026-01-01T00:00:00.000Z' }] });
+  });
   await page.route((url) => url.pathname === '/profile', (route) => route.fulfill({ status: profilePage ? 200 : 404, contentType: 'text/html', body: 'profile' }));
   return account;
 }

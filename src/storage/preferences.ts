@@ -1,5 +1,6 @@
 // Preferences store: the student's research areas, optional note, approximate location and daily AI count.
-// Lives in this browser's localStorage (signed-out mode, as the sketch says); account sync arrives with the Supabase phase.
+// Each account (and signed out) has its own copy in this browser, so people sharing a computer don't see each other's.
+// AccountSync also keeps the areas and note on the account. Location, AI count and the AI key never leave the browser.
 
 export const PREFERENCES_KEY = 'scholarly.preferences.v1';
 export const AI_DAILY_LIMIT = 5;
@@ -13,7 +14,7 @@ export type Preferences = {
   interests: Interest[];
   /** The one area being researched right now (an id from `interests`; null only when there are none). */
   activeId: string | null;
-  /** Optional free text about what excites the student. Personal data: stays on this device. */
+  /** Optional free text about what excites the student. Personal data: this device and the student's own account only. */
   note: string;
   location: StoredLocation | null;
   ai: { day: string; used: number };
@@ -37,11 +38,11 @@ export function makeInterest(field: string, subfield: string | null): Interest {
   return { id: interestId(field, subfield), field, subfield, label: subfield ?? field };
 }
 
-export function readPreferences(storage: StorageLike | null, now = new Date()): Preferences {
+export function readPreferences(storage: StorageLike | null, now = new Date(), key = PREFERENCES_KEY): Preferences {
   const base = emptyPreferences(now);
   if (!storage) return base;
   try {
-    const raw = storage.getItem(PREFERENCES_KEY);
+    const raw = storage.getItem(key);
     if (!raw) return base;
     const parsed = JSON.parse(raw) as Partial<Preferences>;
     const interests = Array.isArray(parsed.interests) ? parsed.interests.filter((i) => typeof i?.id === 'string' && typeof i.label === 'string') : [];
@@ -75,25 +76,74 @@ export function setActive(prefs: Preferences, id: string): Preferences {
   return prefs.interests.some((i) => i.id === id) ? { ...prefs, activeId: id } : prefs;
 }
 
+// ---- what goes to the account ----
+export type Research = Pick<Preferences, 'onboarded' | 'interests' | 'activeId' | 'note'>;
+
+/** The part of the preferences that is saved to the account, rebuilt from known fields only. */
+export function researchOf(value: unknown): Research {
+  const { onboarded, interests, activeId, note } = readPreferences({ getItem: () => JSON.stringify(value ?? {}), setItem: () => {} });
+  return { onboarded, interests: interests.map(({ id, field, subfield, label }) => ({ id, field, subfield, label })), activeId, note };
+}
+
+export const noResearch = (research: Research) => research.interests.length === 0 && !research.note;
+
+/** Both copies changed: keep every area from both. The note typed on this device wins, unless there is none. */
+export function mergeResearch(device: Research, account: Research): Research {
+  const interests = [...device.interests, ...account.interests.filter((a) => !device.interests.some((d) => d.id === a.id))];
+  return researchOf({ onboarded: device.onboarded || account.onboarded, interests, activeId: device.activeId ?? account.activeId, note: device.note || account.note });
+}
+
+// ---- whose preferences are these ----
+type FullStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export const preferencesKey = (owner: string | null) => (owner ? `${PREFERENCES_KEY}:${owner}` : PREFERENCES_KEY);
+
+/** Moves what was chosen signed out into an account that has nothing of its own yet. */
+export function claimPreferences(storage: FullStorage, owner: string): boolean {
+  const signedOut = storage.getItem(PREFERENCES_KEY);
+  if (signedOut === null || storage.getItem(preferencesKey(owner)) !== null) return false;
+  storage.setItem(preferencesKey(owner), signedOut);
+  storage.removeItem(PREFERENCES_KEY);
+  return true;
+}
+
 // ---- browser binding (React reads this through usePreferences) ----
 const listeners = new Set<() => void>();
+let owner: string | null = null;
 let cache: Preferences | null = null;
+const emit = () => listeners.forEach((listener) => listener());
 
 export function getPreferences(): Preferences {
-  if (!cache) cache = readPreferences(typeof window === 'undefined' ? null : window.localStorage);
+  if (!cache) cache = readPreferences(typeof window === 'undefined' ? null : window.localStorage, new Date(), preferencesKey(owner));
   return cache;
+}
+
+// Switches to another account's preferences (also call after claiming, to reread them).
+export function setPreferencesOwner(next: string | null) {
+  owner = next;
+  cache = null;
+  emit();
 }
 
 export function subscribePreferences(listener: () => void): () => void {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  // Rereads when another tab changes them, so this tab doesn't save its old copy over them.
+  const fromOtherTab = (event: StorageEvent) => {
+    if (event.key !== null && event.key !== preferencesKey(owner)) return;
+    cache = null;
+    listener();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('storage', fromOtherTab);
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', fromOtherTab);
+  };
 }
 
 export function updatePreferences(change: (current: Preferences) => Preferences) {
   const next = change(getPreferences());
   cache = next;
-  window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify(next)); // throws on quota/private mode: callers see the real error
-  listeners.forEach((listener) => listener());
+  window.localStorage.setItem(preferencesKey(owner), JSON.stringify(next)); // throws on quota/private mode: callers see the real error
+  emit();
 }
 
 /** Counts one AI message against today's allowance. */

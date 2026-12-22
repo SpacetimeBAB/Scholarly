@@ -31,6 +31,12 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Private by default. The student can download it, or create a share link to send to professors or post (LinkedIn). Professor accounts that see student profiles come later; do not build them yet.
 - Share link safeguards (minors): off until created, unguessable, can be turned off (deletes the server copy), not indexed, and publishing is blocked while the paper holds an email address or phone number.
 
+## Saving to the account
+- A signed-in student's research areas, note and profile draft (with pictures) are saved to their account (`student_saves`, owner-only), and still kept in the browser (Dec 22, he approved the table).
+- Location, the daily AI count and any AI key stay in the browser only, one copy per account.
+- Signed-out areas move into an account that has none saved yet. A signed-out paper still asks "Is this paper yours?".
+- Two different drafts: ask which to keep and back up the other on the device (coordinator's call, Dec 22; not yet confirmed by Jeremías). Areas changed in two places are combined.
+
 ## Researchers and Papers
 - "Still at university": affiliation seen on a paper in the last 2 years, shown as a "verified recently" badge.
 - Photos only where reuse rights are clear (for example Wikimedia Commons, with attribution), otherwise initials.

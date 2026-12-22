@@ -2,6 +2,7 @@
 
 // DashboardClient: the Dashboard screen. One white panel: the Researching menu on top, then ask box + reads | nearby research.
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSync } from '../account/syncStore';
 import { usePreferences } from '../../storage/usePreferences';
 import Assistant from './Assistant';
 import Nearby from './Nearby';
@@ -18,9 +19,10 @@ export default function DashboardClient() {
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
   const { account, markAsked } = useAccountOnboarding();
   const hasAreas = prefs.interests.length > 0;
+  const { researchReady } = useSync(); // waits for areas saved on the account before asking for them
 
   // Ask for areas by itself: once per account on its first login, or once per device when signed out.
-  const due = hydrated && account !== null && (account.userId ? !account.asked && !hasAreas : !prefs.onboarded);
+  const due = hydrated && researchReady && account !== null && (account.userId ? !account.asked && !hasAreas : !prefs.onboarded);
   const [firstRun, setFirstRun] = useState(false); // stays on through the last screen, after the areas are saved
   if (due && !firstRun) setFirstRun(true);
   const showOnboarding = editing || firstRun;

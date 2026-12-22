@@ -175,6 +175,13 @@ type StudentProfile = {
   Relationships: [];
 };
 
+type StudentSave = {
+  Row: { user_id: string; kind: 'research' | 'paper'; content: Json; updated_at: string };
+  Insert: { user_id: string; kind: 'research' | 'paper'; content: Json; updated_at?: string };
+  Update: { user_id?: string; kind?: 'research' | 'paper'; content?: Json; updated_at?: string };
+  Relationships: [];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -185,6 +192,7 @@ export type Database = {
       saved_researchers: SavedResearcher;
       recent_searches: RecentSearch;
       student_profiles: StudentProfile;
+      student_saves: StudentSave;
     };
     Views: Record<string, never>;
     Functions: {

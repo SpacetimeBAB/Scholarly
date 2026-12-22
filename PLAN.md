@@ -28,7 +28,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 ## Phase 2: Supabase, security, real tests
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits
 - [ ] Migrations (need Jeremías's approval first; never run SQL on the live DB)
-- [ ] Account sync of preferences and progress
+- [x] Account sync of research areas, note and profile draft
+- [ ] Account sync of progress
 - [ ] New per-screen e2e specs against a disposable test account
 - [ ] Gmail send scope check; Turnstile; Google OAuth branding
 

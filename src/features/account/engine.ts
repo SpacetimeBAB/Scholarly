@@ -1,0 +1,155 @@
+// Runs account saving for the signed-in student: reads and writes the student_saves table and the browser copies.
+import { getSupabaseClient } from '../../../lib/supabase/client';
+import type { Json } from '../../../lib/supabase/database.types';
+import { fingerprint, syncOnce, unsaved, type Local, type Mark, type MarkStore, type Remote, type SaveKind, type SyncResult } from '../../storage/accountSync';
+import { claimPreferences, getPreferences, mergeResearch, noResearch, researchOf, setPreferencesOwner, updatePreferences, type Research } from '../../storage/preferences';
+import { backupPaper, noPaper, paperOf, readPaper, setOwner, writePaper, type Paper } from '../../storage/profile';
+import { getSync, setSync, signedOutState } from './syncStore';
+
+const KINDS: SaveKind[] = ['research', 'paper'];
+const markKey = (owner: string, kind: SaveKind) => `scholarly.sync.v1:${owner}:${kind}`;
+const editedKey = (owner: string) => `scholarly.sync.v1:${owner}:paper-edited`;
+
+// Where the two copies of one kind last agreed
+const marks = (owner: string, kind: SaveKind): MarkStore => ({
+  get() {
+    try { return JSON.parse(window.localStorage.getItem(markKey(owner, kind)) ?? 'null') as Mark | null; } catch { return null; }
+  },
+  set(mark) { window.localStorage.setItem(markKey(owner, kind), JSON.stringify(mark)); },
+});
+
+// True while the account copy is being written into this browser, which is not the student editing.
+let applying = false;
+function apply(write: () => void) {
+  applying = true;
+  try { write(); } finally { applying = false; }
+}
+
+// The browser copies
+const research = (owner: string): Local<Research> => ({
+  get: () => researchOf(getPreferences()),
+  set: (value) => apply(() => updatePreferences((p) => ({ ...p, ...value }))),
+  clean: researchOf,
+  isEmpty: noResearch,
+  merge(device, account) {
+    // Only one note fits, so a different one from the account is kept as a backup in this browser.
+    if (account.note && account.note !== device.note) window.localStorage.setItem(`scholarly.preferences.note-backup.v1:${owner}`, account.note);
+    return mergeResearch(device, account);
+  },
+});
+const paper = (owner: string): Local<Paper> => ({
+  get: () => readPaper(window.localStorage, owner),
+  set: (value) => apply(() => { writePaper(window.localStorage, owner, value); setOwner(owner); }),
+  clean: paperOf,
+  isEmpty: noPaper,
+  merge: () => null, // writing can't be combined safely: the student chooses
+});
+
+// The account copy (RLS lets a student reach only their own rows)
+function remote(owner: string, kind: SaveKind): Remote {
+  const table = () => getSupabaseClient().from('student_saves');
+  const select = (columns: string) => table().select(columns).eq('user_id', owner).eq('kind', kind).maybeSingle<{ content: unknown; updated_at: string }>();
+  return {
+    async stamp() {
+      const { data, error } = await select('updated_at');
+      if (error) throw error;
+      return data?.updated_at ?? null;
+    },
+    async read() {
+      const { data, error } = await select('content, updated_at');
+      if (error) throw error;
+      return data ? { content: data.content, updatedAt: data.updated_at } : null;
+    },
+    async write(content, expected) {
+      const row = { content: content as Json, updated_at: new Date().toISOString() };
+      const query = expected === null
+        ? table().insert({ user_id: owner, kind, ...row })
+        : table().update(row).eq('user_id', owner).eq('kind', kind).eq('updated_at', expected);
+      const { data, error } = await query.select('updated_at').maybeSingle();
+      if (error && error.code !== '23505') throw error; // 23505: another tab or device created it first
+      return data?.updated_at ?? null;
+    },
+  };
+}
+
+const running: Partial<Record<SaveKind, Promise<void>>> = {};
+const again: Partial<Record<SaveKind, boolean>> = {};
+
+// One kind at a time; a change that arrives mid-save runs once more afterwards.
+export function sync(kind: SaveKind): Promise<void> {
+  if (running[kind]) { again[kind] = true; return running[kind]; }
+  const run = async () => {
+    do {
+      again[kind] = false;
+      const owner = getSync().account;
+      if (!owner || (kind === 'paper' && getSync().choice)) return;
+      const current = () => getSync().account === owner;
+      try {
+        const pass = (): Promise<SyncResult<unknown>> => kind === 'research'
+          ? syncOnce(research(owner), remote(owner, kind), marks(owner, kind), current)
+          : syncOnce(paper(owner), remote(owner, kind), marks(owner, kind), current);
+        const result = await pass().catch(pass); // one retry, for a copy that moved while saving
+        if (!current()) continue;
+        if (result.status === 'conflict') {
+          const { device, account, accountAt } = result as Extract<SyncResult<Paper>, { status: 'conflict' }>;
+          setSync({ choice: { device, account, accountAt, deviceAt: window.localStorage.getItem(editedKey(owner)) } });
+        }
+        setSync({ [kind]: 'saved', [`${kind}Ready`]: true });
+      } catch {
+        if (current()) setSync({ [kind]: 'failed', [`${kind}Ready`]: true });
+      }
+    } while (again[kind]);
+  };
+  return (running[kind] = run().finally(() => { running[kind] = undefined; }));
+}
+
+export const syncAll = () => Promise.all(KINDS.map(sync));
+
+// Called when someone signs in or out.
+export async function switchAccount(owner: string | null) {
+  if (getSync().account === owner) return;
+  setSync(signedOutState(owner));
+  setOwner(owner);
+  setPreferencesOwner(owner);
+  if (!owner) return;
+  await Promise.all(KINDS.map((kind) => running[kind])); // lets the last account's saves finish first
+  if (getSync().account !== owner) return;
+  // What was chosen signed out moves in, unless the account already has its own. If the account can't be
+  // reached it moves in too, so nothing seems to vanish; the two are combined at the next successful save.
+  const theirs = await remote(owner, 'research').stamp().catch(() => null);
+  if (getSync().account !== owner) return;
+  if (theirs === null) {
+    try {
+      if (claimPreferences(window.localStorage, owner)) setPreferencesOwner(owner);
+    } catch { /* storage full or blocked: it stays signed out */ }
+  }
+  if (getSync().account === owner) await syncAll();
+}
+
+/** Something changed in this browser: note when, and say whether the account is behind. */
+export function changed(kind: SaveKind): boolean {
+  const owner = getSync().account;
+  if (applying || !owner || !getSync()[`${kind}Ready`]) return false;
+  const local = kind === 'research' ? research(owner) : paper(owner);
+  if (!unsaved(local as Local<unknown>, marks(owner, kind).get())) return false;
+  if (kind === 'paper') try { window.localStorage.setItem(editedKey(owner), new Date().toISOString()); } catch { /* only used to label versions */ }
+  setSync({ [kind]: 'saving' });
+  return true;
+}
+
+// The student picked one of two papers. The other is kept as a backup in this browser.
+export async function choosePaper(keep: 'device' | 'account') {
+  const { account: owner, choice } = getSync();
+  if (!owner || !choice) return;
+  const mine = readPaper(window.localStorage, owner);
+  if (keep === 'account') {
+    backupPaper(window.localStorage, owner, mine); // throws if it can't be kept, and then nothing is replaced
+    paper(owner).set(choice.account);
+  } else {
+    backupPaper(window.localStorage, owner, choice.account);
+  }
+  // Mark the account copy as seen, so the chosen version is what stays.
+  marks(owner, 'paper').set({ at: choice.accountAt, hash: fingerprint(choice.account) });
+  setSync({ choice: null });
+  await sync('paper');
+}

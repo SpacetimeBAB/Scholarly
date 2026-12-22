@@ -131,3 +131,8 @@
   .keep, .view figure, .view li { break-inside: avoid; }
   .view img { max-height: 4in; }
 }
+
+/* The two drafts in "Which draft do you want to keep?", split by a hairline */
+.dialog .version { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.version p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.version button { margin-top: 8px; border: 1px solid var(--hairline); }
