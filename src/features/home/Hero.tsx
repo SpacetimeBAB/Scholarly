@@ -13,7 +13,7 @@ import { wordCount, wordText } from './place';
 import { useWords } from './useWords';
 import { useWordPopup } from './useWordPopup';
 import { buildPaper, HERO_BLOCK, HERO_COLUMN, type Block, type Token } from './layout';
-import { vocabularyKey } from './vocabulary';
+import { MAX_WORDS, vocabularyKey } from './vocabulary';
 import styles from './Hero.module.css';
 
 const EQUATIONS = [
@@ -26,7 +26,7 @@ export default function Hero() {
   const progress = useProgress();
   const fraction = deciphered(progress);
   // Words come from the field used most; onboarding picks decide before there is any use, and settle ties.
-  const { interests, activeId } = usePreferences();
+  const { interests, activeId, terms } = usePreferences();
   const picked = interests.find((i) => i.id === activeId);
   const field = topField(progress, picked ? vocabularyKey(picked.field, picked.subfield) : null);
   const columns = useMemo(() => buildPaper(), []);
@@ -36,16 +36,16 @@ export default function Hero() {
   const unlocked = founderUnlocked(progress);
   const [noteAt, setNoteAt] = useState(''); // where the founder's note sits, so no word goes under it
   const placeNote = useCallback((where: string) => setNoteAt(where), []);
-  const words = useWords(paper, owner, field, wordCount(fraction), noteAt, styles.word);
+  const words = useWords(paper, owner, field, Math.min(MAX_WORDS, wordCount(fraction) + terms.length), noteAt, styles.word, terms);
   const newFrom = useNewWords(words?.size ?? 0);
 
   // A redacted bar, or a real word once it has been deciphered
   const renderToken = (token: Token) => {
     const rank = words?.get(token.id);
     if (rank === undefined) return <span key={token.id} data-bar={token.id} className={styles.bar} style={{ width: token.width }} aria-hidden="true" />;
-    const text = wordText(field, rank);
-    const entry = unlockedBy(progress, rank);
-    const why = entry ? unlockLabel(entry, interests) : '';
+    const text = wordText(field, rank, terms);
+    const entry = rank < terms.length ? undefined : unlockedBy(progress, rank - terms.length);
+    const why = rank < terms.length ? 'You had this explained in a paper' : entry ? unlockLabel(entry, interests) : '';
     const fresh = rank >= newFrom;
     return (
       <button

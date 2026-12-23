@@ -10,7 +10,7 @@ const onboard = (page: Page) => page.addInitScript(() => window.localStorage.set
 
 const open = async (page: Page) => {
   await onboard(page);
-  await page.route((url) => url.pathname === '/api/papers/foundational', (route) => route.fulfill({ json: { results: [] } }));
+  await page.route((url) => url.pathname === '/api/papers/shelves', (route) => route.fulfill({ json: { foundational: [], recommended: [] } }));
   await page.goto('/dashboard');
 };
 
@@ -31,8 +31,8 @@ test('a question is sent on submit and shows papers, three at a time', async ({ 
   await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: false } }));
   await page.getByRole('link', { name: 'Read Paper 2 in Papers' }).click();
   await expect(page.getByRole('heading', { name: 'Paper 2' })).toBeVisible();
-  await expect(page.getByText('The reader is coming soon.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Open the original' })).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.getByRole('heading', { name: 'Abstract' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Open (the original|on publisher site)/ })).toHaveAttribute('rel', 'noopener noreferrer');
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.getByText('Paper 6', { exact: true })).toBeVisible();
   expect(asked).toEqual([{ question: 'why do galaxies spin so fast?' }]);
@@ -82,12 +82,12 @@ test('a failed retry keeps both choices, even when the server answers with a web
   await expect(page.getByRole('button', { name: 'Match words (less accurate)' })).toBeVisible();
 });
 
-test('Back on a paper opened directly goes to the Dashboard', async ({ page }) => {
+test('Back on a paper opened directly goes to Papers', async ({ page }) => {
   await onboard(page);
   await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: false } }));
-  await page.route((url) => url.pathname === '/api/papers/foundational', (route) => route.fulfill({ json: { results: [] } }));
+  await page.route((url) => url.pathname === '/api/papers/shelves', (route) => route.fulfill({ json: { foundational: [], recommended: [] } }));
   await page.goto('/papers?id=W2');
   await expect(page.getByRole('heading', { name: 'Paper 2' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/papers$/);
 });

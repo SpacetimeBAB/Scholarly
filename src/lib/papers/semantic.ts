@@ -80,11 +80,7 @@ async function fetchPapers(endpoint: 'semantic' | 'works', search: Record<string
     select: SELECT,
   }, { cache: 'no-store' });
   const data = await response.json() as { results?: Work[] };
-  // Some titles arrive with formatting tags in them
-  return (data.results ?? []).map((work) => {
-    const paper = mapWork(work);
-    return { ...paper, title: paper.title.replace(/<[^>]*>/g, '') };
-  });
+  return (data.results ?? []).map((work) => mapWork(work));
 }
 
 // Finds papers that match the meaning of a question.

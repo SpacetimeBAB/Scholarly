@@ -65,7 +65,7 @@ export function reconstructAbstract(index: Record<string, number[]> | undefined,
   return words.filter(Boolean).join(' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
-export function mapWork(work: Work, interestMatch = 0): Paper {
+export function mapWork(work: Work, interestMatch = 0, abstractLength = 1200): Paper {
   const locations = work.locations ?? (work.primary_location ? [work.primary_location] : []);
   const doiIsArxiv = /(?:^|\/)10\.48550\/arxiv/i.test(work.doi ?? '');
   const publisher = doiIsArxiv ? undefined : locations.map((location) => location.landing_page_url)
@@ -77,11 +77,11 @@ export function mapWork(work: Work, interestMatch = 0): Paper {
   const arxiv = arxivLink(work);
   return {
     id: normalizeWorkId(work.id) ?? work.id ?? '',
-    title: work.display_name ?? work.title ?? 'Untitled paper',
+    title: (work.display_name ?? work.title ?? 'Untitled paper').replace(/<[^>]*>/g, ''), // some titles carry formatting tags
     year: work.publication_year ?? null,
     venue: locations.map((location) => location.source?.display_name).find(Boolean) ?? undefined,
     authors: (work.authorships ?? []).slice(0, 3).map((entry) => entry.author?.display_name).filter(Boolean).join(', ') || 'Unknown author',
-    abstract: reconstructAbstract(work.abstract_inverted_index),
+    abstract: reconstructAbstract(work.abstract_inverted_index, abstractLength),
     links: { ...(publisher ? { publisher } : {}), ...(arxiv ? { arxiv } : {}), ...(pdf ? { pdf } : {}) },
     citedBy: work.cited_by_count ?? 0,
     topic: work.primary_topic?.display_name,

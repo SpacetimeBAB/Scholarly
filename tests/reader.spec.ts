@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { isReaderHost, pickReadablePdf, toArxivPdf } from '../src/lib/papers/reader';
+import { wordText } from '../src/features/home/place';
+import { MAX_WORDS } from '../src/features/home/vocabulary';
+import { isReaderHost, pickReadablePdf, readablePdfs, toArxivPdf } from '../src/lib/papers/reader';
+import { isTerm } from '../src/storage/preferences';
 import { buildCsp } from '../src/lib/security/csp';
 
 test('arXiv abstract links become PDF links', () => {
@@ -30,4 +33,18 @@ test('CSP keeps frames and plugins locked except where the reader needs them', (
   const reader = buildCsp({ ...base, frameAncestors: "'self'", objectSrc: "'self'" });
   expect(reader).toContain("frame-ancestors 'self'");
   expect(reader).toContain("object-src 'self'");
+});
+
+test('every allowed copy is tried, arXiv first', () => {
+  expect(readablePdfs({ locations: [{ pdf_url: 'https://zenodo.org/p.pdf' }, { landing_page_url: 'https://arxiv.org/abs/2101.00001' }] }))
+    .toEqual(['https://arxiv.org/pdf/2101.00001', 'https://zenodo.org/p.pdf']);
+});
+
+test('a term explained in a paper comes first and is never shown a third time', () => {
+  const learned = ['black holes'];
+  const words = Array.from({ length: MAX_WORDS }, (_, rank) => wordText('physics', rank, learned));
+  expect(words[0]).toBe('black holes');
+  expect(words.filter((word) => word === 'black holes')).toHaveLength(1);
+  expect(isTerm('dark matter')).toBe(true);
+  expect(isTerm('a whole long sentence that was highlighted')).toBe(false);
 });

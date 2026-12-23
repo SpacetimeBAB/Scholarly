@@ -15,8 +15,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       select: 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index',
     }, { next: { revalidate: 86400 } });
     const work = await response.json() as Work;
-    const paper = mapWork(work);
-    return NextResponse.json({ paper: { ...paper, abstract: paper.abstract }, readable: Boolean(pickReadablePdf(work)) });
+    const paper = mapWork(work, 0, 6000); // the reader shows the whole abstract
+    return NextResponse.json({ paper, readable: Boolean(pickReadablePdf(work)) });
   } catch (error) {
     if (error instanceof OpenAlexError && error.status === 404) return NextResponse.json({ error: 'Paper not found.' }, { status: 404 });
     return NextResponse.json({ error: 'Paper details are temporarily unavailable.' }, { status: 502 });

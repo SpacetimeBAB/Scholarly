@@ -58,6 +58,13 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Photos only where reuse rights are clear (for example Wikimedia Commons, with attribution), otherwise initials.
 - Papers: in-app reader for open-access PDFs; paywalled papers show the abstract and a link. Sources for paywalled papers are a later discussion, including the legal risk. Do not start it.
 
+## Papers reader
+- Shelves are a YouTube-like grid of page previews made from each paper's real title and abstract (his ask, Dec 23). The Dashboard keeps three recommended reads and "See all in Papers".
+- pdfjs-dist is the one new dependency: the browser's own PDF viewer can't report highlighted text.
+- Notes are saved like email drafts (this device, or the account when signed in).
+- Starting values, easy to change: a paper counts as read after 30 seconds on screen; a highlighted phrase of up to 4 words that gets explained can appear on Home.
+- Sci-Hub is not built in (recommended to him Dec 23; he has not replied yet).
+
 ## Assets and scope
 - Logo stays `public/images/scholarly_trans.png` until he delivers a new one.
 - About uses `public/images/Jeremias-Branger.png`; story text is a placeholder until he writes it.

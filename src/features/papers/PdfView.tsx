@@ -1,0 +1,106 @@
+'use client';
+
+// PdfView: draws a paper's PDF page by page, with real selectable text on top so passages can be highlighted.
+import { useEffect, useRef, useState } from 'react';
+import styles from './Papers.module.css';
+
+type Pdfjs = typeof import('pdfjs-dist');
+type Doc = Awaited<ReturnType<Pdfjs['getDocument']>['promise']>;
+
+export default function PdfView({ paperId, onReady, onError }: { paperId: string; onReady: () => void; onError: (message: string) => void }) {
+  const [loaded, setLoaded] = useState<{ pdfjs: Pdfjs; doc: Doc; ratio: number } | null>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const callbacks = useRef({ onReady, onError });
+  useEffect(() => { callbacks.current = { onReady, onError }; });
+
+  // Fetches the PDF through our own server and opens it.
+  useEffect(() => {
+    const controller = new AbortController();
+    let task: ReturnType<Pdfjs['getDocument']> | undefined;
+    (async () => {
+      const response = await fetch(`/api/papers/${paperId}/pdf`, { signal: controller.signal });
+      if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { error?: string }).error ?? 'The PDF could not be loaded.');
+      const data = await response.arrayBuffer();
+      // The "legacy" build also runs on older phones and school computers
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs') as unknown as Pdfjs;
+      if (controller.signal.aborted) return;
+      pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+      task = pdfjs.getDocument({ data, cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/standard_fonts/', wasmUrl: '/pdfjs/wasm/' });
+      const doc = await task.promise;
+      const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+      if (controller.signal.aborted) return;
+      setLoaded({ pdfjs, doc, ratio: first.height / first.width });
+      callbacks.current.onReady();
+    })().catch((e: unknown) => {
+      if (controller.signal.aborted) return;
+      callbacks.current.onError(e instanceof Error && e.name === 'Error' ? e.message : 'This PDF could not be opened.');
+    });
+    return () => { controller.abort(); void task?.destroy(); };
+  }, [paperId]);
+
+  // Pages are redrawn to fit when the column changes width (window resize, side panel).
+  useEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    let timer = 0;
+    const measure = () => setWidth(Math.floor(el.clientWidth));
+    const observer = new ResizeObserver(() => { window.clearTimeout(timer); timer = window.setTimeout(measure, 150); });
+    measure();
+    observer.observe(el);
+    return () => { observer.disconnect(); window.clearTimeout(timer); };
+  }, []);
+
+  return (
+    <div ref={holder} className={styles.pdf} aria-busy={!loaded}>
+      {!loaded && <><p className="sr-only" role="status">Loading the paper…</p><div className={styles.pageSkeleton} /></>}
+      {loaded && width > 0 && Array.from({ length: loaded.doc.numPages }, (_, i) => (
+        <Page key={i} pdfjs={loaded.pdfjs} doc={loaded.doc} number={i + 1} width={width} ratio={loaded.ratio} />
+      ))}
+    </div>
+  );
+}
+
+// One page. It is drawn only while near the screen, so long papers don't use up a phone's memory.
+function Page({ pdfjs, doc, number, width, ratio }: { pdfjs: Pdfjs; doc: Doc; number: number; width: number; ratio: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [height, setHeight] = useState(0); // the real height once drawn
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: '1200px 0px' });
+    observer.observe(ref.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current!;
+    if (!near) return;
+    let cancelled = false;
+    let stop = () => {};
+    const canvas = document.createElement('canvas');
+    const text = document.createElement('div');
+    text.className = 'textLayer';
+    (async () => {
+      const page = await doc.getPage(number);
+      if (cancelled) return;
+      const scale = width / page.getViewport({ scale: 1 }).width;
+      const viewport = page.getViewport({ scale });
+      const sharp = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewport.width * sharp);
+      canvas.height = Math.floor(viewport.height * sharp);
+      el.style.setProperty('--total-scale-factor', String(scale));
+      el.style.setProperty('--scale-round-x', '1px');
+      el.style.setProperty('--scale-round-y', '1px');
+      setHeight(viewport.height);
+      el.replaceChildren(canvas, text);
+      const render = page.render({ canvas, viewport, transform: [sharp, 0, 0, sharp, 0, 0] });
+      const layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport });
+      stop = () => { render.cancel(); layer.cancel(); };
+      await Promise.all([render.promise, layer.render()]);
+    })().catch(() => { if (!cancelled) el.textContent = `Page ${number} could not be drawn.`; });
+    return () => { cancelled = true; stop(); canvas.width = 0; el.replaceChildren(); };
+  }, [doc, pdfjs, near, number, width]);
+
+  return <div ref={ref} className={styles.sheet} style={{ width, height: height || width * ratio }} data-page={number} />;
+}

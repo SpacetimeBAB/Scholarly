@@ -20,7 +20,7 @@ function Paper({ p, lit }: { p: Publication; lit: boolean }) {
         <p className={styles.paperTitle}>{p.title}</p>
         <p className={styles.meta}>{[p.year, p.venue].filter(Boolean).join(' · ')}</p>
       </div>
-      <Link href={`/papers?q=${encodeURIComponent(p.title)}`} className={styles.textLink} aria-label={`Read ${p.title} in Papers`}>Read in Papers →</Link>
+      <Link href={`/papers?id=${p.id}&q=${encodeURIComponent(p.title)}`} className={styles.textLink} aria-label={`Read ${p.title} in Papers`}>Read in Papers →</Link>
     </li>
   );
 }
