@@ -51,7 +51,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         return new Response(upstream.body!.pipeThrough(limitBytes(READER_MAX_BYTES)), {
           headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' },
         });
-      } catch {
+      } catch (error) {
+        console.warn(`PDF fetch failed: ${new URL(url).hostname} ${error instanceof Error ? String(error.cause ?? error.message) : ''}`);
         if (controller.signal.aborted) return NextResponse.json({ error: 'The PDF host did not respond in time.' }, { status: 504 });
       }
     }
@@ -76,6 +77,8 @@ async function fetchPdf(url: string, signal: AbortSignal): Promise<Response | nu
     upstream = await get(next);
   }
   if (upstream.ok && upstream.body && (upstream.headers.get('content-type') ?? '').includes('application/pdf')) return upstream;
+  // Records why a repository's copy couldn't be used (its answer only, nothing about the reader)
+  console.warn(`PDF refused: ${new URL(current).hostname} answered ${upstream.status} ${upstream.headers.get('content-type') ?? 'no content type'}, server ${upstream.headers.get('server') ?? 'unnamed'}, challenge ${upstream.headers.get('cf-mitigated') ?? 'none'}`);
   await upstream.body?.cancel();
   return null;
 }
