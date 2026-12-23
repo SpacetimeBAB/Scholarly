@@ -18,3 +18,9 @@ export function checkRateLimit(key: string, limit = 30, windowMs = 60_000, cost 
   current.count += cost;
   return true;
 }
+
+// Gives back one unit, for a try that was refused and so shouldn't count.
+export function refundRateLimit(key: string) {
+  const current = requests.get(key);
+  if (current && current.count > 0) current.count -= 1;
+}
