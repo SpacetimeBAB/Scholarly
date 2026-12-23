@@ -7,7 +7,9 @@ import styles from './Papers.module.css';
 type Pdfjs = typeof import('pdfjs-dist');
 type Doc = Awaited<ReturnType<Pdfjs['getDocument']>['promise']>;
 
-export default function PdfView({ paperId, onReady, onError }: { paperId: string; onReady: () => void; onError: (message: string) => void }) {
+const FIT_MAX = 1100; // wider than this and lines get tiring to follow
+
+export default function PdfView({ paperId, zoom, onReady, onError }: { paperId: string; zoom: number; onReady: () => void; onError: (message: string) => void }) {
   const [loaded, setLoaded] = useState<{ pdfjs: Pdfjs; doc: Doc; ratio: number } | null>(null);
   const holder = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -44,7 +46,7 @@ export default function PdfView({ paperId, onReady, onError }: { paperId: string
     const el = holder.current;
     if (!el) return;
     let timer = 0;
-    const measure = () => setWidth(Math.floor(el.clientWidth));
+    const measure = () => setWidth(Math.min(el.clientWidth - 2, FIT_MAX)); // 2px for the sheet's edge
     const observer = new ResizeObserver(() => { window.clearTimeout(timer); timer = window.setTimeout(measure, 150); });
     measure();
     observer.observe(el);
@@ -55,7 +57,7 @@ export default function PdfView({ paperId, onReady, onError }: { paperId: string
     <div ref={holder} className={styles.pdf} aria-busy={!loaded}>
       {!loaded && <><p className="sr-only" role="status">Loading the paper…</p><div className={styles.pageSkeleton} /></>}
       {loaded && width > 0 && Array.from({ length: loaded.doc.numPages }, (_, i) => (
-        <Page key={i} pdfjs={loaded.pdfjs} doc={loaded.doc} number={i + 1} width={width} ratio={loaded.ratio} />
+        <Page key={i} pdfjs={loaded.pdfjs} doc={loaded.doc} number={i + 1} width={Math.floor(width * zoom)} ratio={loaded.ratio} />
       ))}
     </div>
   );
@@ -65,7 +67,7 @@ export default function PdfView({ paperId, onReady, onError }: { paperId: string
 function Page({ pdfjs, doc, number, width, ratio }: { pdfjs: Pdfjs; doc: Doc; number: number; width: number; ratio: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const [height, setHeight] = useState(0); // the real height once drawn
+  const [shape, setShape] = useState(0); // the page's own height for each unit of width, once drawn
 
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: '1200px 0px' });
@@ -92,7 +94,7 @@ function Page({ pdfjs, doc, number, width, ratio }: { pdfjs: Pdfjs; doc: Doc; nu
       el.style.setProperty('--total-scale-factor', String(scale));
       el.style.setProperty('--scale-round-x', '1px');
       el.style.setProperty('--scale-round-y', '1px');
-      setHeight(viewport.height);
+      setShape(viewport.height / viewport.width);
       el.replaceChildren(canvas, text);
       const render = page.render({ canvas, viewport, transform: [sharp, 0, 0, sharp, 0, 0] });
       const layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport });
@@ -102,5 +104,5 @@ function Page({ pdfjs, doc, number, width, ratio }: { pdfjs: Pdfjs; doc: Doc; nu
     return () => { cancelled = true; stop(); canvas.width = 0; el.replaceChildren(); };
   }, [doc, pdfjs, near, number, width]);
 
-  return <div ref={ref} className={styles.sheet} style={{ width, height: height || width * ratio }} data-page={number} />;
+  return <div ref={ref} className={styles.sheet} style={{ width, height: width * (shape || ratio) }} data-page={number} />;
 }

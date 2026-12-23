@@ -10,7 +10,7 @@ const onboard = (page: Page) => page.addInitScript(() => window.localStorage.set
 
 const open = async (page: Page) => {
   await onboard(page);
-  await page.route((url) => url.pathname === '/api/papers/shelves', (route) => route.fulfill({ json: { foundational: [], recommended: [] } }));
+  await page.route((url) => url.pathname === '/api/papers/recommended', (route) => route.fulfill({ json: { results: [] } }));
   await page.goto('/dashboard');
 };
 
@@ -85,7 +85,7 @@ test('a failed retry keeps both choices, even when the server answers with a web
 test('Back on a paper opened directly goes to Papers', async ({ page }) => {
   await onboard(page);
   await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: false } }));
-  await page.route((url) => url.pathname === '/api/papers/shelves', (route) => route.fulfill({ json: { foundational: [], recommended: [] } }));
+  await page.route((url) => url.pathname === '/api/papers/recommended', (route) => route.fulfill({ json: { results: [] } }));
   await page.goto('/papers?id=W2');
   await expect(page.getByRole('heading', { name: 'Paper 2' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();

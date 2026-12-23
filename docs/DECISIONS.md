@@ -60,6 +60,8 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## Papers reader
 - Shelves are a YouTube-like grid of page previews made from each paper's real title and abstract (his ask, Dec 23). The Dashboard keeps three recommended reads and "See all in Papers".
+- After trying it (his feedback, Dec 23): Papers is centred with a Recommended / Foundational switch; recommendations follow interests, papers read, notes and profile keywords; a card says why only when there is something specific. The reader opens with notes beside it on desktop, a wider page on a tinted desk, zoom and full screen.
+- PDFs come only from the listed hosts in `src/lib/papers/reader.ts`; add a repository there when a real one is missing.
 - pdfjs-dist is the one new dependency: the browser's own PDF viewer can't report highlighted text.
 - Notes are saved like email drafts (this device, or the account when signed in).
 - Starting values, easy to change: a paper counts as read after 30 seconds on screen; a highlighted phrase of up to 4 words that gets explained can appear on Home.

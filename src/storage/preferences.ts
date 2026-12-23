@@ -19,6 +19,10 @@ export const paperNoteKey = (paperId: string) => `${PAPER_NOTE_PREFIX}${paperId}
 export const TERMS_MAX = 48;
 export const isTerm = (text: string) => text.length >= 3 && text.length <= 40 && text.split(' ').length <= 4 && /\p{L}/u.test(text);
 
+/** A paper the student has read, used to recommend related ones. */
+export type ReadPaper = { id: string; title: string; area: string; at: string };
+export const READS_MAX = 20;
+
 export type Preferences = {
   onboarded: boolean;
   interests: Interest[];
@@ -31,6 +35,8 @@ export type Preferences = {
   drafts: Drafts;
   /** Terms explained inside papers, oldest first. */
   terms: string[];
+  /** Papers read, oldest first. */
+  reads: ReadPaper[];
   ai: { day: string; used: number };
   /** The student's own AI key, kept in this browser only. */
   byoKey: string | null;
@@ -41,7 +47,7 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 export const today = (now = new Date()) => now.toISOString().slice(0, 10);
 
 export function emptyPreferences(now = new Date()): Preferences {
-  return { onboarded: false, interests: [], activeId: null, note: '', location: null, drafts: {}, terms: [], ai: { day: today(now), used: 0 }, byoKey: null };
+  return { onboarded: false, interests: [], activeId: null, note: '', location: null, drafts: {}, terms: [], reads: [], ai: { day: today(now), used: 0 }, byoKey: null };
 }
 
 // Rebuilds a saved term list: valid terms only, no repeats.
@@ -49,6 +55,21 @@ function termsOf(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Map(value.filter((t): t is string => typeof t === 'string' && isTerm(t)).map((t) => [t.toLowerCase(), t]));
   return [...seen.values()].slice(-TERMS_MAX);
+}
+
+// Rebuilds the reading history: one entry per paper (the newest), oldest first.
+function readsOf(value: unknown): ReadPaper[] {
+  if (!Array.isArray(value)) return [];
+  const byId = new Map<string, ReadPaper>();
+  for (const r of value as Array<Partial<ReadPaper> | null>) {
+    if (typeof r?.id !== 'string' || typeof r.title !== 'string' || typeof r.at !== 'string') continue;
+    if (r.at >= (byId.get(r.id)?.at ?? '')) byId.set(r.id, { id: r.id, title: r.title, area: typeof r.area === 'string' ? r.area : '', at: r.at });
+  }
+  return [...byId.values()].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).slice(-READS_MAX);
+}
+
+export function addRead(prefs: Preferences, read: ReadPaper): Preferences {
+  return { ...prefs, reads: readsOf([...prefs.reads, read]) };
 }
 
 export function interestId(field: string, subfield: string | null): string {
@@ -90,6 +111,7 @@ export function readPreferences(storage: StorageLike | null, now = new Date(), k
       location: parsed.location && typeof parsed.location.geohash === 'string' && typeof parsed.location.label === 'string' ? parsed.location : null,
       drafts: draftsOf(parsed.drafts),
       terms: termsOf(parsed.terms),
+      reads: readsOf(parsed.reads),
       ai,
       byoKey: typeof parsed.byoKey === 'string' && parsed.byoKey ? parsed.byoKey : null,
     };
@@ -109,15 +131,15 @@ export function setActive(prefs: Preferences, id: string): Preferences {
 }
 
 // ---- what goes to the account ----
-export type Research = Pick<Preferences, 'onboarded' | 'interests' | 'activeId' | 'note' | 'drafts' | 'terms'>;
+export type Research = Pick<Preferences, 'onboarded' | 'interests' | 'activeId' | 'note' | 'drafts' | 'terms' | 'reads'>;
 
 /** The part of the preferences that is saved to the account, rebuilt from known fields only. */
 export function researchOf(value: unknown): Research {
-  const { onboarded, interests, activeId, note, drafts, terms } = readPreferences({ getItem: () => JSON.stringify(value ?? {}), setItem: () => {} });
-  return { onboarded, interests: interests.map(({ id, field, subfield, label }) => ({ id, field, subfield, label })), activeId, note, drafts, terms };
+  const { onboarded, interests, activeId, note, drafts, terms, reads } = readPreferences({ getItem: () => JSON.stringify(value ?? {}), setItem: () => {} });
+  return { onboarded, interests: interests.map(({ id, field, subfield, label }) => ({ id, field, subfield, label })), activeId, note, drafts, terms, reads };
 }
 
-export const noResearch = (research: Research) => research.interests.length === 0 && !research.note && Object.keys(research.drafts).length === 0 && research.terms.length === 0;
+export const noResearch = (research: Research) => research.interests.length === 0 && !research.note && Object.keys(research.drafts).length === 0 && research.terms.length === 0 && research.reads.length === 0;
 
 /** One draft per researcher: the one edited last wins. */
 export function mergeDrafts(device: Drafts, account: Drafts): Drafts {
@@ -132,7 +154,7 @@ export const replacedDrafts = (from: Drafts, kept: Drafts) => Object.fromEntries
 /** Both copies changed: keep every area from both. The note typed on this device wins, unless there is none. */
 export function mergeResearch(device: Research, account: Research): Research {
   const interests = [...device.interests, ...account.interests.filter((a) => !device.interests.some((d) => d.id === a.id))];
-  return researchOf({ onboarded: device.onboarded || account.onboarded, interests, activeId: device.activeId ?? account.activeId, note: device.note || account.note, drafts: mergeDrafts(device.drafts, account.drafts), terms: [...account.terms, ...device.terms] });
+  return researchOf({ onboarded: device.onboarded || account.onboarded, interests, activeId: device.activeId ?? account.activeId, note: device.note || account.note, drafts: mergeDrafts(device.drafts, account.drafts), terms: [...account.terms, ...device.terms], reads: [...account.reads, ...device.reads] });
 }
 
 // ---- whose preferences are these ----

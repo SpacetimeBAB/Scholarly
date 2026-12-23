@@ -79,7 +79,7 @@ test('research areas changed in two places are combined', async () => {
 
 test('the account copy of the preferences holds no key or location', () => {
   const prefs = { ...emptyPreferences(), byoKey: 'sk-secret', location: { geohash: 'dr5ru', label: 'Somewhere' }, note: 'stars' };
-  expect(Object.keys(researchOf(prefs)).sort()).toEqual(['activeId', 'drafts', 'interests', 'note', 'onboarded', 'terms']);
+  expect(Object.keys(researchOf(prefs)).sort()).toEqual(['activeId', 'drafts', 'interests', 'note', 'onboarded', 'reads', 'terms']);
 });
 
 test('signed-out choices move into one account only', () => {

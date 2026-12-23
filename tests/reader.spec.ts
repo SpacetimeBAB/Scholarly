@@ -3,6 +3,7 @@ import { wordText } from '../src/features/home/place';
 import { MAX_WORDS } from '../src/features/home/vocabulary';
 import { isReaderHost, pickReadablePdf, readablePdfs, toArxivPdf } from '../src/lib/papers/reader';
 import { isTerm } from '../src/storage/preferences';
+import { mix, signalsOf } from '../src/lib/papers/recommend';
 import { buildCsp } from '../src/lib/security/csp';
 
 test('arXiv abstract links become PDF links', () => {
@@ -47,4 +48,16 @@ test('a term explained in a paper comes first and is never shown a third time', 
   expect(words.filter((word) => word === 'black holes')).toHaveLength(1);
   expect(isTerm('dark matter')).toBe(true);
   expect(isTerm('a whole long sentence that was highlighted')).toBe(false);
+});
+
+test('recommendations take turns between signals and never repeat a paper', () => {
+  const paper = (id: string, why?: string) => ({ id, why, title: id, year: 2025, authors: '', abstract: '', links: {}, citedBy: 0, interestMatch: 0 });
+  const mixed = mix([[paper('W1', 'read'), paper('W2', 'read')], [paper('W1'), paper('W3'), paper('W4')]], ['W4']);
+  expect(mixed.map((p) => [p.id, p.why])).toEqual([['W1', 'read'], ['W2', 'read'], ['W3', undefined]]);
+});
+
+test('only well-formed signals are sent on to OpenAlex', () => {
+  expect(signalsOf({ area: 'x' })).toBeNull();
+  const signals = signalsOf({ area: 'Physics', reads: [{ id: 'bad', title: 't' }, { id: 'W5', title: 't' }], words: [{ word: 'dark,|matter', from: 'profile' }], seen: ['W1', 'nope'] });
+  expect(signals).toEqual({ area: 'Physics', reads: [{ id: 'W5', title: 't' }], words: [{ word: 'dark matter', from: 'profile' }], seen: ['W1'] });
 });
