@@ -38,7 +38,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
-    let failure = { error: 'The PDF could not be loaded from its host.', status: 502 };
+    let failure = { error: 'The site holding this copy wouldn’t send it to Scholarly. You can still open it there.', status: 502 };
     for (const url of candidates) {
       try {
         const upstream = await fetchPdf(url, controller.signal);
