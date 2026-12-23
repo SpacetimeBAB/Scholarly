@@ -6,7 +6,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Shell: tokens, sliding pill nav, logo menu, Scramble
 - [x] Homescreen: full-page redacted paper; "Scholarly" + tagline inline at ~45% height on 4, 2 and 1 columns; two redacted lines, then "Explore research →" (left-aligned) with bars beside and below
 - [x] About / Founder (serif and sans; story text is still placeholder until he writes it)
-- [x] Login / Sign-up: Earth with flying papers (`src/ui/earth/`), email and password, password reset (added beyond the wireframe), Google button (off until Supabase has Google switched on). Open: Turnstile (later), check Supabase redirect URLs and reset email on the live site
+- [x] Login / Sign-up: Earth with flying papers (`src/ui/earth/`), email and password, password reset (added beyond the wireframe), Google button (off until Supabase has Google switched on). Open: Turnstile (later), check Supabase redirect URLs and reset email on the live site Headline is "Join a web of scholars" (his change, Dec 23).
 - [x] Dashboard / Research: full-width panel, 17 fields plus custom interest, single active area, 5 nearby results, citation line for signed-in users. Open: one-line AI reason once a provider is connected
 - [x] Onboarding: at least one research area is required on app pages (signed in or not); a signed-in student is then invited to start their profile
 - [x] Profile page is sign-in only; coarse location saves to the account; pictures show progress

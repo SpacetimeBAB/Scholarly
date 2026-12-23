@@ -89,7 +89,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
         <button type="button" aria-pressed={mode !== 'signup'} disabled={busy} onClick={() => switchTo('login')}>Log in</button>
       </div>
 
-      <h1 id="login-title" className={styles.title}>{mode === 'reset' ? 'Reset your password' : 'Join us to understand all this jargon'}</h1>
+      <h1 id="login-title" className={styles.title}>{mode === 'reset' ? 'Reset your password' : 'Join a web of scholars'}</h1>
 
       {sent ? (
         <>

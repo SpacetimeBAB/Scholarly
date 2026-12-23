@@ -22,7 +22,7 @@ async function fakeAuth(page: Page, { google = false } = {}) {
 test('opens on Sign up, switches to Log in, and explains a wrong password', async ({ page }) => {
   await fakeAuth(page);
   await page.goto('/login');
-  await expect(page.getByRole('heading', { name: 'Join us to understand all this jargon' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Join a web of scholars' })).toBeVisible();
   const toggle = page.getByRole('group', { name: 'Sign up or log in' });
   await expect(toggle.getByRole('button', { name: 'Sign up' })).toHaveAttribute('aria-pressed', 'true');
   await toggle.getByRole('button', { name: 'Log in' }).click();
