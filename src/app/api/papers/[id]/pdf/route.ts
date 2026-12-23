@@ -64,7 +64,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 // Fetches one PDF, following redirects only while they stay on allowed hosts. Null when it isn't a PDF.
 async function fetchPdf(url: string, signal: AbortSignal): Promise<Response | null> {
   // redirect: 'manual' so a redirect cannot send us to a host outside the allowlist.
-  const get = (target: string) => fetch(target, { redirect: 'manual', signal, headers: { Accept: 'application/pdf' } });
+  // Says who is asking: some repositories refuse unnamed programs.
+  const get = (target: string) => fetch(target, { redirect: 'manual', signal, headers: { Accept: 'application/pdf', 'User-Agent': 'Scholarly paper reader' } });
   let current = url; // a relative redirect is relative to the hop that sent it
   let upstream = await get(current);
   for (let hops = 0; upstream.status >= 300 && upstream.status < 400 && hops < 3; hops += 1) {
