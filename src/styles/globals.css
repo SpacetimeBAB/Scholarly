@@ -35,3 +35,6 @@ button, a, input, label { touch-action: manipulation; } /* no double-tap zoom de
 
 /* Printing (e.g. a profile PDF) leaves out the floating navigation. */
 @media print { header { display: none !important; } body { background: #fff; } }
+
+/* Keeps a highlighted passage marked while a question about it is typed (global: a CSS module would rename it) */
+::highlight(asking) { background: rgba(48, 82, 214, 0.28); }

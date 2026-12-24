@@ -125,7 +125,6 @@
 .questionInput::placeholder { color: var(--cobalt); }
 .questionSend { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--cobalt); color: #fff; font-size: 18px; cursor: pointer; transition: transform 160ms var(--ease-out); }
 .questionSend:active { transform: scale(0.97); }
-::highlight(asking) { background: rgba(48, 82, 214, 0.28); }
 
 @media (max-width: 900px) {
   .split { grid-template-columns: minmax(0, 1fr); }

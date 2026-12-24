@@ -32,6 +32,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] AI provider choice: Claude Haiku 5.5, for paper explanations (the Dashboard box is a paper search and uses no AI)
 
 ## Phase 2: Supabase, security, real tests
+- [x] Next.js 16.3.3 → 16.5.3 for its security fixes (Dec 23)
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits
 - [ ] Migrations (need Jeremías's approval first; never run SQL on the live DB)
 - [x] Account sync of research areas, note and profile draft (`student_saves`)
