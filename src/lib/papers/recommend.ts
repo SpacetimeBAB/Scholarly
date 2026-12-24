@@ -16,8 +16,8 @@ export const RECOMMEND_MAX = 8;
 export const MAX_READ_SIGNALS = 2;
 export const MAX_WORD_SIGNALS = 2;
 
-// Commas, pipes and the like are filter syntax to OpenAlex.
-export const cleanTerm = (value: unknown) => (typeof value === 'string' ? value.replace(/[,|:!"]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) : '');
+// Commas, pipes and the like are filter syntax to OpenAlex, and it refuses a search with ? or * in it.
+export const cleanTerm = (value: unknown) => (typeof value === 'string' ? value.replace(/[,|:!"?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) : '');
 
 // Checks what the browser sent; null when there is no usable research area.
 export function signalsOf(body: unknown): Signals | null {

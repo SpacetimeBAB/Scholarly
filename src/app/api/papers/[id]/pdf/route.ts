@@ -1,23 +1,11 @@
 import { NextResponse } from 'next/server';
 import { fetchOpenAlex } from '../../../../../lib/openalex/client';
-import { normalizeWorkId, type Work } from '../../../../../lib/papers/mapper';
+import { normalizeWorkId, WORK_SELECT, type Work } from '../../../../../lib/papers/mapper';
 import { readablePdfs, READER_MAX_BYTES } from '../../../../../lib/papers/reader';
-import { fetchPdf } from '../../../../../lib/papers/fetchPdf';
+import { fetchPdf, limitBytes } from '../../../../../lib/papers/fetchPdf';
 import { requireApiAccess } from '../../../../../lib/api/guard';
 
 export const maxDuration = 30;
-
-// Cuts the stream off if the host sends more than the cap (it may not declare a length up front)
-function limitBytes(max: number) {
-  let total = 0;
-  return new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      total += chunk.byteLength;
-      if (total > max) controller.error(new Error('PDF is larger than the reader limit.'));
-      else controller.enqueue(chunk);
-    },
-  });
-}
 
 // Streams an open-access PDF through Scholarly so it can be read in the site's own reader.
 // The caller only sends a paper id; the server decides the PDF URL (allowed hosts only), so this cannot be used to fetch arbitrary URLs.
@@ -28,7 +16,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (!id) return NextResponse.json({ error: 'Paper id is invalid.' }, { status: 400 });
   let candidates: string[];
   try {
-    const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: 'id,locations,open_access,doi' }, { next: { revalidate: 86400 } });
+    const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: WORK_SELECT }, { next: { revalidate: 86400 } });
     candidates = readablePdfs(await response.json() as Work).slice(0, 4);
   } catch {
     return NextResponse.json({ error: 'Paper details are temporarily unavailable.' }, { status: 502 });

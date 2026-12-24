@@ -81,7 +81,8 @@ export default function PapersHome({ query, view, aiReady }: { query: string; vi
     const layer = over.current!;
     const from = cover.current;
     let live = true;
-    const done = () => { if (!live) return; setSettled(true); window.scrollTo(0, 0); };
+    // Once open, the keyboard starts at the reader (the cover it was on is now put away)
+    const done = () => { if (!live) return; setSettled(true); window.scrollTo(0, 0); layer.querySelector<HTMLElement>('[data-sheet] button')?.focus({ preventScroll: true }); };
     if (!from?.isConnected) { done(); return () => { live = false; }; }
     const box = from.getBoundingClientRect();
     from.style.visibility = 'hidden';
@@ -97,7 +98,10 @@ export default function PapersHome({ query, view, aiReady }: { query: string; vi
     let live = true;
     const done = () => {
       if (!live) return;
-      if (from) from.style.visibility = '';
+      if (from) {
+        from.style.visibility = '';
+        requestAnimationFrame(() => from.closest('a')?.focus({ preventScroll: true })); // back on the cover they opened
+      }
       setPaper(null);
       setSettled(false);
     };

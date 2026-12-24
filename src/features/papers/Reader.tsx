@@ -4,7 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
-import { addRead, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
+import { addRead, DRAFT_MAX, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { morph, reducedMotion } from '../../ui/morph';
 import AskField, { type Picked } from './AskField';
@@ -72,23 +72,51 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
     void morph(out.ghost, to, { closing: true }).then(() => out.ghost.remove());
   }, [panel]);
 
-  // Opens or closes the notes, and remembers a close for the next paper.
-  const setPanel = (next: Panel, from?: Element) => {
-    if (next && !panel && from) grow.current = from.getBoundingClientRect();
-    if (!next && side.current && !reducedMotion()) leaving.current = { ghost: side.current.cloneNode(true) as HTMLElement, box: side.current.getBoundingClientRect() };
-    setChosen(next);
-    if (next) setFull(false); // the notes sit beside the paper, not in full screen
-    try {
-      if (next) window.localStorage.removeItem(PANEL_KEY);
-      else window.localStorage.setItem(PANEL_KEY, 'closed');
-    } catch { /* storage blocked: it opens again next time */ }
-  };
+  const used = useRef(false); // true once the student has opened or closed the notes, so loading a paper never moves focus
+
   // Switches full screen on or off, keeping the page being read on screen.
   const toggleFull = useCallback(() => {
     const at = [...(body.current?.querySelectorAll('[data-page]') ?? [])].find((el) => el.getBoundingClientRect().bottom > 160);
     setFull((on) => !on);
     window.setTimeout(() => at?.scrollIntoView({ block: 'start' }), 200); // after the pages have their new width
   }, []);
+
+  // Opens or closes the notes, and remembers a close for the next paper.
+  const setPanel = (next: Panel, from?: Element) => {
+    used.current = true;
+    if (next && !panel && from) grow.current = from.getBoundingClientRect();
+    if (!next && side.current && !reducedMotion()) leaving.current = { ghost: side.current.cloneNode(true) as HTMLElement, box: side.current.getBoundingClientRect() };
+    setChosen(next);
+    if (next && full) toggleFull(); // the notes sit beside the paper, not in full screen
+    try {
+      if (next) window.localStorage.removeItem(PANEL_KEY);
+      else window.localStorage.setItem(PANEL_KEY, 'closed');
+    } catch { /* storage blocked: it opens again next time */ }
+  };
+
+  // Moves the keyboard into the notes when they open, and back to their button when they close.
+  const shown = useRef<Panel>(null);
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = panel;
+    if (!used.current || Boolean(was) === Boolean(panel)) return;
+    const at = document.activeElement;
+    const lost = !at || at === document.body || Boolean(side.current?.contains(at));
+    if (panel && (!at || at === document.body)) side.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    if (!panel && lost) opener.current?.focus({ preventScroll: true });
+  }, [panel]);
+
+  // The full screen button disappears when used, so the keyboard is handed to its opposite.
+  const fullButton = useRef<HTMLButtonElement>(null);
+  const exitButton = useRef<HTMLButtonElement>(null);
+  const wasFull = useRef(false);
+  useEffect(() => {
+    if (full === wasFull.current) return;
+    wasFull.current = full;
+    const at = document.activeElement;
+    if (at && at !== document.body) return; // focus is already somewhere useful, such as the notes
+    (full ? exitButton : fullButton).current?.focus({ preventScroll: true });
+  }, [full]);
 
   // Escape leaves full screen, and the page behind doesn't scroll meanwhile.
   useEffect(() => {
@@ -154,16 +182,20 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
       }, 200);
     };
     document.addEventListener('selectionchange', look);
-    window.addEventListener('scroll', look, { passive: true });
-    return () => { document.removeEventListener('selectionchange', look); window.removeEventListener('scroll', look); window.clearTimeout(timer); };
+    window.addEventListener('scroll', look, { passive: true, capture: true }); // capture: full screen scrolls inside its own box
+    return () => { document.removeEventListener('selectionchange', look); window.removeEventListener('scroll', look, { capture: true }); window.clearTimeout(timer); };
   }, []);
 
   const ready = useCallback(() => setPdf((p) => ({ ...p, ready: true })), []);
   const failed = useCallback((message: string) => setPdf((p) => ({ ...p, error: message })), []);
+  // Adds a highlighted passage to the notes; returns why it could not be added, if it couldn't.
   const addQuote = (quote: string, question?: string) => {
     const note = getPreferences().drafts[paperNoteKey(id)]?.text ?? '';
-    try { saveNote(id, paper?.title ?? title, `${note}${note && !note.endsWith('\n') ? '\n\n' : ''}“${quote}”\n${question ? `${question}\n` : ''}`); } catch { /* storage blocked: the Notes tab says so when typing */ }
+    const next = `${note}${note && !note.endsWith('\n') ? '\n\n' : ''}“${quote}”\n${question ? `${question}\n` : ''}`;
+    if (next.length > DRAFT_MAX) return 'Your note on this paper is full, so this wasn’t added.';
+    try { saveNote(id, paper?.title ?? title, next); } catch { return 'This browser could not save your note, so this wasn’t added.'; }
     setPanel('notes');
+    return null;
   };
 
   const out = paper?.links.publisher ?? paper?.links.arxiv ?? paper?.links.pdf;
@@ -181,13 +213,13 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
     <main className={styles.page}>
       <div data-sheet className={`panel ${styles.reader} ${panel && paper ? styles.split : ''}`}>
         <article className={styles.article} aria-busy={!paper && !error}>
-          <header className={styles.head}>
+          <header className={styles.head} inert={full}>
             {/* A paper opened directly has nowhere to go back to */}
             <button type="button" className={styles.back} onClick={() => (canGoBack() ? router.back() : router.push('/papers'))}>← Back</button>
             <div className={styles.titleRow}>
               <h1 className={styles.title}>{paper?.title || title || 'Paper'}</h1>
               {reading && pdf.ready && !full && (
-                <button type="button" className={styles.fullButton} aria-label="Full screen" title="Full screen" onClick={toggleFull}><ScreenIcon /></button>
+                <button ref={fullButton} type="button" className={styles.fullButton} aria-label="Full screen" title="Full screen" onClick={toggleFull}><ScreenIcon /></button>
               )}
             </div>
             {paper && <p className={styles.meta}>{[paper.authors, paper.year, paper.venue, paper.citedBy > 0 && `Cited ${paper.citedBy.toLocaleString('en-US')} times`].filter(Boolean).join(' · ')}</p>}
@@ -200,7 +232,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
           </header>
           {/* The desk the paper lies on */}
           <div ref={body} className={`${styles.desk} ${full ? styles.full : ''}`}>
-            {full && <button type="button" className={`${styles.fullButton} ${styles.exitFull}`} aria-label="Exit full screen" title="Exit full screen" onClick={toggleFull}><ScreenIcon exit /></button>}
+            {full && <button ref={exitButton} type="button" className={`${styles.fullButton} ${styles.exitFull}`} aria-label="Exit full screen" title="Exit full screen" onClick={toggleFull}><ScreenIcon exit /></button>}
             {reading && pdf.ready && (
               <ZoomControl percent={Math.round(ZOOMS[zoom] * 100)} canOut={zoom > 0} canIn={zoom < ZOOMS.length - 1}
                 onOut={() => setZoom((z) => z - 1)} onFit={() => setZoom(2)} onIn={() => setZoom((z) => z + 1)} />
@@ -228,8 +260,9 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
             </div>
           </div>
         </article>
-        {panel && paper && (
-          <aside ref={side} id="paper-side" className={styles.side} aria-label="Notes and questions">
+        {/* Stays mounted while closed, so answers and half-typed questions are kept */}
+        {paper && (
+          <aside ref={side} hidden={!panel} inert={full} id="paper-side" className={styles.side} aria-label="Notes and questions">
             <div className={styles.tabs}>
               {(['notes', 'ask'] as const).map((tab) => <button key={tab} type="button" aria-pressed={panel === tab} className={styles.tab} onClick={() => setPanel(tab)}>{tab === 'notes' ? 'Notes' : 'Ask'}</button>)}
               <button type="button" className={styles.close} aria-label="Hide notes and questions" onClick={() => setPanel(null)}>×</button>

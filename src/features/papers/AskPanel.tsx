@@ -2,7 +2,7 @@
 
 // AskPanel: asks the AI about a highlighted passage, or to summarize the paper. Until AI is switched on it says so.
 import { useEffect, useState } from 'react';
-import { PASSAGE_MAX, QUESTION_MAX, questionWords, type PaperSource, type Turn } from '../../lib/ai/paperPrompt';
+import { ANSWER_MAX, PASSAGE_MAX, QUESTION_MAX, questionWords, type PaperSource, type Turn } from '../../lib/ai/paperPrompt';
 import type { Paper } from '../../lib/papers/mapper';
 import { AI_DAILY_LIMIT, aiRemaining, isTerm, spendAiMessage, updatePreferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
@@ -13,7 +13,7 @@ type Shown = Turn & { label: string; note?: string; chat: boolean }; // chat: pa
 const fromWhat = (source: PaperSource) => (source === 'full' ? 'From the full paper.' : 'From the abstract only.');
 
 export default function AskPanel({ paper, passage, typed, summarize, aiReady, onTaken, onClearPassage, onNote }: {
-  paper: Paper; passage: string; typed: string; summarize: boolean; aiReady: boolean; onTaken: () => void; onClearPassage: () => void; onNote: (quote: string, question?: string) => void;
+  paper: Paper; passage: string; typed: string; summarize: boolean; aiReady: boolean; onTaken: () => void; onClearPassage: () => void; onNote: (quote: string, question?: string) => string | null;
 }) {
   const prefs = usePreferences();
   const left = aiRemaining(prefs);
@@ -25,8 +25,10 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
   const [noted, setNoted] = useState('');
   const [keyDraft, setKeyDraft] = useState('');
   const spent = !ownKey && left === 0; // a student's own key has no daily allowance here
+  const [noteProblem, setNoteProblem] = useState('');
+  const noteKey = `${passage}\n${aiReady ? '' : typed}`; // the same passage with a new question can be added again
 
-  const history = () => turns.filter((t) => t.chat).slice(-5).map(({ asked, answer }) => ({ asked, answer }));
+  const history = () => turns.filter((t) => t.chat).slice(-5).map(({ asked, answer }) => ({ asked, answer: answer.slice(0, ANSWER_MAX) }));
 
   // Calls Scholarly's server; a message is only counted when a new answer was made.
   const viaScholarly = async (body: object) => {
@@ -87,9 +89,10 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
           {/* Without AI the typed question is kept here, and goes into the notes with the passage */}
           {!aiReady && typed && <p className={styles.label}>{typed}</p>}
           <div className={styles.quoteActions}>
-            <button type="button" className={styles.linkButton} onClick={() => { onNote(passage, aiReady ? undefined : typed || undefined); setNoted(passage); }} disabled={noted === passage}>{noted === passage ? 'Added to notes' : 'Add to notes'}</button>
+            <button type="button" className={styles.linkButton} onClick={() => { const problem = onNote(passage, aiReady ? undefined : typed || undefined); setNoteProblem(problem ?? ''); if (!problem) setNoted(noteKey); }} disabled={noted === noteKey}>{noted === noteKey ? 'Added to notes' : 'Add to notes'}</button>
             <button type="button" className={styles.linkButton} onClick={onClearPassage}>Clear</button>
           </div>
+          {noteProblem && <p role="alert" className={styles.error}>{noteProblem}</p>}
         </>
       ) : <p className={styles.muted}>Highlight any passage in the paper to ask about it.</p>}
       {!aiReady && <p className={styles.notice} role="status">AI explanations aren’t switched on yet. You can still highlight passages and save them to your notes.</p>}
@@ -107,6 +110,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
       )}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <div aria-live="polite">
+        {busy && <p className={styles.muted}>Thinking…</p>}
         {turns.map((turn, i) => (
           <div key={i} className={styles.turn}>
             <p className={styles.label}>{turn.label}</p>

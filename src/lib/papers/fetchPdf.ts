@@ -21,3 +21,15 @@ export async function fetchPdf(url: string, signal: AbortSignal): Promise<Respon
   await upstream.body?.cancel();
   return null;
 }
+
+// Cuts the stream off if the host sends more than the cap (it may not declare a length up front)
+export function limitBytes(max: number) {
+  let total = 0;
+  return new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > max) controller.error(new Error('PDF is larger than the reader limit.'));
+      else controller.enqueue(chunk);
+    },
+  });
+}

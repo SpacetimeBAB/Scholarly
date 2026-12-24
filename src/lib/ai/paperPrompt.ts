@@ -6,9 +6,11 @@ export const AI_MODEL = 'claude-haiku-5-5';
 export const QUESTION_MAX = 500;
 export const PASSAGE_MAX = 1200;
 export const HISTORY_MAX = 5;
+export const ASKED_MAX = 2000;
+export const ANSWER_MAX = 8000; // earlier answers are trimmed to this when sent back with a follow-up
 
 export type PaperSource = 'full' | 'abstract';
-export type PaperText = { title: string; text: string; source: PaperSource };
+export type PaperText = { title: string; text: string; source: PaperSource; missedCopy?: boolean };
 export type Turn = { asked: string; answer: string };
 
 const SYSTEM = `You help a high school student understand a research paper. Use plain words, define jargon, and keep it short.
@@ -43,9 +45,9 @@ export function questionRequest(paper: PaperText, history: Turn[], question: str
   ]));
 }
 
-/** The answer's text. Throws when Claude gave none, so nothing made up or empty is shown or saved. */
+/** The answer's text. Throws when Claude gave none or was cut off, so nothing empty or half-written is shown or saved. */
 export function replyText(message: Anthropic.Message): string {
   const text = message.content.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('').trim();
-  if (message.stop_reason === 'refusal' || !text) throw new Error('No answer.');
+  if (message.stop_reason === 'refusal' || message.stop_reason === 'max_tokens' || !text) throw new Error('No answer.');
   return text;
 }

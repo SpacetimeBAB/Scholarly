@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { aiEnabled, askClaude } from '../../../../../lib/ai/claude';
-import { HISTORY_MAX, PASSAGE_MAX, QUESTION_MAX, questionRequest, summaryRequest, type Turn } from '../../../../../lib/ai/paperPrompt';
-import { paperText } from '../../../../../lib/ai/paperText';
+import { ANSWER_MAX, ASKED_MAX, HISTORY_MAX, PASSAGE_MAX, QUESTION_MAX, questionRequest, summaryRequest, type Turn } from '../../../../../lib/ai/paperPrompt';
+import { NoPaperText, paperText } from '../../../../../lib/ai/paperText';
 import { findSummary, saveSummary } from '../../../../../lib/ai/summaryStore';
 import { isAllowedOrigin, requireApiAccess } from '../../../../../lib/api/guard';
 import { checkRateLimit, refundRateLimit } from '../../../../../lib/rate-limit';
@@ -37,7 +37,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (kind !== 'summary' && kind !== 'ask') return fail('Request is invalid.', 400);
   const turns = history as Turn[];
   if (kind === 'ask' && !(short(question, QUESTION_MAX) && short(passage, PASSAGE_MAX) && (question.trim() || passage.trim())
-    && Array.isArray(history) && history.length <= HISTORY_MAX && turns.every((t) => short(t?.asked, 2000) && short(t?.answer, 8000) && t.asked && t.answer))) {
+    && Array.isArray(history) && history.length <= HISTORY_MAX && turns.every((t) => short(t?.asked, ASKED_MAX) && short(t?.answer, ANSWER_MAX) && t.asked && t.answer))) {
     return fail('Question is invalid.', 400);
   }
 
@@ -52,11 +52,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     const paper = await paperText(id);
     const reply = await askClaude(kind === 'summary' ? summaryRequest(paper) : questionRequest(paper, turns, question as string, passage as string));
-    if (kind === 'summary') await saveSummary(id, { summary: reply, source: paper.source });
+    // Everyone shares a saved summary, so one made only because the copy didn't come through isn't kept
+    if (kind === 'summary' && !paper.missedCopy) await saveSummary(id, { summary: reply, source: paper.source });
     return NextResponse.json({ reply, source: paper.source, saved: false });
   } catch (error) {
     refundRateLimit(day); // nothing was answered, so it doesn't count
     console.warn(`AI request failed: ${error instanceof Error ? error.message : ''}`);
+    if (error instanceof NoPaperText) return fail(error.message, 404);
     return fail('The AI could not answer right now.', 502);
   }
 }

@@ -67,7 +67,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - pdfjs-dist is the one new dependency: the browser's own PDF viewer can't report highlighted text.
 - Notes are saved like email drafts (this device, or the account when signed in).
 - AI (his picks, Dec 23): Claude Haiku 5.5; summaries are saved by paper ID and shared by every student; follow-up questions reuse Claude's prompt cache; a student's own key stays an option. It stays off until `ANTHROPIC_API_KEY` is set on the server.
-- Only Scholarly's own server saves a shared summary, from text it fetched itself, never from a browser or a student's key. Saving needs migration `202612240001` and `SUPABASE_SERVICE_ROLE_KEY`.
+- Only Scholarly's own server saves a shared summary, from text it fetched itself, never from a browser or a student's key. Saving needs migration `202612240001` and `SUPABASE_SERVICE_ROLE_KEY`. A summary made from the abstract only because the full copy failed to download is not saved.
 - With their own key, the browser talks to Anthropic directly; the key is never sent to Scholarly. A saved summary doesn't count against the 5 a day.
 - Starting values, easy to change: the cache lasts 5 minutes after the last question; about 250,000 characters of a paper are read; the server also counts the 5 a day, in memory, so a restart resets it.
 - Starting values, easy to change: a paper counts as read after 30 seconds on screen; a highlighted phrase of up to 4 words that gets explained can appear on Home.

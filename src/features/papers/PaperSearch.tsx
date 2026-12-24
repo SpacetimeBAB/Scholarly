@@ -1,7 +1,7 @@
 'use client';
 
 // PaperSearch: results for "Looking for something specific?", matched by words, five at a time.
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
 import { recordProgress } from '../../storage/progress';
 import PaperCard from './PaperCard';
@@ -26,14 +26,18 @@ export default function PaperSearch({ query, areaId, onClear }: { query: string;
   const [attempt, setAttempt] = useState(0);
   const { papers, loading, error } = state;
 
+  // Counts once per research area, like other searches. Switching area doesn't search again.
+  const countSearch = useEffectEvent(() => { if (areaId) recordProgress('search', areaId); });
+
+  // Fetches the first page of matches.
   useEffect(() => {
     const controller = new AbortController();
     fetchPage(query, 1, controller.signal).then(({ results, hasMore }) => {
       setState({ papers: results, page: 1, hasMore, loading: false, error: null });
-      if (results.length && areaId) recordProgress('search', areaId); // counts once per research area, like other searches
+      if (results.length) countSearch();
     }, (e: unknown) => { if (!controller.signal.aborted) setState((s) => ({ ...s, loading: false, error: message(e) })); });
     return () => controller.abort();
-  }, [query, areaId, attempt]);
+  }, [query, attempt]);
 
   // Reveals five more, fetching the next page only when these run out.
   const more = async () => {

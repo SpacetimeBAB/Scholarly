@@ -116,3 +116,45 @@ test('a paper opens out of its cover and goes back into it without reloading the
   await expect(cover).toBeVisible();
   await expect(page.locator('[data-sheet]')).toHaveCount(0);
 });
+
+// A one-page PDF with a line of real text to highlight
+function tinyPdf(line: string) {
+  const stream = `BT /F1 24 Tf 72 700 Td (${line}) Tj ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+  ];
+  let pdf = '%PDF-1.4\n';
+  const offsets = objects.map((body, i) => { const at = pdf.length; pdf += `${i + 1} 0 obj\n${body}\nendobj\n`; return at; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(pdf);
+}
+
+test('highlighting in full screen offers the Questions field, and closing the notes keeps them', async ({ page }) => {
+  await onboard(page);
+  await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: true } }));
+  await page.route((url) => url.pathname === '/api/papers/W2/pdf', (route) => route.fulfill({ contentType: 'application/pdf', body: tinyPdf('Galaxies rotate quickly') }));
+  await page.goto('/papers?id=W2');
+  await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeFocused();
+  const line = page.getByText('Galaxies rotate quickly');
+  await page.waitForTimeout(800); // the pages are redrawn at their full screen width
+  await line.selectText();
+  const field = page.getByRole('textbox', { name: 'Your question about the highlighted text' });
+  await field.click({ timeout: 5_000 }); // fails if the full screen paper covers it
+  await field.fill('Why?');
+  await field.press('Enter');
+  await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeHidden();
+  const notes = page.getByRole('complementary', { name: 'Notes and questions' });
+  await expect(notes.getByText('Galaxies rotate quickly')).toBeVisible();
+  await notes.getByRole('button', { name: 'Hide notes and questions' }).click();
+  await expect(notes).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Notes & questions' })).toBeFocused();
+  await page.getByRole('button', { name: 'Notes & questions' }).click();
+  await notes.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(notes.getByText('Galaxies rotate quickly')).toBeVisible();
+});

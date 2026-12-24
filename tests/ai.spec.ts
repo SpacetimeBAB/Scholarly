@@ -22,6 +22,7 @@ test('a refusal or an empty reply is an error, never an answer', () => {
   expect(replyText(message('end_turn', ' Yes. '))).toBe('Yes.');
   expect(() => replyText(message('refusal', 'No.'))).toThrow();
   expect(() => replyText(message('end_turn', ''))).toThrow();
+  expect(() => replyText(message('max_tokens', 'Half of an ans'))).toThrow();
 });
 
 test('the server reads the text of a PDF', async () => {
