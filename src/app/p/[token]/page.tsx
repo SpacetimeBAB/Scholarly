@@ -23,7 +23,7 @@ export default async function SharedPaperPage({ params }: { params: Promise<{ to
       {paper && !('problem' in paper)
         ? <PrintSheet><PaperView profile={paper.profile} figures={paper.figures} /></PrintSheet>
         : <p className={styles.gone}>{failed ? 'This paper couldn’t be loaded. Try again in a moment.' : 'This paper isn’t available. The link may have been turned off.'}</p>}
-      <p className={styles.gone}><Link href="/">Made with Scholarly</Link></p>
+      <p className={`${styles.gone} ${styles.madeWith}`}><Link href="/">Made with Scholarly</Link></p>
     </main>
   );
 }

@@ -64,3 +64,13 @@ test('each account has its own paper, and a signed-out one is only taken after a
   expect(readProfile(storage, keyFor(PROFILE_KEY, 'a')).name).toBe('Ada');
   expect(paperToClaim(storage, 'c')).toBeNull();
 });
+
+test('LaTeX export numbers schools, writes the LaTeX logo and says a photo is missing', () => {
+  const tex = toLatex(
+    { ...filled(), affiliations: [{ id: 'a', school: 'East High', detail: '2027' }], skills: ['latex'] },
+    [{ id: 'f', image: 'data:image/png;base64,', caption: '' }],
+  );
+  expect(tex).toContain('\\textsuperscript{1}East High \\textperiodcentered{} 2027');
+  expect(tex).toContain('\\LaTeX{}');
+  expect(tex).toContain('Photo not included');
+});
