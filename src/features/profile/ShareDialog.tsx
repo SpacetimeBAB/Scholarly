@@ -112,7 +112,7 @@ export default function ShareDialog({ profile, figures, ready, onClose }: { prof
           <label className={styles.handle}>
             Your link name
             <span><span aria-hidden="true">{window.location.host}/@</span>
-              <input value={draft} maxLength={30} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setDraft(e.target.value.trim()); setProblem(''); }} />
+              <input name="link-name" autoComplete="off" translate="no" value={draft} maxLength={30} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setDraft(e.target.value.trim()); setProblem(''); }} />
             </span>
           </label>
           <p className={styles.hint}>
