@@ -11,6 +11,17 @@ export function titleOf(profile: Profile): string {
   return `Aspiring ${profile.field.trim() || '…'} Researcher: ${profile.name.trim() || '…'} researches ${profile.goal.trim() || '…'}`;
 }
 
+// Draws the black-and-white Scholarly mark with TikZ, so there is no picture file to upload.
+// It sits inside \title: \maketitle starts a new page, which would strand anything placed before it.
+const MARK = [
+  '\\begin{tikzpicture}[x=0.55pt, y=-0.55pt, line width=1.98pt, line cap=round]',
+  '  \\draw (55.1,25.4) arc[start angle=-15.9, end angle=283.9, radius=24];',
+  '  \\draw (21.5,42.5) .. controls (24.83,29.83) and (31.13,23) .. (40.4,22);',
+  '  \\fill (21.5,42.5) circle[radius=4.8];',
+  '  \\draw[line width=1.87pt] (44.5,21.5) circle[radius=4.2];',
+  '\\end{tikzpicture}',
+];
+
 export function toLatex(profile: Profile, figures: Figure[]): string {
   const e = escapeLatex;
   const list = (items: string[]) => (items.length ? ['\\begin{itemize}', ...items.map((i) => `  \\item ${i}`), '\\end{itemize}'] : []);
@@ -24,7 +35,10 @@ export function toLatex(profile: Profile, figures: Figure[]): string {
   return [
     '\\documentclass{article}',
     '\\usepackage[utf8]{inputenc}',
-    `\\title{${e(titleOf(profile))}}`,
+    '\\usepackage{tikz}',
+    '\\title{',
+    ...MARK,
+    `\\\\[1em] ${e(titleOf(profile))}}`,
     `\\author{${[e(profile.name), ...schools].filter(Boolean).join(' \\\\ ')}}`,
     '\\date{\\today}',
     '\\begin{document}',

@@ -123,6 +123,7 @@
 .printSheet { width: 100%; border-collapse: collapse; }
 .printSheet td { padding: 0; }
 .printSpace { height: 0; }
+.printMark { display: none; }
 @media print {
   @page { margin: 0; }
   .page { padding: 0; min-height: 0; }
@@ -130,6 +131,7 @@
   .printOnly { display: block; }
   .printSheet td { padding: 0 0.75in; }
   .printSpace { height: 0.6in; }
+  .printMark { display: flex; justify-content: center; margin-bottom: 12px; color: #000; }
   .view { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 12pt; }
   .view h2, .view h3 { break-after: avoid; }
   .view .figures { display: block; }

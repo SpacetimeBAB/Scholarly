@@ -81,6 +81,6 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Sci-Hub is not built in (recommended to him Dec 23; he has not replied yet).
 
 ## Assets and scope
-- Logo stays `public/images/scholarly_trans.png` until he delivers a new one.
+- Logo (Dec 23): the Map Arc mark alone, with no wordmark. White on blue for the favicon and app icons, black and white in exported profiles.
 - About uses `public/images/Jeremias-Branger.png`; story text is a placeholder until he writes it.
 - Out of scope: professor accounts ("scientist LinkedIn").

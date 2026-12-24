@@ -1,4 +1,4 @@
-.logo { position: fixed; top: 12px; left: 16px; z-index: 10; display: inline-flex; padding: 4px; border-radius: 12px; }
+.logo { position: fixed; top: 12px; left: 16px; z-index: 10; display: inline-flex; padding: 4px; border-radius: 12px; color: var(--blue); }
 
 /* One solid white card resting on the planet (no glass: that is for the nav and modals). */
 .card {
