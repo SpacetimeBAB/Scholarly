@@ -4,7 +4,7 @@ import { buildCsp } from './lib/security/csp';
 import { createClient } from './utils/supabase/middleware';
 
 // Research endpoints and screens that work without an account (local-only mode). Saved-* and anything personal stay gated.
-const PUBLIC_API = [/^\/api\/ask$/, /^\/api\/assistant$/, /^\/api\/recommendations$/, /^\/api\/papers$/, /^\/api\/places$/, /^\/api\/researchers\/[^/]+$/, /^\/api\/saved-papers\/enrich$/, /^\/api\/papers\/foundational$/, /^\/api\/papers\/recommended$/, /^\/api\/papers\/W\d+(\/pdf)?$/i];
+const PUBLIC_API = [/^\/api\/ask$/, /^\/api\/recommendations$/, /^\/api\/papers$/, /^\/api\/places$/, /^\/api\/researchers\/[^/]+$/, /^\/api\/saved-papers\/enrich$/, /^\/api\/papers\/foundational$/, /^\/api\/papers\/recommended$/, /^\/api\/papers\/W\d+(\/pdf|\/ai)?$/i];
 
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
@@ -12,6 +12,7 @@ export async function proxy(request: NextRequest) {
     nonce,
     isDev: process.env.NODE_ENV !== 'production',
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    ai: Boolean(process.env.ANTHROPIC_API_KEY), // a student's own key talks to Anthropic from the page
   });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);

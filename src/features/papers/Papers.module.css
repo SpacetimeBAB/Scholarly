@@ -115,6 +115,9 @@
 .quoteActions { display: flex; gap: 16px; margin: 4px 0 12px; }
 .askForm { margin-top: 12px; }
 .askButtons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.ownKey { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+.ownKey summary { min-height: 40px; display: flex; align-items: center; color: var(--blue); cursor: pointer; }
+.keyForm { display: flex; gap: 8px; margin-top: 8px; }
 .turn { border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 12px; white-space: pre-wrap; }
 
 .questions { position: fixed; z-index: 70; /* above the full screen paper */ transform: translateX(-50%); display: flex; align-items: center; gap: 4px; width: min(300px, calc(100vw - 16px)); padding: 4px; border: 1px solid var(--cobalt); border-radius: var(--radius-pill); background: var(--panel); box-shadow: 0 8px 30px rgba(20, 20, 20, 0.18); }
