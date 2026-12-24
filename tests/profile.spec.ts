@@ -38,7 +38,7 @@ test('emails and phone numbers are caught, ordinary numbers are not', () => {
 test('LaTeX export escapes special characters', () => {
   expect(escapeLatex('50% & $x_1$ \\ {a}')).toBe('50\\% \\& \\$x\\_1\\$ \\textbackslash{} \\{a\\}');
   const tex = toLatex({ ...filled(), skills: ['C#'] }, []);
-  expect(tex).toContain('\\title{Aspiring Physics Researcher: Ada researches dark energy}');
+  expect(tex).toContain('\\\\[1em] Aspiring Physics Researcher: Ada researches dark energy}'); // closes \\title, under the mark
   expect(tex).toContain('C\\#');
   expect(tex).not.toContain('itemize');
 });

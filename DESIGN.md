@@ -58,7 +58,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 - Focus: `:focus-visible` only, 2px `--focus` outline, 2px offset.
 
 ## Logo
-Standalone `public/images/scholarly_trans.png`, top-left, no box, circle, shadow or background. It is a button that opens the secondary pill. Its blue outline shows only on `:focus-visible`, never on click or page load. Favicon set lives in `public/images/favi/`.
+The Map Arc mark (`src/ui/MapArc.tsx`), 40px, `--blue`, top-left, with no text under or beside it and no box, circle, shadow or background. It is a button that opens the secondary pill. Its blue outline shows only on `:focus-visible`, never on click or page load. Favicon set lives in `public/images/favi/`: the mark in white on a `--blue` rounded square (thicker strokes at 16 and 32px; the Apple touch icon is full-bleed because iOS rounds it). Exported profiles (PDF and LaTeX) carry the mark in pure black.
 
 ## Layout
 - Use the full page width as the sketches do; do not default to centering everything. Dashboard and app screens are one wide white panel under a "Researching: ▾" row.

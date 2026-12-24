@@ -1,5 +1,6 @@
 // PaperView: the finished paper, read-only. Used by the publish animation, the PDF download and the share link.
 /* eslint-disable @next/next/no-img-element -- pictures are data URLs, which next/image can't optimise */
+import MapArc from '../../ui/MapArc';
 import type { Figure, Profile, Project } from '../../storage/profile';
 import { titleOf } from './latex';
 import styles from './Profile.module.css';
@@ -13,7 +14,11 @@ export function PrintSheet({ children }: { children: React.ReactNode }) {
   return (
     <table className={styles.printSheet} role="presentation">
       <thead><tr><td><div className={styles.printSpace} /></td></tr></thead>
-      <tbody><tr><td>{children}</td></tr></tbody>
+      <tbody><tr><td>
+        {/* The black Scholarly mark at the top of the first printed page */}
+        <div className={styles.printMark}><MapArc size={36} /></div>
+        {children}
+      </td></tr></tbody>
       <tfoot><tr><td><div className={styles.printSpace} /></td></tr></tfoot>
     </table>
   );

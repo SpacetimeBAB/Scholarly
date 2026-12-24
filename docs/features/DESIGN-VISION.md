@@ -8,7 +8,7 @@ One place to find research, find and **read** papers, get inspired, and find res
 Link out to other websites only when unavoidable.
 
 ## Identity
-- **Logo/favicon:** the view from behind a scholar in cap and gown, reading a book. Must stay legible at tiny favicon size (simplified variant for browser tab). Nav bar shows it top-left on app screens (small mortarboard icon).
+- **Logo/favicon:** the Map Arc mark, with no wordmark beside it. See `DESIGN.md`.
 
 ## Navigation
 - Pill-shaped top nav. Public: `Home · About · Research`. In-app: `Dashboard · Researchers · Papers` + a `Log in` pill top-right, logo top-left.

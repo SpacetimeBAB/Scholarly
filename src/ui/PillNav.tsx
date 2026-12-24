@@ -4,13 +4,13 @@
 //  - variant "site" (Home / About / Research): one pill, always visible.
 //  - variant "app": the main pill (Dashboard / Researchers / Papers) is always visible; hovering, focusing or tapping the logo
 //    slides a second pill (Home / About / Research, Research highlighted) out beside the logo, and its words decipher.
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getSupabaseClient } from '../../lib/supabase/client';
 import { saveBeforeLeaving } from '../features/account/engine';
 import { useSignedIn } from '../lib/auth/useSignedIn';
+import MapArc from './MapArc';
 import Scramble from './Scramble';
 import styles from './PillNav.module.css';
 
@@ -99,11 +99,11 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
     >
       {variant === 'app' ? (
         <button type="button" className={styles.logo} aria-label="Menu" aria-expanded={open} onMouseEnter={show} onFocus={show} onClick={() => (open ? hide() : show())}>
-          <Image src="/images/scholarly_trans.png" alt="" width={56} height={48} priority />
+          <MapArc />
         </button>
       ) : (
         <Link href="/" className={styles.logo} aria-label="Scholarly home">
-          <Image src="/images/scholarly_trans.png" alt="" width={56} height={48} priority />
+          <MapArc />
         </Link>
       )}
       {variant === 'site' ? (
