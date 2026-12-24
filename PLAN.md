@@ -16,15 +16,15 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.
 - [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results show 3 at a time and open at `/papers?id=…&q=…`, a page with the paper's details until the reader is built (it links to the original). When OpenAlex turns a free search by meaning away, the student chooses: try again after a countdown, or match words (the results say so).
-- [ ] Papers: search, foundational reads, in-app reader, abstract-only when paywalled. Screen 4 replaces the "coming soon" paper page and must read `id` and `q`.
-  - Jeremías's ideas (Dec 22): AI explanations of a paper, limited to 5 a day; the student can highlight text in a paper and have it explained.
+- [x] Papers: search, foundational and recommended shelves, in-app reader for open-access PDFs (pdf.js), abstract and publisher link otherwise, private notes, highlight "Questions?" field, covers that open into the reader
+  - [ ] AI explanations and summaries (5 a day): the panel is built and says they are off until a provider is chosen
 
 - [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are built but need his approval to run `supabase/migrations/202612220001_profile_share_links.sql`, plus login.
 - [ ] After launch: professor accounts can view profiles of interested students
 
 ## Cross-cutting
 - [x] Local-first progress and preferences stores (this device only)
-- [x] Home deciphers as the student searches, opens researcher profiles, copies a draft, publishes and signs in; words from their most used field, bold, revealed on the next visit to Home, each saying what unlocked it. Open: count papers read (needs the Papers screen)
+- [x] Home deciphers as the student searches, opens researcher profiles, copies a draft, publishes and signs in; words from their most used field, bold, revealed on the next visit to Home, each saying what unlocked it. Papers read count after 30 seconds on screen; terms explained in a paper show up first (needs the AI provider)
 - [x] Routing: Research and "Explore research" go straight to `/dashboard`; login optional
 - [x] Always-visible app pill + secondary Home/About/Research pill from the logo
 - [x] Remove handwriting font everywhere

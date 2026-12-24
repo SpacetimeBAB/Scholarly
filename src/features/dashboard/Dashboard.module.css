@@ -71,3 +71,5 @@
 /* Phone: the app pill sits on its own row, so the page starts lower */
 @media (max-width: 760px) { .page { padding: 136px 16px 24px; } .panel { min-height: 0; } }
 .locate form { width: 100%; }
+.titleLink { display: block; color: inherit; text-decoration: none; }
+.titleLink:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
