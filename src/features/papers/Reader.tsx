@@ -100,6 +100,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
   }, [full, toggleFull]);
   const [passage, setPassage] = useState('');
   const [typed, setTyped] = useState(''); // a question typed under a highlight, on its way to the panel
+  const [summarize, setSummarize] = useState(false); // the header's Summarize button, likewise
   const [picked, setPicked] = useState<Picked | null>(null); // the live highlight
   const body = useRef<HTMLDivElement>(null);
   const { paper, readable, error } = state;
@@ -193,7 +194,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
             {paper && (
               <div className={styles.headActions}>
                 {out && <a className={styles.out} href={out} target="_blank" rel="noopener noreferrer">{paper.links.publisher ? 'Open on publisher site ↗' : 'Open the original ↗'}</a>}
-                <button type="button" className={styles.out} onClick={(e) => setPanel('ask', e.currentTarget)}>Summarize this paper</button>
+                <button type="button" className={styles.out} onClick={(e) => { setSummarize(true); setPanel('ask', e.currentTarget); }}>Summarize this paper</button>
               </div>
             )}
           </header>
@@ -235,7 +236,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
             </div>
             {/* Both stay mounted so switching tabs loses nothing */}
             <div hidden={panel !== 'notes'}><Notes paperId={id} title={paper.title} /></div>
-            <div hidden={panel !== 'ask'}><AskPanel paper={paper} passage={passage} typed={typed} aiReady={aiReady} onTaken={() => setTyped('')} onClearPassage={() => { setPassage(''); setTyped(''); }} onNote={addQuote} /></div>
+            <div hidden={panel !== 'ask'}><AskPanel paper={paper} passage={passage} typed={typed} summarize={summarize} aiReady={aiReady} onTaken={() => { setTyped(''); setSummarize(false); }} onClearPassage={() => { setPassage(''); setTyped(''); }} onNote={addQuote} /></div>
           </aside>
         )}
       </div>

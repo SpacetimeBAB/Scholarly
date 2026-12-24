@@ -6,15 +6,18 @@ type CspOptions = {
   frameAncestors?: string;
   /** 'none' everywhere except the reader page, whose PDF viewer needs 'self'. */
   objectSrc?: string;
+  /** AI is switched on, so a page may call Anthropic with the student's own key. */
+  ai?: boolean;
 };
 
-export function buildCsp({ nonce, isDev, supabaseUrl, frameAncestors = "'none'", objectSrc = "'none'" }: CspOptions): string {
+export function buildCsp({ nonce, isDev, supabaseUrl, frameAncestors = "'none'", objectSrc = "'none'", ai = false }: CspOptions): string {
   const supabaseOrigin = new URL(supabaseUrl).origin;
   const connectSources = [
     "'self'",
     supabaseOrigin,
     "https://api.maptiler.com",
     "https://gmail.googleapis.com", // Gmail send (only when the student connects their own Gmail)
+    ...(ai ? ["https://api.anthropic.com"] : []),
     ...(isDev ? ["ws://localhost:*"] : []),
   ];
 
