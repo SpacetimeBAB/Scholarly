@@ -79,6 +79,7 @@ async function fetchPdf(url: string, signal: AbortSignal): Promise<Response | nu
   if (upstream.ok && upstream.body && (upstream.headers.get('content-type') ?? '').includes('application/pdf')) return upstream;
   // Records why a repository's copy couldn't be used (its answer only, nothing about the reader)
   console.warn(`PDF refused: ${new URL(current).hostname} answered ${upstream.status} ${upstream.headers.get('content-type') ?? 'no content type'}, server ${upstream.headers.get('server') ?? 'unnamed'}, challenge ${upstream.headers.get('cf-mitigated') ?? 'none'}`);
-  await upstream.body?.cancel();
+  if (upstream.status === 200 && (upstream.headers.get('content-type') ?? '').includes('html')) console.warn(`PDF page title: ${(await upstream.text()).match(/<title>([^<]{0,120})/i)?.[1] ?? 'none'}`);
+  else await upstream.body?.cancel();
   return null;
 }
