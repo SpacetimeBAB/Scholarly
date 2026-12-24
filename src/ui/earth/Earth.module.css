@@ -37,11 +37,16 @@
 }
 
 /* Away: onboarding swaps the planet for its mist */
-.scene { transition: background-color 600ms var(--ease-out); }
+/* The planet rushes up to meet the student while the sky gathers around it, as if arriving */
+.scene { transition: background-color 400ms var(--ease-out) 1300ms; }
 .scene[data-away] { background: transparent; }
 .papers, .lean { transition: translate 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 0s; }
 .lean { transition: transform 700ms var(--ease-out), translate 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 0s; }
-.scene[data-away] .papers, .scene[data-away] .lean { opacity: 0; visibility: hidden; transition: opacity 600ms var(--ease-out), visibility 0s 600ms; }
+.scene[data-away] .papers, .scene[data-away] .lean {
+  scale: 4.5; opacity: 0; visibility: hidden; will-change: scale, opacity;
+  transition: scale var(--arrive) var(--ease-in-out), translate var(--arrive) var(--ease-in-out), opacity 900ms ease-in-out 700ms, visibility 0s var(--arrive);
+}
+.scene[data-away] .globe, .scene[data-away] .flight { animation-play-state: paused; } /* held still so the zoom stays smooth */
 
 .water { fill: var(--globe-water); }
 .ice { fill: var(--panel); }
@@ -59,4 +64,7 @@
   .flight { animation: none; transform: translate(calc(var(--globe) * var(--xr)), calc(var(--globe) * var(--yr))) rotate(var(--spin)); }
   .globe { animation: none; }
   .papers, .lean { transition: none; }
+  /* No rushing toward the planet: it only fades */
+  .scene[data-away] .papers, .scene[data-away] .lean { scale: 1; transition: opacity 400ms ease, visibility 0s 400ms; }
+  .scene { transition-delay: 200ms; }
 }

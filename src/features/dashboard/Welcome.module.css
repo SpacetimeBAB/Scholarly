@@ -44,6 +44,7 @@
 
 .sheet, .login { display: flex; justify-content: center; width: 100%; animation: rise 420ms var(--ease-out); }
 .sheet[hidden] { display: none; }
+.sheet[data-arriving] { animation: rise 500ms var(--ease-out) 1200ms backwards; } /* the card appears once we are in the sky */
 .sheet[data-gone] { opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease-out); }
 .sheet { align-self: start; }
 .login { align-self: start; }

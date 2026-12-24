@@ -27,7 +27,7 @@ const at = (angle: number, radius: number) => ({
 
 export default function Earth({ children, className = '', backdrop, away = false }: {
   children?: ReactNode; className?: string;
-  backdrop?: ReactNode; // drawn behind everything
+  backdrop?: ReactNode; // drawn over the planet, under the content
   away?: boolean; // the planet and its papers fade out, leaving the backdrop
 }) {
   const lean = useRef<HTMLDivElement>(null);
@@ -46,7 +46,6 @@ export default function Earth({ children, className = '', backdrop, away = false
 
   return (
     <div className={`${styles.scene} ${className}`} data-away={away || undefined}>
-      {backdrop}
       {/* Ambient papers leaving the planet */}
       <div className={styles.papers} aria-hidden="true">
         {FLIGHTS.map(({ angle, time, delay, spin }) => {
@@ -72,6 +71,8 @@ export default function Earth({ children, className = '', backdrop, away = false
           <circle cx="500" cy="500" r="500" className={styles.edge} />
         </svg>
       </div>
+      {/* Drawn over the planet, so clouds can gather in front of it */}
+      {backdrop}
       {children ? <div className={styles.content}>{children}</div> : null}
     </div>
   );

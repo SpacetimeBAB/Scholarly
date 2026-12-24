@@ -19,6 +19,6 @@
 .scene { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: var(--panel); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
 .scene[data-see-through] { background: transparent; }
 .scene::backdrop { background: transparent; }
-.scene { transition: background-color 600ms var(--ease-out); }
+.scene { transition: background-color 400ms var(--ease-out) 1300ms; } /* stays white until the mist has gathered */
 .scene[open] { animation: appear 220ms var(--ease-out); }
 @keyframes appear { from { opacity: 0; } }

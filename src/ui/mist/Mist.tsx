@@ -1,22 +1,25 @@
 'use client';
 
-// Mist: the soft drifting layer behind onboarding. Set `clearing` to dissipate it; onCleared fires when it has gone.
+// Mist: the sky behind onboarding. With `arriving` its clouds gather and grow toward the student.
+// Set `clearing` to fly down through them onto the page below; onCleared fires when they are gone.
 import { useEffect, useRef } from 'react';
 import { FRAGMENT, VERTEX } from './shader';
 import styles from './Mist.module.css';
 
 const SCALE = 0.35; // the mist is soft, so it is drawn small and stretched
 const IDLE_FRAME_MS = 1000 / 30; // it drifts slowly, so half the frames are enough until the mouse moves
-const CLEAR_MS = 1800;
-const STILL_CLEAR_MS = 700;
+const ARRIVE_MS = 2000;
+const CLEAR_MS = 3200;
+const STILL_CLEAR_MS = 1400;
 // Mouse screens with motion allowed get the drifting mist; everything else gets the still blur.
 const MOVING = '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
 
-export default function Mist({ clearing, onCleared }: { clearing: boolean; onCleared: () => void }) {
+export default function Mist({ arriving = false, clearing, onCleared }: { arriving?: boolean; clearing: boolean; onCleared: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const clearFrom = useRef(0); // when the clearing started, 0 while the mist is up
   const done = useRef(onCleared);
+  const flyIn = useRef(arriving); // fixed at first sight
   useEffect(() => { done.current = onCleared; });
 
   // Draws the mist and follows the cursor.
@@ -44,7 +47,7 @@ export default function Mist({ clearing, onCleared }: { clearing: boolean; onCle
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
     const uniform = (name: string) => gl.getUniformLocation(program, name);
-    const u = { res: uniform('res'), mouse: uniform('mouse'), vel: uniform('vel'), time: uniform('time'), part: uniform('part'), clearing: uniform('clearing') };
+    const u = { res: uniform('res'), mouse: uniform('mouse'), vel: uniform('vel'), time: uniform('time'), arrive: uniform('arrive'), part: uniform('part'), clearing: uniform('clearing') };
 
     // The cursor is followed with a little lag, which is what makes the mist feel like liquid.
     let target = [-9999, -9999];
@@ -55,6 +58,7 @@ export default function Mist({ clearing, onCleared }: { clearing: boolean; onCle
     let frame = 0;
     let movedAt = 0;
     let drawnAt = 0;
+    const shownAt = performance.now();
     const move = (event: PointerEvent) => {
       target = [event.clientX * SCALE, (window.innerHeight - event.clientY) * SCALE];
       if (at[0] < -999) at = [...target];
@@ -64,7 +68,8 @@ export default function Mist({ clearing, onCleared }: { clearing: boolean; onCle
     const leave = () => { partingTo = 0; };
     const draw = (now: number) => {
       frame = requestAnimationFrame(draw);
-      const busy = now - movedAt < 1500 || clearFrom.current > 0;
+      const arrive = flyIn.current ? Math.min(1, Math.max(0, now - shownAt) / ARRIVE_MS) : 1;
+      const busy = arrive < 1 || now - movedAt < 1500 || clearFrom.current > 0;
       if (!busy && now - drawnAt < IDLE_FRAME_MS - 2) return;
       // How far to ease this frame, so the motion runs at the same pace at any frame rate.
       const step = Math.min(4, drawnAt ? (now - drawnAt) / (1000 / 60) : 1);
@@ -85,6 +90,7 @@ export default function Mist({ clearing, onCleared }: { clearing: boolean; onCle
       gl.uniform2f(u.mouse, at[0], at[1]);
       gl.uniform2f(u.vel, speed[0], speed[1]);
       gl.uniform1f(u.time, now / 1000);
+      gl.uniform1f(u.arrive, 1 - (1 - arrive) ** 3);
       gl.uniform1f(u.part, parting);
       gl.uniform1f(u.clearing, clearFrom.current ? Math.min(1, (now - clearFrom.current) / CLEAR_MS) : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -102,17 +108,22 @@ export default function Mist({ clearing, onCleared }: { clearing: boolean; onCle
     };
   }, []);
 
-  // Dissipates the mist, then says so.
+  // Clears the mist while the page underneath rises to meet the student, then says so.
   useEffect(() => {
     if (!clearing) return;
+    const page = document.documentElement;
+    page.setAttribute('data-landing', '');
     clearFrom.current = performance.now();
     const length = root.current?.hasAttribute('data-still') ? STILL_CLEAR_MS : CLEAR_MS;
     const timer = window.setTimeout(() => done.current(), length);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      page.removeAttribute('data-landing');
+    };
   }, [clearing]);
 
   return (
-    <div ref={root} className={styles.mist} data-clearing={clearing ? '' : undefined} aria-hidden="true">
+    <div ref={root} className={styles.mist} data-arriving={arriving ? '' : undefined} data-clearing={clearing ? '' : undefined} aria-hidden="true">
       <div className={styles.frost} />
       <canvas ref={canvas} className={styles.canvas} />
       <div className={styles.flat} />

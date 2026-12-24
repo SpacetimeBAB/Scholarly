@@ -54,12 +54,12 @@ test('a first login opens onboarding, even if it was skipped on this device whil
   await expect(page.getByRole('heading', { name: 'Start your profile' })).toBeVisible();
   expect(account.saves).toEqual([{ has_completed_onboarding: true }]);
   await page.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
   const checked = page.waitForResponse((response) => response.url().includes('/rest/v1/profiles') && response.request().method() === 'GET');
   await page.reload();
   await checked;
   await expect(page.getByText('Researching:')).toBeVisible();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test('the invite opens the profile page', async ({ page }) => {
@@ -74,7 +74,7 @@ test('no invite while there is no profile page', async ({ page }) => {
   await signedIn(page, { profilePage: false });
   await page.goto('/dashboard');
   await finishAreas(page);
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test('an area is required: no skip and Escape does not close it, but Home stays reachable', async ({ page }) => {
@@ -109,7 +109,7 @@ test('an account with areas saved is not asked on a new device', async ({ page }
   }));
   await page.goto('/dashboard');
   await expect(page.getByText('Optics').first()).toBeVisible();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test('areas picked while signed out are not asked for again', async ({ page }) => {
@@ -117,7 +117,7 @@ test('areas picked while signed out are not asked for again', async ({ page }) =
   await device(page, { onboarded: true, interests: [{ id: 'physics/optics', field: 'Physics', subfield: 'Optics', label: 'Optics' }] });
   await page.goto('/dashboard');
   await expect.poll(() => account.saves.length).toBe(1);
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test.describe('signed out', () => {
@@ -132,7 +132,7 @@ test.describe('signed out', () => {
     await page.getByRole('button', { name: 'Get started' }).click();
     await expect(page.getByRole('heading', { name: DIALOG })).toBeVisible();
     await finishAreas(page);
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
   });
 
   test('"Log in" shows sign-in, and the fields offer no second way to log in', async ({ page }) => {

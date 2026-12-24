@@ -19,7 +19,7 @@ import styles from './Welcome.module.css';
 export type WelcomeView = 'choose' | 'new' | 'login';
 
 const FLY_MS = 450; // the two cards' goodbye, before the chosen one becomes the next card
-const SETTLE_MS = 250; // the lists must stay ready this long before the mist clears
+const SETTLE_MS = 900; // the lists must stay ready this long before the mist clears, so nothing is seen filling in
 const MAX_WAIT_MS = 8000; // never keep a student waiting longer than this on a slow or failing list
 
 // Once onboarding is over, says when the page underneath is fit to be shown.
@@ -52,6 +52,7 @@ export default function Welcome({ view, onView, signedIn, prefs, onDone, onClose
   const [leaving, setLeaving] = useState(false); // onboarding is over and the mist is about to clear
   const clearing = useReveal(leaving);
   const misty = shown === 'new';
+  const [fromEarth] = useState(() => !signedIn); // signed-out students see the Earth first, so they fly in from it
   const leave = () => setLeaving(true);
 
   // Lets the cards fly before swapping in the next screen (at once with reduced motion).
@@ -68,7 +69,7 @@ export default function Welcome({ view, onView, signedIn, prefs, onDone, onClose
     <Modal open scene seeThrough={misty} title={title} onClose={invite ? leave : undefined}>
       {!leaving && <PillNav variant="menu" />}
       {/* The globe sits lower behind the choice, clear of the headline */}
-      <Earth className={shown === 'choose' ? styles.low : ''} away={misty} backdrop={misty && <Mist clearing={clearing} onCleared={onClose} />}>
+      <Earth className={shown === 'choose' ? styles.low : ''} away={misty} backdrop={misty && <Mist arriving={fromEarth} clearing={clearing} onCleared={onClose} />}>
         {/* The two-card choice */}
         {shown === 'choose' && (
           <div className={styles.choose} data-picked={picked ?? undefined}>
@@ -88,7 +89,7 @@ export default function Welcome({ view, onView, signedIn, prefs, onDone, onClose
           </div>
         )}
         {/* The chosen card. The fields stay mounted behind the login, so picks survive a look at it. */}
-        <div className={styles.sheet} hidden={shown !== 'new'} data-gone={leaving || undefined} inert={leaving}>
+        <div className={styles.sheet} data-arriving={fromEarth || undefined} hidden={shown !== 'new'} data-gone={leaving || undefined} inert={leaving}>
           <Onboarding
             open editing={false} prefs={prefs} onDone={onDone} onClose={leave}
             onInvite={() => setInvite(true)}

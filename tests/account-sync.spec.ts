@@ -109,7 +109,7 @@ test('signed-out visitors must pick an area and are not invited to a profile', a
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'No thanks' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test('a picture shows that it is saving, and says so when it cannot', async ({ page }) => {
