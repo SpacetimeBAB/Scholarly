@@ -19,7 +19,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## "Anything on your mind?" and AI
 - The Dashboard box is a real paper search by meaning, not an AI chat (Dec 22). Searching does not use any daily AI count.
-- AI comes later as explanations of papers, with the 5 a day limit: on the Papers screen, including explaining text the student highlights (Dec 22). No provider chosen; `src/lib/ai/provider.ts` is the seam.
+- AI comes later as explanations of papers, with the 5 a day limit: on the Papers screen, including explaining text the student highlights (Dec 22). The provider is Claude Haiku 5.5, built but not switched on (Dec 23: "lets not connect it yet").
 - Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge." The key box is off screen until AI exists.
 - Results show 3 first, then "Show more", and paper links stay inside Scholarly (Dec 22).
 - No hidden fallbacks (Dec 22): when OpenAlex is busy the student chooses to try again (countdown) or match words (less accurate). Neither runs until picked. Word results say so and are not cached; a search that returns nothing because of a refusal or failure doesn't count toward the daily limit.
@@ -36,6 +36,13 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Email links (confirm, reset) use Supabase's implicit flow so they open in any browser; `/auth/finish` completes them. Google stays PKCE. Supabase's allowed redirect URLs must cover `<site>/auth/callback`. A link this browser didn't ask for shows the email and asks before signing in; the new-password screen only opens within an hour of an email-link sign-in.
 - `PaperLaunch` in `src/ui/earth/` is the shared "send a paper into space" animation.
 - Login is only needed for AI, sync and personalization. Wait for his profile wireframe before building user profiles.
+
+## Motion (his picks, Dec 23)
+- Home: "students" turns into "scholars" in the tagline. Login: "scholars" softly appears in "Join a web of scholars". Each plays once per visit; reduced motion shows the finished word. Newly earned Home words and the founder's note wait for the Home one.
+- Home loads like someone reading it (Dec 24): left to right by column (top to bottom on phones) in about a second, with the title, tagline and button settling from 5% large. The tagline's word turns only after the title is visible. Once per visit.
+- While Home reads in, the pill nav is hidden, then drops in from the top (Dec 24). With no loading animation, or when it was already on screen (arriving from About or Research), it just stays.
+- Researchers map: a line arcs from the student's area to the chosen researcher's university, ending in a ring. Choosing a researcher frames both ends (instead of zooming to the university alone). All pins stay blue.
+- Not wanted: a colour per field, highlighted Home words, a shelf of read papers.
 
 ## Student profile
 - The profile is a preprint the student fills in: "Aspiring [field] Researcher: [name] researches [goal]", education, abstract and keywords, skills/tools/projects, figures, references (classes and reading). Button: Publish, with the paper flying off the Earth.
@@ -66,6 +73,10 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - PDFs come only from the listed hosts in `src/lib/papers/reader.ts`; add a repository there when a real one is missing.
 - pdfjs-dist is the one new dependency: the browser's own PDF viewer can't report highlighted text.
 - Notes are saved like email drafts (this device, or the account when signed in).
+- AI (his picks, Dec 23): Claude Haiku 5.5; summaries are saved by paper ID and shared by every student; follow-up questions reuse Claude's prompt cache; a student's own key stays an option. It stays off until `ANTHROPIC_API_KEY` is set on the server.
+- Only Scholarly's own server saves a shared summary, from text it fetched itself, never from a browser or a student's key. Saving needs migration `202612240001` and `SUPABASE_SERVICE_ROLE_KEY`. A summary made from the abstract only because the full copy failed to download is not saved.
+- With their own key, the browser talks to Anthropic directly; the key is never sent to Scholarly. A saved summary doesn't count against the 5 a day.
+- Starting values, easy to change: the cache lasts 5 minutes after the last question; about 250,000 characters of a paper are read; the server also counts the 5 a day, in memory, so a restart resets it.
 - Starting values, easy to change: a paper counts as read after 30 seconds on screen; a highlighted phrase of up to 4 words that gets explained can appear on Home.
 - Sci-Hub is not built in (recommended to him Dec 23; he has not replied yet).
 

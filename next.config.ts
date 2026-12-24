@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ['pdfjs-dist'], // the server reads papers' text for the AI
   async headers() {
     return [
       {

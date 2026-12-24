@@ -73,3 +73,41 @@
   .title { font-size: 40px; }
   .tagline { font-size: 19px; }
 }
+
+/* First visit: the paper reads itself in, column by column, each from top to bottom, in about a second.
+   A soft, slightly slanted edge sweeps down each column; the title, tagline and button settle as it reaches them. */
+.reading { --sweep: 450ms; --title-at: 600ms; --intro-wait: 650ms; --button-at: 750ms; }
+.reading .column {
+  -webkit-mask: linear-gradient(174deg, #000 40%, transparent 60%) no-repeat 0 0 / 100% 250%;
+  mask: linear-gradient(174deg, #000 40%, transparent 60%) no-repeat 0 0 / 100% 250%;
+  animation: read var(--sweep) linear var(--start, 0ms) both;
+}
+.reading .column:nth-child(2) { --start: 200ms; }
+.reading .column:nth-child(3) { --start: 400ms; }
+.reading .column:nth-child(4) { --start: 600ms; }
+/* Slightly large as they appear, then down to size. Uses scale, so nothing around them moves. */
+.reading .title, .reading .tagline, .reading .cta { animation: settle 320ms var(--ease-out) var(--title-at) both; }
+.reading .tagline { transform-origin: left center; animation-delay: var(--intro-wait); }
+.reading .cta { animation-delay: var(--button-at); }
+/* The founder's note, if already there, arrives with the page */
+.reading .founderShown { animation: reveal 300ms var(--ease-out) var(--intro-wait) both; }
+
+@keyframes read { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes settle { from { scale: 1.05; } to { scale: 1; } }
+
+/* Tablet: the headline column is on the left, so it reads first */
+@media (max-width: 900px) {
+  .reading { --sweep: 550ms; --title-at: 250ms; --intro-wait: 300ms; --button-at: 400ms; }
+  .reading .column:nth-child(3) { --start: 0ms; }
+  .reading .column:nth-child(1) { --start: 450ms; }
+}
+/* Phone: one column, top to bottom */
+@media (max-width: 560px) {
+  .reading { --sweep: 1000ms; --title-at: 450ms; --intro-wait: 500ms; --button-at: 600ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading { --intro-wait: 0ms; }
+  .reading .column { -webkit-mask: none; mask: none; animation: none; }
+  .reading .title, .reading .tagline, .reading .cta, .reading .founderShown { animation: none; }
+}

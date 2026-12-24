@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { MAX_MILES, MIN_MILES, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { MAX_MILES, MIN_MILES, arcPoints, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { settleBatches } from '../src/lib/recommendations/batches';
 import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendations/matching';
 import { openAlexFailureResponse } from '../src/lib/openalex/client';
@@ -108,4 +108,19 @@ test('several topics are OR-ed inside one OpenAlex filter', () => {
 test('a busy service, a slow one, a broken search and an outage read differently', () => {
   const messages = (['rate_limited', 'timeout', 'bad_response', 'upstream_5xx'] as const).map((kind) => openAlexFailureResponse(kind).error);
   expect(new Set(messages).size).toBe(4);
+});
+
+test('arcPoints starts and ends on the two places and bows north', () => {
+  const from: [number, number] = [-80, 26];
+  for (const to of [[-82, 29], [-78, 25], [-80, 28]] as [number, number][]) {
+    const points = arcPoints(from, to);
+    expect(points[0][0]).toBeCloseTo(from[0]);
+    expect(points[0][1]).toBeCloseTo(from[1]);
+    expect(points[points.length - 1][0]).toBeCloseTo(to[0]);
+    expect(points[points.length - 1][1]).toBeCloseTo(to[1]);
+  }
+  const level = arcPoints(from, [-78, 26]);
+  expect(level[32][1]).toBeGreaterThan(26);
+  // Across the date line it takes the short way
+  expect(Math.max(...arcPoints([179, 0], [-179, 0]).map(([lng]) => lng))).toBeCloseTo(181);
 });

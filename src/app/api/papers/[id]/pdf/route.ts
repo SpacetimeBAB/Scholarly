@@ -1,22 +1,11 @@
 import { NextResponse } from 'next/server';
 import { fetchOpenAlex } from '../../../../../lib/openalex/client';
 import { normalizeWorkId, WORK_SELECT, type Work } from '../../../../../lib/papers/mapper';
-import { isReaderHost, readablePdfs, READER_MAX_BYTES } from '../../../../../lib/papers/reader';
+import { readablePdfs, READER_MAX_BYTES } from '../../../../../lib/papers/reader';
+import { fetchPdf, limitBytes } from '../../../../../lib/papers/fetchPdf';
 import { requireApiAccess } from '../../../../../lib/api/guard';
 
 export const maxDuration = 30;
-
-// Cuts the stream off if the host sends more than the cap (it may not declare a length up front)
-function limitBytes(max: number) {
-  let total = 0;
-  return new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      total += chunk.byteLength;
-      if (total > max) controller.error(new Error('PDF is larger than the reader limit.'));
-      else controller.enqueue(chunk);
-    },
-  });
-}
 
 // Streams an open-access PDF through Scholarly so it can be read in the site's own reader.
 // The caller only sends a paper id; the server decides the PDF URL (allowed hosts only), so this cannot be used to fetch arbitrary URLs.
@@ -60,25 +49,4 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   } finally {
     clearTimeout(timeout);
   }
-}
-
-// Fetches one PDF, following redirects only while they stay on allowed hosts. Null when it isn't a PDF.
-async function fetchPdf(url: string, signal: AbortSignal): Promise<Response | null> {
-  // redirect: 'manual' so a redirect cannot send us to a host outside the allowlist.
-  // Says who is asking: some repositories refuse unnamed programs.
-  const get = (target: string) => fetch(target, { redirect: 'manual', signal, headers: { Accept: 'application/pdf', 'User-Agent': 'Scholarly paper reader' } });
-  let current = url; // a relative redirect is relative to the hop that sent it
-  let upstream = await get(current);
-  for (let hops = 0; upstream.status >= 300 && upstream.status < 400 && hops < 3; hops += 1) {
-    const location = upstream.headers.get('location');
-    const next = location ? new URL(location, current).toString() : '';
-    if (!isReaderHost(next)) return null;
-    current = next;
-    upstream = await get(next);
-  }
-  if (upstream.ok && upstream.body && (upstream.headers.get('content-type') ?? '').includes('application/pdf')) return upstream;
-  // Records why a repository's copy couldn't be used (its answer only, nothing about the reader)
-  console.warn(`PDF refused: ${new URL(current).hostname} answered ${upstream.status} ${upstream.headers.get('content-type') ?? 'no content type'}, server ${upstream.headers.get('server') ?? 'unnamed'}, challenge ${upstream.headers.get('cf-mitigated') ?? 'none'}`);
-  await upstream.body?.cancel();
-  return null;
 }
