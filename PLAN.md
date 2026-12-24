@@ -11,6 +11,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Onboarding: at least one research area is required on app pages (signed in or not); a signed-in student is then invited to start their profile
 - [x] Profile page is sign-in only; coarse location saves to the account; pictures show progress
 - [x] Motion he picked (Dec 23): arc to the chosen researcher on the map; "students" turns into "scholars" on Home; "scholars" softly appears on the login card
+- [x] Home no longer jumps while loading: the text above the headline is drawn once it has all arrived
 - [x] Researchers (People list + Map): ranked list, profile (initials, current research, recent papers, ORCID/OpenAlex link), "Verified recently" badge (affiliation seen on a paper in the last 2 years), draft-only email modal, MapLibre/MapTiler map with university pins. Needs `NEXT_PUBLIC_MAPTILER_KEY`; distance slider (20 to 300 mi) with circle, show 5 more, Search this area, right-click search, double-click or "View profile" from the map list. Paper links go to `/papers?q=<title>`: Screen 4 must read `q`.
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
