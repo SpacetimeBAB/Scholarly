@@ -130,7 +130,7 @@ export default function PapersHome({ query, view, aiReady }: { query: string; vi
       <div className={styles.menuRow}><ResearchingMenu prefs={prefs} onEdit={() => setEditing(true)} /></div>
       <div className={`panel ${styles.home}`}>
         <form role="search" className={styles.search} onSubmit={(e) => { e.preventDefault(); const value = text.trim(); if (value.length >= 2) search(value); }}>
-          <SearchField value={text} onChange={setText} onPick={(found) => openPaper(paperHref(found), null)} />
+          <SearchField value={text} onChange={setText} onSearch={(value) => { setText(value); search(value); }} onPick={(found) => openPaper(paperHref(found), null)} />
           <button type="submit" className={styles.primary} disabled={text.trim().length < 2}>Search</button>
         </form>
         {query ? <PaperSearch key={query} query={query.slice(0, 100)} areaId={prefs.activeId} onClear={() => { setText(''); search(''); }} />

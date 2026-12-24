@@ -24,10 +24,11 @@
 .suggestions[hidden] { display: none; }
 @keyframes suggestIn { from { opacity: 0; transform: scale(0.96); } }
 .suggestion { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
-.suggestion:hover, .suggestion[aria-selected="true"], .typed:hover { background: var(--select-tint); }
+.suggestion:hover, .suggestion[aria-selected="true"], .typed:hover, .typed[aria-selected="true"] { background: var(--select-tint); }
 .typed { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 8px; color: var(--ink-soft); cursor: pointer; }
 .typed svg { flex: none; }
-.typed span { color: var(--ink); }
+.typed span { color: var(--ink); white-space: pre; } /* keeps a space at the start of the completion */
+.typed strong { font-weight: 600; }
 .suggestionTitle, .suggestionMeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggestionTitle { font-size: 14px; }
 .suggestionMeta { font-size: 12px; color: var(--ink-soft); }

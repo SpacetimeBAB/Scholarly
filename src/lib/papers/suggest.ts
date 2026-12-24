@@ -1,4 +1,4 @@
-// Search suggestions: turns OpenAlex's type-ahead reply into at most two papers.
+// Search suggestions: turns OpenAlex's type-ahead replies into a completed search and at most two papers.
 import { normalizeWorkId } from './mapper';
 
 export type Suggestion = { id: string; title: string; authors: string };
@@ -19,4 +19,12 @@ export function toSuggestions(results: Entry[]): Suggestion[] {
     if (found.length === SUGGEST_MAX) break;
   }
   return found;
+}
+
+// Finishes the typed words with the shortest research keyword that starts with them.
+export function toCompletion(typed: string, results: { display_name?: string | null }[]): string | null {
+  const start = typed.toLowerCase();
+  const matches = results.map((entry) => (entry.display_name ?? '').trim())
+    .filter((word) => word.length > typed.length && word.length <= 100 && word.toLowerCase().startsWith(start));
+  return matches.sort((a, b) => a.length - b.length)[0] ?? null;
 }
