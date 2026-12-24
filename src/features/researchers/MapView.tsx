@@ -167,16 +167,19 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     if (still()) { draw(points.length); return; }
     let frame = 0;
     let started = 0;
+    let drawn = 0;
+    let landed = false;
     const DRAW = 700;
     const RING = 600;
     const tick = (now: number) => {
       started ||= now;
       const t = now - started;
-      if (t < DRAW) draw(Math.max(2, Math.round((1 - (1 - t / DRAW) ** 5) * points.length)));
-      else {
-        draw(points.length);
+      // The map is only given new data when the line actually grows, and the ring's spot just once
+      const count = t < DRAW ? Math.max(2, Math.round((1 - (1 - t / DRAW) ** 5) * points.length)) : points.length;
+      if (count !== drawn) { drawn = count; draw(count); }
+      if (t >= DRAW) {
         const r = Math.min((t - DRAW) / RING, 1);
-        end.setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: points[points.length - 1] } });
+        if (!landed) { landed = true; end.setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: points[points.length - 1] } }); }
         map.setPaintProperty('arc-ring', 'circle-radius', 17 + 18 * r);
         map.setPaintProperty('arc-ring', 'circle-stroke-opacity', 1 - r);
       }

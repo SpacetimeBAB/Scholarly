@@ -78,6 +78,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
   const [open, setOpen] = useState(false); // the secondary pill beside the logo (app variant only)
   const [plays, setPlays] = useState(0);
   const signedIn = useSignedIn(); // decides whether the right-hand pill says "Log in" or "Sign out"
+  const [landedOn] = useState(pathname); // the page this pill first appeared on: it only drops in if that was Home
 
   function show() {
     if (variant === 'app' && !open) { setOpen(true); setPlays((n) => n + 1); }
@@ -106,7 +107,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
         </Link>
       )}
       {variant === 'site' ? (
-        <SlidingPill items={SITE_ITEMS} isCurrent={(item) => siteCurrent(item, pathname)} label="Main" className={styles.center} plays={0} />
+        <SlidingPill items={SITE_ITEMS} isCurrent={(item) => siteCurrent(item, pathname)} label="Main" className={`${styles.center} ${landedOn === '/' ? styles.arrives : ''}`} plays={0} />
       ) : (
         <>
           <SlidingPill items={APP_ITEMS} isCurrent={(item) => appCurrent(item, pathname)} label="App" className={`${styles.center} ${styles.appMain}`} plays={0} />

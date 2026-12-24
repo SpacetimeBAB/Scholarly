@@ -40,7 +40,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 ## Motion (his picks, Dec 23)
 - Home: "students" turns into "scholars" in the tagline. Login: "scholars" softly appears in "Join a web of scholars". Each plays once per visit; reduced motion shows the finished word. Newly earned Home words and the founder's note wait for the Home one.
 - Home loads like someone reading it (Dec 24): left to right by column (top to bottom on phones) in about a second, with the title, tagline and button settling from 5% large. The tagline's word turns only after the title is visible. Once per visit.
-- While Home reads in, the pill nav is hidden, then drops in from the top (Dec 24). With no loading animation it is there at once.
+- While Home reads in, the pill nav is hidden, then drops in from the top (Dec 24). With no loading animation, or when it was already on screen (arriving from About or Research), it just stays.
 - Researchers map: a line arcs from the student's area to the chosen researcher's university, ending in a ring. Choosing a researcher frames both ends (instead of zooming to the university alone). All pins stay blue.
 - Not wanted: a colour per field, highlighted Home words, a shelf of read papers.
 
