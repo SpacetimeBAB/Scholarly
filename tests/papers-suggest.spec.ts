@@ -30,7 +30,7 @@ test.describe('in the search bar', () => {
         return route.fulfill({ json: { results: found } });
       }
       if (url.pathname === '/api/papers') searches += 1;
-      return route.fulfill({ json: { results: [], paper: { ...found[1], abstract: '', year: 2020, venue: '' } } });
+      return route.fulfill({ json: { results: [], paper: { ...found[1], abstract: '', year: 2020, venue: '', links: {}, citedBy: 0, interestMatch: 0 }, readable: false } });
     });
     await page.goto('/papers');
     await expect(page.getByText('Nothing new for')).toBeVisible();
@@ -41,7 +41,9 @@ test.describe('in the search bar', () => {
     await bar.pressSequentially('bl', { delay: 30 });
     await page.waitForTimeout(500);
     expect(asked).toEqual([]);
+    await expect(page.getByRole('listbox')).toBeHidden();
     await bar.pressSequentially('ack hole', { delay: 30 });
+    await expect(page.getByRole('listbox').getByText('black hole', { exact: true })).toBeVisible(); // the typed words, before the suggestions
     await expect(page.getByRole('option')).toHaveCount(2);
     expect(asked).toEqual(['black hole']);
     await bar.press('ArrowDown');
@@ -68,7 +70,7 @@ test.describe('in the search bar', () => {
     await expect(page.getByRole('listbox')).toBeHidden();
   });
 
-  test('a click opens one, and a failed lookup just shows none', async ({ page }) => {
+  test('a click opens one, and a failed lookup leaves only the typed words', async ({ page }) => {
     const bar = page.getByRole('combobox', { name: 'Search papers' });
     await bar.fill('black hole');
     await page.getByRole('option').first().click();
@@ -77,7 +79,10 @@ test.describe('in the search bar', () => {
     await page.route((url) => url.pathname === '/api/papers/suggest', (route) => route.fulfill({ status: 503, json: { error: 'busy' } }));
     await bar.fill('black holes');
     await page.waitForResponse((response) => response.url().includes('/suggest'));
+    await expect(page.getByRole('option')).toHaveCount(0);
+    // The line with the typed words stays, and clicking it searches them.
+    await page.getByRole('listbox').getByText('black holes', { exact: true }).click();
+    await expect(page).toHaveURL(/\/papers\?q=black/);
     await expect(page.getByRole('listbox')).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeEnabled();
   });
 });
