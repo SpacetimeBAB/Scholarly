@@ -5,8 +5,8 @@
 import { useEffect, useState } from 'react';
 import styles from './ScholarsWord.module.css';
 
-export type Intro = 'turn' | 'appear';
-export const INTRO_MS = 1400; // how long "turn" takes; other Home motion waits for it
+export type Intro = 'turn' | 'appear' | 'sweep'; // 'sweep' is the Home page reading itself in
+export const INTRO_MS = 1850; // Home: page reads in, then the word turns; other Home motion waits for both
 
 const played = new Set<Intro>(); // only ever filled in the browser, so server and first load agree
 
@@ -21,7 +21,7 @@ export function useIntro(intro: Intro): boolean {
 const letters = (word: string, className: string, onLast?: () => void) => [...word].map((letter, i) => (
   i === 0 || i === word.length - 1
     ? <span key={i} className={styles.still}>{letter}</span>
-    : <span key={i} className={className} style={{ animationDelay: `${550 + i * 70}ms` }} onAnimationEnd={i === word.length - 2 ? onLast : undefined}>{letter}</span>
+    : <span key={i} className={className} style={{ animationDelay: `calc(var(--intro-wait, 0ms) + ${350 + i * 70}ms)` }} onAnimationEnd={i === word.length - 2 ? onLast : undefined}>{letter}</span>
 ));
 
 export default function ScholarsWord({ intro, className = '' }: { intro: Intro; className?: string }) {

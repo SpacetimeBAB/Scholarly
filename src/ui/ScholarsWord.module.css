@@ -6,7 +6,7 @@
 .still, .in, .out { display: inline-block; }
 .in { animation: in 420ms var(--ease-out) both; }
 .out { animation: out 420ms var(--ease-out) both; }
-.appear { display: inline-block; animation: appear 900ms var(--ease-out) 350ms both; }
+.appear { display: inline-block; animation: appear 600ms var(--ease-out) 200ms both; }
 
 @keyframes in { from { opacity: 0; filter: blur(3px); transform: translateY(8px); } }
 @keyframes out { to { opacity: 0; filter: blur(3px); transform: translateY(-8px); } }

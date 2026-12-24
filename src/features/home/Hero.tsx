@@ -2,7 +2,7 @@
 
 // Hero: the whole homepage is one redacted scientific paper. Every grey bar is a real inline element that turns into a real word as the visitor uses Scholarly.
 import Link from 'next/link';
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { deciphered, founderUnlocked, getOwner, subscribeProgress, topField } from '../../storage/progress';
 import { usePreferences } from '../../storage/usePreferences';
 import { useProgress } from '../../storage/useProgress';
@@ -26,6 +26,13 @@ const EQUATIONS = [
 export default function Hero() {
   const progress = useProgress();
   const wait = useIntro('turn') ? INTRO_MS : 0; // new words and the founder's note let the tagline finish first
+  // First visit: the paper reads itself in. The classes come off afterwards, well after the tagline has finished.
+  const [reading, setReading] = useState(useIntro('sweep'));
+  useEffect(() => {
+    if (!reading) return;
+    const done = window.setTimeout(() => setReading(false), 2500);
+    return () => window.clearTimeout(done);
+  }, [reading]);
   const fraction = deciphered(progress);
   // Words come from the field used most; onboarding picks decide before there is any use, and settle ties.
   const { interests, activeId } = usePreferences();
@@ -102,7 +109,7 @@ export default function Hero() {
   };
 
   return (
-    <main className={styles.page} ref={page}>
+    <main className={`${styles.page} ${reading ? styles.reading : ''}`} ref={page}>
       <div className={styles.paper} ref={paper} onKeyDown={onKeyDown}>
         {columns.map((column, c) => (
           <div key={column.id} data-column data-clip className={`${styles.column} ${c === HERO_COLUMN ? styles.heroColumn : ''}`}>
