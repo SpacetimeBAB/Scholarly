@@ -7,6 +7,7 @@ export const OPENALEX_TIMEOUTS = {
   topics: 8_000,
   'work-detail': 10_000,
   semantic: 15_000,
+  autocomplete: 4_000,
 } as const;
 
 export type OpenAlexEndpoint = keyof typeof OPENALEX_TIMEOUTS;

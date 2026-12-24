@@ -17,8 +17,17 @@
 /* Papers home: one full-width panel, its contents centred */
 .menuRow { width: fit-content; max-width: 100%; margin: 0 auto; }
 .home { min-height: calc(100dvh - 176px); text-align: center; }
-.search { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 24px; border-bottom: 1px solid var(--hairline); box-sizing: content-box; }
+.search { position: relative; display: flex; gap: 8px; max-width: 720px; margin: 0 auto; padding: 24px; border-bottom: 1px solid var(--hairline); box-sizing: content-box; }
 .searchInput { flex: 1; min-width: 0; min-height: 48px; padding: 0 20px; border-radius: var(--radius-pill); border: 1px solid var(--hairline); background: var(--page); font: inherit; font-size: 16px; }
+/* Suggestions under the search bar */
+.suggestions { position: absolute; z-index: 20; top: calc(100% - 20px); left: 24px; right: 24px; margin: 0; padding: 4px; list-style: none; text-align: left; background: var(--panel); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 8px 30px rgba(20, 20, 20, 0.12); transform-origin: top center; animation: suggestIn 160ms var(--ease-out); }
+.suggestions[hidden] { display: none; }
+@keyframes suggestIn { from { opacity: 0; transform: scale(0.96); } }
+.suggestion { display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.suggestion:hover, .suggestion[aria-selected="true"] { background: var(--select-tint); }
+.suggestionTitle, .suggestionMeta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.suggestionTitle { font-size: 14px; }
+.suggestionMeta { font-size: 12px; color: var(--ink-soft); }
 .switchRow { padding-top: 24px; }
 .shelf { padding: 16px 24px 32px; margin: 0; }
 .shelfHead { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 16px; overflow-wrap: anywhere; }
@@ -138,6 +147,7 @@
   .body { padding: 24px 8px; }
   .sheetText { padding: 16px; }
   .search { box-sizing: border-box; }
+  .suggestions { top: calc(100% - 12px); left: 16px; right: 16px; }
   .zoom { left: 12px; }
   .openPanel { right: 12px; }
   .exitFull { right: 12px; }
