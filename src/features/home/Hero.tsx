@@ -109,7 +109,7 @@ export default function Hero() {
   };
 
   return (
-    <main className={`${styles.page} ${reading ? styles.reading : ''}`} ref={page}>
+    <main className={`${styles.page} ${reading ? styles.reading : ''}`} ref={page} data-reading={reading || undefined}>
       <div className={styles.paper} ref={paper} onKeyDown={onKeyDown}>
         {columns.map((column, c) => (
           <div key={column.id} data-column data-clip className={`${styles.column} ${c === HERO_COLUMN ? styles.heroColumn : ''}`}>
