@@ -146,6 +146,8 @@ test('highlighting in full screen offers the Questions field, and closing the no
   await line.selectText();
   const field = page.getByRole('textbox', { name: 'Your question about the highlighted text' });
   await field.click({ timeout: 5_000 }); // fails if the full screen paper covers it
+  // The passage stays marked while typing: the style must use the same name the code gives the highlight
+  expect(await page.evaluate(() => CSS.highlights.has('asking') && [...document.styleSheets].some((sheet) => [...sheet.cssRules].some((rule) => rule.cssText.startsWith('::highlight(asking)'))))).toBe(true);
   await field.fill('Why?');
   await field.press('Enter');
   await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeHidden();
