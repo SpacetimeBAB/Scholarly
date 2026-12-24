@@ -30,7 +30,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Always-visible app pill + secondary Home/About/Research pill from the logo
 - [x] Remove handwriting font everywhere
 - [x] New logo (Dec 23): Map Arc mark top-left with no wordmark, white-on-blue favicon and app icons, black mark on exported PDF and LaTeX profiles; graduation-cap files removed
-- [x] Export polish (Dec 23): PDF footer with page numbers, photo borders hug the picture, roomier Keywords; tighter LaTeX with numbered schools and clear figure entries
+- [x] Export polish (Dec 23): PDF and LaTeX "Made with Scholarly" footer with a link and page numbers, no browser headers, photo borders hug the picture, roomier Keywords; tighter LaTeX with numbered schools and clear figure entries
 - [x] Docs trimmed (old Phase 1 and migration notes removed, decisions in `docs/DECISIONS.md`) and a quick code cleanup pass
 - [x] AI provider choice: Claude Haiku 5.5, for paper explanations (the Dashboard box is a paper search and uses no AI)
 

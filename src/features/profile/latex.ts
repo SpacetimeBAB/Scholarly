@@ -48,6 +48,15 @@ export function toLatex(profile: Profile, figures: Figure[]): string {
     // Tighter margins and spacing, so a short profile stays on one page.
     '\\usepackage[margin=0.85in, top=0.6in]{geometry}',
     '\\usepackage{enumitem}',
+    // The same footer as the PDF: the link in the middle, "1 / 2" on the right.
+    '\\usepackage{fancyhdr}',
+    '\\usepackage{lastpage}',
+    '\\usepackage[hidelinks]{hyperref}',
+    '\\pagestyle{fancy}',
+    '\\fancyhf{}',
+    '\\renewcommand{\\headrulewidth}{0pt}',
+    '\\cfoot{\\small Made with Scholarly \\textperiodcentered{} \\href{https://bescholarly.org}{bescholarly.org}}',
+    '\\rfoot{\\small \\thepage{} / \\pageref*{LastPage}}',
     '\\setlist{nosep}',
     '\\makeatletter',
     '\\renewcommand\\section{\\@startsection{section}{1}{\\z@}{-1.6ex plus -.4ex}{0.8ex}{\\normalfont\\large\\bfseries}}',
@@ -59,6 +68,7 @@ export function toLatex(profile: Profile, figures: Figure[]): string {
     '\\date{\\today}',
     '\\begin{document}',
     '\\maketitle',
+    '\\thispagestyle{fancy}', // \maketitle would otherwise drop the footer from page 1
     '\\vspace{-1.5em}',
     '\\begin{abstract}',
     e(profile.abstract),

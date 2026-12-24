@@ -73,4 +73,5 @@ test('LaTeX export numbers schools, writes the LaTeX logo and says a photo is mi
   expect(tex).toContain('\\textsuperscript{1}East High \\textperiodcentered{} 2027');
   expect(tex).toContain('\\LaTeX{}');
   expect(tex).toContain('Photo not included');
+  expect(tex).toContain('\\href{https://bescholarly.org}{bescholarly.org}');
 });

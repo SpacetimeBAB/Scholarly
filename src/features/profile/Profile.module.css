@@ -132,10 +132,15 @@
   .printOnly { display: block; }
   .printSheet td { padding: 0 0.75in; }
   .printSpace { height: 0.6in; }
-  /* With footers in the page margins, the margins come from the page itself (see PrintFooter) */
-  .printSheet:has([data-page-footer]) td { padding: 0; }
-  .printSheet:has([data-page-footer]) .printSpace { height: 0; }
-  .printFoot { display: block; margin-top: 24px; text-align: center; font-family: var(--font-ui); font-size: 8pt; color: var(--ink-soft); }
+  tfoot .printSpace { height: 0.75in; }
+  /* The footer sits at the foot of every page, in room kept free by the spacer rows */
+  .printFoot { display: block; position: fixed; left: 0; right: 0; bottom: 0.3in; text-align: center; font-family: var(--font-serif); font-size: 9pt; color: var(--ink-soft); }
+  .printFoot a { color: inherit; text-decoration: none; }
+  /* Where the page itself has margins (see PrintFooter), the spacers only need to keep room for the footer */
+  .printSheet:has([data-margin-boxes]) td { padding: 0; }
+  .printSheet:has([data-margin-boxes]) thead .printSpace { height: 0; }
+  .printSheet:has([data-margin-boxes]) tfoot .printSpace { height: 0.35in; }
+  .printFoot[data-margin-boxes] { bottom: 0; }
   .printMark { display: flex; justify-content: center; margin-bottom: 12px; color: #000; }
   .view { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 12pt; }
   .view h2, .view h3 { break-after: avoid; }
