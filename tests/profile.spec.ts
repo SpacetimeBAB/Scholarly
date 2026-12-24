@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { escapeLatex, toLatex } from '../src/features/profile/latex';
 import { isHandle, suggestHandle } from '../src/features/profile/handle';
+import { allowNameTry } from '../src/features/profile/handleLookup';
 import { cleanShared } from '../src/features/profile/shared';
 import { claimPaper, declinePaper, emptyProfile, hasContactDetails, keyFor, paperToClaim, PROFILE_KEY, missingForPublish, publish, readFigures, readProfile, signature, type Profile } from '../src/storage/profile';
 
@@ -83,4 +84,22 @@ test('link names follow the rules and the suggestion never needs a birthday', ()
   expect(suggestHandle('Jeremías Branger', 0)).toBe('JeremiasB1000');
   expect(suggestHandle('', 8999)).toBe('Student9999');
   expect(isHandle(suggestHandle('a'.repeat(60) + ' b'))).toBe(true);
+});
+
+test('one visitor can only try so many link names, and others are not affected', () => {
+  const tries = (ip: string, count: number) => Array.from({ length: count }, () => allowNameTry(ip)).filter(Boolean).length;
+  expect(tries('203.0.113.1', 40)).toBe(30);
+  expect(tries('203.0.113.2', 1)).toBe(1);
+  // The hourly cap still holds after each new minute
+  const realNow = Date.now;
+  try {
+    let total = 30;
+    for (let minute = 1; minute <= 10; minute++) {
+      Date.now = () => realNow() + minute * 61_000;
+      total += tries('203.0.113.1', 40);
+    }
+    expect(total).toBe(200);
+  } finally {
+    Date.now = realNow;
+  }
 });

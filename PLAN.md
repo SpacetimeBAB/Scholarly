@@ -22,6 +22,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 - [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are on (`202612220001`).
 - [x] Personal share links (`/@name`, chosen by the student, only while sharing is on); migration `202612240002` applied to the live project Dec 24 with his approval
+  - [ ] Limit on guessing names: in code; to finish, add `SUPABASE_SERVICE_ROLE_KEY` in Vercel, deploy, then apply `202612240003` (needs his OK)
 - [ ] After launch: professor accounts can view profiles of interested students
 
 ## Cross-cutting
