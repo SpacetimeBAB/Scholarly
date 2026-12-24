@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { escapeLatex, toLatex } from '../src/features/profile/latex';
+import { isHandle, suggestHandle } from '../src/features/profile/handle';
 import { cleanShared } from '../src/features/profile/shared';
 import { claimPaper, declinePaper, emptyProfile, hasContactDetails, keyFor, paperToClaim, PROFILE_KEY, missingForPublish, publish, readFigures, readProfile, signature, type Profile } from '../src/storage/profile';
 
@@ -74,4 +75,12 @@ test('LaTeX export numbers schools, writes the LaTeX logo and says a photo is mi
   expect(tex).toContain('\\LaTeX{}');
   expect(tex).toContain('Photo not included');
   expect(tex).toContain('\\href{https://bescholarly.org}{bescholarly.org}');
+});
+
+test('link names follow the rules and the suggestion never needs a birthday', () => {
+  expect(isHandle('Ada_L1')).toBe(true);
+  for (const bad of ['ab', 'a'.repeat(31), 'ada lovelace', 'ada.l', 'josé', 'call5551234567', '555_123_4567', null]) expect(isHandle(bad)).toBe(false);
+  expect(suggestHandle('Jeremías Branger', 0)).toBe('JeremiasB1000');
+  expect(suggestHandle('', 8999)).toBe('Student9999');
+  expect(isHandle(suggestHandle('a'.repeat(60) + ' b'))).toBe(true);
 });
