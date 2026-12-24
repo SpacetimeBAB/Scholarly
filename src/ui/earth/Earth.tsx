@@ -8,12 +8,13 @@ import PaperIcon from './PaperIcon';
 import styles from './Earth.module.css';
 
 // Where each ambient paper flies: angle (degrees, 0 = right, -90 = up), trip length (s), head start (s), spin (deg).
+// None fly near straight up: that sky belongs to titles ("Step into research").
 const FLIGHTS = [
   { angle: -138, time: 9, delay: 0, spin: -28 },
   { angle: -32, time: 10, delay: 2.4, spin: 24 },
   { angle: -4, time: 8.5, delay: 5.1, spin: 12 },
   { angle: 182, time: 11, delay: 6.3, spin: -16 },
-  { angle: -84, time: 12, delay: 3.7, spin: 9 },
+  { angle: 64, time: 12, delay: 3.7, spin: 9 },
   { angle: 34, time: 10.5, delay: 7.8, spin: 30 },
   { angle: 146, time: 9.5, delay: 1.3, spin: -22 },
 ];
