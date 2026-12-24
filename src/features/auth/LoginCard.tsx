@@ -6,6 +6,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import { emailLinkClient, rememberLinkEmail } from './emailLinks';
 import { authMessage } from './errors';
+import ScholarsWord from '../../ui/ScholarsWord';
 import styles from './Auth.module.css';
 
 export type Mode = 'signup' | 'login' | 'reset';
@@ -89,7 +90,9 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
         <button type="button" aria-pressed={mode !== 'signup'} disabled={busy} onClick={() => switchTo('login')}>Log in</button>
       </div>
 
-      <h1 id="login-title" className={styles.title}>{mode === 'reset' ? 'Reset your password' : 'Join a web of scholars'}</h1>
+      {mode === 'reset'
+        ? <h1 id="login-title" className={styles.title}>Reset your password</h1>
+        : <h1 id="login-title" className={`${styles.title} ${styles.join}`}>Join a web of <ScholarsWord intro="appear" className={styles.scholars} /></h1>}
 
       {sent ? (
         <>

@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 're
 import { deciphered, founderUnlocked, getOwner, subscribeProgress, topField } from '../../storage/progress';
 import { usePreferences } from '../../storage/usePreferences';
 import { useProgress } from '../../storage/useProgress';
+import ScholarsWord, { INTRO_MS, useIntro } from '../../ui/ScholarsWord';
 import { unlockLabel, unlockedBy } from './unlocks';
 import { useNewWords } from './useNewWords';
 import FounderNote from './FounderNote';
@@ -24,6 +25,7 @@ const EQUATIONS = [
 
 export default function Hero() {
   const progress = useProgress();
+  const wait = useIntro('turn') ? INTRO_MS : 0; // new words and the founder's note let the tagline finish first
   const fraction = deciphered(progress);
   // Words come from the field used most; onboarding picks decide before there is any use, and settle ties.
   const { interests, activeId } = usePreferences();
@@ -52,7 +54,7 @@ export default function Hero() {
         key={token.id} type="button" data-word data-bar={token.id} data-width={token.width} data-bar-class={styles.bar} tabIndex={-1}
         className={`${styles.word} ${fresh ? styles.fresh : ''}`}
         // New words reveal one after another, all within about a second
-        style={fresh ? { animationDelay: `${Math.min(rank - newFrom, 12) * 60}ms` } : undefined}
+        style={fresh ? { animationDelay: `${wait + Math.min(rank - newFrom, 12) * 60}ms` } : undefined}
         aria-label={`${text}. ${why}`}
         onPointerEnter={(e) => { if (e.pointerType === 'mouse') show(e.currentTarget, why); }}
         onPointerLeave={(e) => { if (e.pointerType === 'mouse') hide(); }}
@@ -79,7 +81,7 @@ export default function Hero() {
             {renderTokens(block.before)}
             <h1 className={styles.title} data-hero>Scholarly</h1>
             {renderTokens(block.afterTitle)}
-            <p className={styles.tagline} data-hero>Where students become <span className={styles.accent}>scholars</span></p>
+            <p className={styles.tagline} data-hero>Where students become <ScholarsWord intro="turn" className={styles.accent} /></p>
             {renderTokens(block.afterTagline)}
           </div>
           {/* Moment 2: about two lines of redacted text, then the button on its own line with bars beside and below it */}
@@ -114,7 +116,7 @@ export default function Hero() {
           </div>
         ))}
       </div>
-      {unlocked && owner !== undefined && <FounderNote key={owner ?? ''} page={page} owner={owner} ready={words !== null} onPlaced={placeNote} />}
+      {unlocked && owner !== undefined && <FounderNote key={owner ?? ''} page={page} owner={owner} ready={words !== null} onPlaced={placeNote} wait={wait} />}
       {/* What unlocked the word being pointed at */}
       {popup && <p className={styles.popup} style={{ left: popup.x, top: popup.y }} aria-hidden="true">{popup.text}</p>}
     </main>

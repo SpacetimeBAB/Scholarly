@@ -37,6 +37,11 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - `PaperLaunch` in `src/ui/earth/` is the shared "send a paper into space" animation.
 - Login is only needed for AI, sync and personalization. Wait for his profile wireframe before building user profiles.
 
+## Motion (his picks, Dec 23)
+- Home: "students" turns into "scholars" in the tagline. Login: "scholars" softly appears in "Join a web of scholars". Each plays once per visit; reduced motion shows the finished word. Newly earned Home words and the founder's note wait for the Home one.
+- Researchers map: a line arcs from the student's area to the chosen researcher's university, ending in a ring. Choosing a researcher frames both ends (instead of zooming to the university alone). All pins stay blue.
+- Not wanted: a colour per field, highlighted Home words, a shelf of read papers.
+
 ## Student profile
 - The profile is a preprint the student fills in: "Aspiring [field] Researcher: [name] researches [goal]", education, abstract and keywords, skills/tools/projects, figures, references (classes and reading). Button: Publish, with the paper flying off the Earth.
 - Each account on a browser has its own paper. A paper written signed out moves into an account only after the student says it's theirs (coordinator's call, Dec 22; not yet confirmed by Jeremías).

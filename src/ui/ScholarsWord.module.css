@@ -1,0 +1,19 @@
+/* The word "scholars" arriving. Its width is always that of "scholars", so nothing around it moves. */
+.word { position: relative; display: inline-block; white-space: nowrap; }
+.next { display: inline-block; }
+.old { position: absolute; left: 0; top: 0; }
+.old .still { visibility: hidden; } /* the first and last letters are shared, drawn once */
+.still, .in, .out { display: inline-block; }
+.in { animation: in 420ms var(--ease-out) both; }
+.out { animation: out 420ms var(--ease-out) both; }
+.appear { display: inline-block; animation: appear 900ms var(--ease-out) 350ms both; }
+
+@keyframes in { from { opacity: 0; filter: blur(3px); transform: translateY(8px); } }
+@keyframes out { to { opacity: 0; filter: blur(3px); transform: translateY(-8px); } }
+@keyframes appear { from { opacity: 0; filter: blur(8px); transform: translateY(6px); } }
+
+/* Less motion: just the finished word */
+@media (prefers-reduced-motion: reduce) {
+  .in, .appear { animation: none; }
+  .old { display: none; }
+}

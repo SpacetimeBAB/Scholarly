@@ -1,6 +1,7 @@
 'use client';
 
 // MapView: the shared list on the left, a MapLibre/MapTiler map on the right with the search circle and university pins.
+// A curved line draws from your area to the chosen researcher's university.
 // Pin click filters the list to that university; "Search this area" and right-click move the search without saving it.
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
@@ -8,7 +9,7 @@ import { setWorkerUrl, type GeoJSONSource, type Map as MapLibreMap } from 'mapli
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../lib/recommendations/geohash';
-import { circleRing, groupByUniversity, kmFromMiles, tileWarning } from './helpers';
+import { arcPoints, circleRing, groupByUniversity, kmFromMiles, tileWarning } from './helpers';
 import ResearcherList, { type ListProps } from './ResearcherList';
 import styles from './Researchers.module.css';
 
@@ -51,6 +52,13 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     mapRef.current?.fitBounds(bounds, { padding: 48, duration: still() ? 0 : 500 }, { fitted: true });
   }, []);
 
+  // Shows your area and a university together, as close in as both allow.
+  const fitArc = useCallback((lng: number, lat: number) => {
+    const ring = arcPoints([live.current.centre.longitude, live.current.centre.latitude], [lng, lat]);
+    const bounds = ring.reduce((b, point) => b.extend(point), new maplibregl.LngLatBounds(ring[0], ring[0]));
+    mapRef.current?.fitBounds(bounds, { padding: 64, maxZoom: 11, duration: still() ? 0 : 600 }, { fitted: true });
+  }, []);
+
   // Creates the map once with its empty layers; later changes only swap the data.
   useEffect(() => {
     const el = container.current;
@@ -70,7 +78,7 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     // One lost tile is normal, so warn only when the map truly cannot load: counted per round, judged once the map is idle.
     const TILES_FAILED = 'Map tiles could not be loaded. The list still works.';
-    const ownSources = ['circle', 'you', 'universities']; // local data, says nothing about the network
+    const ownSources = ['circle', 'you', 'universities', 'arc', 'arc-end']; // local data, says nothing about the network
     let loaded = false;
     let showing = false;
     let arrived = 0;
@@ -97,10 +105,14 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
       map.addSource('circle', { type: 'geojson', data: empty });
       map.addSource('you', { type: 'geojson', data: empty });
       map.addSource('universities', { type: 'geojson', data: empty });
+      map.addSource('arc', { type: 'geojson', data: empty });
+      map.addSource('arc-end', { type: 'geojson', data: empty });
       map.addLayer({ id: 'circle-fill', type: 'fill', source: 'circle', paint: { 'fill-color': COLOR.highlight, 'fill-opacity': 0.14 } });
       map.addLayer({ id: 'circle-line', type: 'line', source: 'circle', paint: { 'line-color': COLOR.cobalt, 'line-width': 1.5 } });
       map.addLayer({ id: 'you', type: 'circle', source: 'you', paint: { 'circle-color': COLOR.blue, 'circle-radius': 6, 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 2 } });
-      map.addLayer({ id: 'pins', type: 'circle', source: 'universities', paint: { 'circle-color': ['case', ['get', 'on'], COLOR.highlight, COLOR.cobalt], 'circle-radius': ['case', ['get', 'on'], 17, 14], 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 2 } });
+      map.addLayer({ id: 'arc', type: 'line', source: 'arc', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': COLOR.cobalt, 'line-width': 2.5 } });
+      map.addLayer({ id: 'arc-ring', type: 'circle', source: 'arc-end', paint: { 'circle-opacity': 0, 'circle-stroke-color': COLOR.cobalt, 'circle-stroke-width': 2, 'circle-stroke-opacity': 0, 'circle-radius-transition': { duration: 0 }, 'circle-stroke-opacity-transition': { duration: 0 } } });
+      map.addLayer({ id: 'pins', type: 'circle', source: 'universities', paint: { 'circle-color': COLOR.cobalt, 'circle-radius': ['case', ['get', 'on'], 17, 14], 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 2 } });
       // Count labels use whichever font the chosen map style already loads.
       const font = map.getStyle().layers.map((l) => (l.layout as Record<string, unknown> | undefined)?.['text-font']).find(Array.isArray) as string[] | undefined;
       map.addLayer({ id: 'pin-counts', type: 'symbol', source: 'universities', layout: { 'text-field': ['get', 'count'], 'text-size': 13, 'text-allow-overlap': true, ...(font ? { 'text-font': font } : {}) }, paint: { 'text-color': COLOR.white } });
@@ -135,21 +147,59 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     fitCircle();
   }, [ready, centre, radiusKm, fitCircle]);
 
+  const selectedUni = list.researchers.find((r) => r.id === list.selectedId)?.institution.id ?? focusId;
+  const target = groups.find((g) => g.id === (filterId ?? selectedUni)); // where the arc lands
+  const targetLng = target?.lng;
+  const targetLat = target?.lat;
+
+  // Draws the arc to the chosen university, then a ring where it lands (all at once for reduced motion).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const line = map.getSource('arc') as GeoJSONSource;
+    const end = map.getSource('arc-end') as GeoJSONSource;
+    const nothing: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+    line.setData(nothing);
+    end.setData(nothing);
+    if (targetLng === undefined || targetLat === undefined) return;
+    const points = arcPoints([centre.longitude, centre.latitude], [targetLng, targetLat]);
+    const draw = (count: number) => line.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points.slice(0, count) } });
+    if (still()) { draw(points.length); return; }
+    let frame = 0;
+    let started = 0;
+    const DRAW = 700;
+    const RING = 600;
+    const tick = (now: number) => {
+      started ||= now;
+      const t = now - started;
+      if (t < DRAW) draw(Math.max(2, Math.round((1 - (1 - t / DRAW) ** 5) * points.length)));
+      else {
+        draw(points.length);
+        const r = Math.min((t - DRAW) / RING, 1);
+        end.setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: points[points.length - 1] } });
+        map.setPaintProperty('arc-ring', 'circle-radius', 17 + 18 * r);
+        map.setPaintProperty('arc-ring', 'circle-stroke-opacity', 1 - r);
+      }
+      if (t < DRAW + RING) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [ready, centre, targetLng, targetLat]);
+
   // Updates the university pins (one per university, with its researcher count).
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const selectedUni = list.researchers.find((r) => r.id === list.selectedId)?.institution.id ?? focusId;
     (map.getSource('universities') as GeoJSONSource).setData({
       type: 'FeatureCollection',
       features: groups.map((g) => ({ type: 'Feature', properties: { id: g.id, count: String(g.researchers.length), on: g.id === filterId || g.id === selectedUni }, geometry: { type: 'Point', coordinates: [g.lng, g.lat] } })),
     });
-  }, [ready, groups, filterId, focusId, list.researchers, list.selectedId]);
+  }, [ready, groups, filterId, selectedUni]);
 
-  // Centres on the university chosen with "Open in Map".
+  // Frames the university chosen with "Open in Map" together with your area.
   useEffect(() => {
-    const target = groups.find((g) => g.id === focusId);
-    if (ready && target) mapRef.current?.flyTo({ center: [target.lng, target.lat], zoom: 11, duration: still() ? 0 : 600 });
+    const opened = groups.find((g) => g.id === focusId);
+    if (ready && opened) fitArc(opened.lng, opened.lat);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, focusId]);
 
@@ -170,7 +220,7 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
         onOpen={onOpenProfile}
         researchers={filtered ? filtered.researchers : list.researchers}
         heading={filtered && <>{filtered.name} <button type="button" className={styles.linkButton} onClick={() => onFilter(null)}>Show all</button></>}
-        onSelect={(r) => { list.onSelect(r); mapRef.current?.flyTo({ center: [r.institution.lng, r.institution.lat], zoom: 11, duration: still() ? 0 : 600 }); }}
+        onSelect={(r) => { list.onSelect(r); fitArc(r.institution.lng, r.institution.lat); }}
       />
       <div className={styles.mapCol}>
         <div ref={container} className={styles.map} role="region" aria-label="Map of universities" />
