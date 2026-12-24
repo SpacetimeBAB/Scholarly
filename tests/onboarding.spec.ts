@@ -42,7 +42,8 @@ async function finishAreas(page: Page) {
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('dialog').locator('section button').first().click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
 }
 
 test('a first login opens onboarding, even if it was skipped on this device while signed out', async ({ page }) => {
@@ -95,7 +96,8 @@ test('a typed interest counts as a pick', async ({ page }) => {
   await page.getByLabel('Add your own interest').fill('dark matter');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
   await expect(page.getByRole('heading', { name: 'Start your profile' })).toBeVisible();
 });
 
@@ -133,14 +135,31 @@ test.describe('signed out', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 
-  test('"Log in" shows sign-in, and going back and forth keeps the picks', async ({ page }) => {
+  test('"Log in" shows sign-in, and the fields offer no second way to log in', async ({ page }) => {
     await page.goto('/papers');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('heading', { name: 'Join a web of scholars' })).toBeVisible();
     await page.getByRole('button', { name: 'I’m new here' }).click();
     await page.getByRole('button', { name: 'Physics', exact: true }).click();
-    await page.getByRole('button', { name: 'I have an account' }).click();
-    await page.getByRole('button', { name: 'I’m new here' }).click();
-    await expect(page.getByRole('button', { name: 'Physics', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'I have an account' })).toHaveCount(0);
+  });
+
+  test('the last step offers a ZIP or city, and a picked place is kept', async ({ page }) => {
+    await page.route((url) => url.pathname === '/api/places', (route) => route.fulfill({ json: { results: [{ id: 'p1', label: 'Boston, MA' }] } }));
+    await page.route((url) => url.pathname === '/api/recommendations', (route) => route.fulfill({ json: { location: { geohash: 'drt2z', label: 'Boston, MA' }, recommendations: [] } }));
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Physics', exact: true }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('dialog').locator('section button').first().click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Anything specific you’re interested in?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByRole('heading', { name: 'Allow location for recommendations?' })).toBeVisible();
+    await page.getByRole('dialog').getByLabel('ZIP or city').fill('Boston');
+    await page.getByRole('dialog').getByRole('button', { name: 'Find' }).click();
+    await page.getByRole('button', { name: 'Boston, MA' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByText('Near: Boston, MA')).toBeVisible();
   });
 });

@@ -4,7 +4,7 @@
 import { useEffect, useRef } from 'react';
 import styles from './Modal.module.css';
 
-export default function Modal({ open, title, onClose, scene = false, children }: { open: boolean; title: string; onClose?: () => void; scene?: boolean; children: React.ReactNode }) {
+export default function Modal({ open, title, onClose, scene = false, seeThrough = false, children }: { open: boolean; title: string; onClose?: () => void; scene?: boolean; seeThrough?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
 
   // Opens and closes the native dialog to match the `open` prop.
@@ -16,7 +16,7 @@ export default function Modal({ open, title, onClose, scene = false, children }:
   }, [open]);
 
   return (
-    <dialog ref={ref} className={scene ? styles.scene : styles.dialog} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose?.(); }} /* Escape never closes natively: the parent closes it through `open` */
+    <dialog ref={ref} className={scene ? styles.scene : styles.dialog} aria-label={title} data-see-through={seeThrough || undefined} onCancel={(e) => { e.preventDefault(); onClose?.(); }} /* Escape never closes natively: the parent closes it through `open` */
       // A second Escape can close it anyway, so a dialog that should still be open is handed back or reopened
       onClose={() => { if (!open || ref.current?.open) return; if (onClose) onClose(); else ref.current?.showModal(); }}>
       {open ? children : null}

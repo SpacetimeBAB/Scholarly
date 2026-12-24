@@ -36,6 +36,13 @@
   to { transform: translate(6px, -7px) rotate(2.5deg); }
 }
 
+/* Away: onboarding swaps the planet for its mist */
+.scene { transition: background-color 600ms var(--ease-out); }
+.scene[data-away] { background: transparent; }
+.papers, .lean { transition: translate 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 0s; }
+.lean { transition: transform 700ms var(--ease-out), translate 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 0s; }
+.scene[data-away] .papers, .scene[data-away] .lean { opacity: 0; visibility: hidden; transition: opacity 600ms var(--ease-out), visibility 0s 600ms; }
+
 .water { fill: var(--globe-water); }
 .ice { fill: var(--panel); }
 .land { fill: none; stroke: var(--globe-land); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

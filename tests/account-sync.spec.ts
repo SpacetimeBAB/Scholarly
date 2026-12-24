@@ -107,7 +107,8 @@ test('signed-out visitors must pick an area and are not invited to a profile', a
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('dialog').locator('section button').first().click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
 });
 

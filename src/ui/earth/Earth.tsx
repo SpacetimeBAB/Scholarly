@@ -24,7 +24,11 @@ const at = (angle: number, radius: number) => ({
   y: (Math.sin((angle * Math.PI) / 180) * radius).toFixed(3),
 });
 
-export default function Earth({ children, className = '' }: { children?: ReactNode; className?: string }) {
+export default function Earth({ children, className = '', backdrop, away = false }: {
+  children?: ReactNode; className?: string;
+  backdrop?: ReactNode; // drawn behind everything
+  away?: boolean; // the planet and its papers fade out, leaving the backdrop
+}) {
   const lean = useRef<HTMLDivElement>(null);
 
   // Makes the globe lean a little toward the mouse (skipped on touch screens and for reduced motion).
@@ -40,7 +44,8 @@ export default function Earth({ children, className = '' }: { children?: ReactNo
   }, []);
 
   return (
-    <div className={`${styles.scene} ${className}`}>
+    <div className={`${styles.scene} ${className}`} data-away={away || undefined}>
+      {backdrop}
       {/* Ambient papers leaving the planet */}
       <div className={styles.papers} aria-hidden="true">
         {FLIGHTS.map(({ angle, time, delay, spin }) => {

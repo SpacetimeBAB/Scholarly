@@ -44,6 +44,7 @@
 
 .sheet, .login { display: flex; justify-content: center; width: 100%; animation: rise 420ms var(--ease-out); }
 .sheet[hidden] { display: none; }
+.sheet[data-gone] { opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease-out); }
 .sheet { align-self: start; }
 .login { align-self: start; }
 .login section { box-shadow: 0 18px 40px rgba(31, 52, 120, 0.16); }

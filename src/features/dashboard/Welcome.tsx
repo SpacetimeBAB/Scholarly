@@ -1,20 +1,44 @@
 'use client';
 
-// Welcome: the full-screen Earth shown on app pages until a student has a research area.
+// Welcome: the full-screen scene shown on app pages until a student has a research area.
+// The Earth opens it; the questions sit on a soft mist, which clears onto the Dashboard once its lists are ready.
 // Signed-out students choose between "New here?" (pick fields) and "Already have an account?" (log in).
 // Signed-in students with no areas go straight to the fields.
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Preferences } from '../../storage/preferences';
 import Modal from '../../ui/Modal';
 import PillNav from '../../ui/PillNav';
 import Earth from '../../ui/earth/Earth';
+import Mist from '../../ui/mist/Mist';
 import LoginCard from '../auth/LoginCard';
+import { useDashboardReady } from './loadingStore';
 import Onboarding from './Onboarding';
 import styles from './Welcome.module.css';
 
 export type WelcomeView = 'choose' | 'new' | 'login';
 
 const FLY_MS = 450; // the two cards' goodbye, before the chosen one becomes the next card
+const SETTLE_MS = 250; // the lists must stay ready this long before the mist clears
+const MAX_WAIT_MS = 8000; // never keep a student waiting longer than this on a slow or failing list
+
+// Once onboarding is over, says when the page underneath is fit to be shown.
+function useReveal(leaving: boolean) {
+  const onDashboard = usePathname() === '/dashboard';
+  const ready = useDashboardReady() || !onDashboard; // other pages have nothing to wait for
+  const [clearing, setClearing] = useState(false);
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = window.setTimeout(() => setClearing(true), MAX_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
+  useEffect(() => {
+    if (!leaving || !ready) return;
+    const timer = window.setTimeout(() => setClearing(true), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [leaving, ready]);
+  return clearing;
+}
 
 // autofocus keeps the dialog from landing on the logo, which would slide its menu open on arrival
 const startHere = (node: HTMLElement | null) => node?.setAttribute('autofocus', '');
@@ -25,6 +49,10 @@ export default function Welcome({ view, onView, signedIn, prefs, onDone, onClose
   const [picked, setPicked] = useState<'new' | 'login' | null>(null); // the card that was just chosen
   const [invite, setInvite] = useState(false); // the "start your profile" step can be dismissed with Escape
   const shown: WelcomeView = signedIn ? 'new' : view;
+  const [leaving, setLeaving] = useState(false); // onboarding is over and the mist is about to clear
+  const clearing = useReveal(leaving);
+  const misty = shown === 'new';
+  const leave = () => setLeaving(true);
 
   // Lets the cards fly before swapping in the next screen (at once with reduced motion).
   useEffect(() => {
@@ -34,13 +62,13 @@ export default function Welcome({ view, onView, signedIn, prefs, onDone, onClose
     return () => window.clearTimeout(timer);
   }, [picked, onView]);
 
-  const title = shown === 'choose' ? 'Step into research' : shown === 'login' ? 'Log in' : invite ? 'Start your profile' : 'Choose what you research';
+  const title = leaving ? 'Preparing your page' : shown === 'choose' ? 'Step into research' : shown === 'login' ? 'Log in' : invite ? 'Start your profile' : 'Choose what you research';
 
   return (
-    <Modal open scene title={title} onClose={invite ? onClose : undefined}>
-      <PillNav variant="menu" />
+    <Modal open scene seeThrough={misty} title={title} onClose={invite ? leave : undefined}>
+      {!leaving && <PillNav variant="menu" />}
       {/* The globe sits lower behind the choice, clear of the headline */}
-      <Earth className={shown === 'choose' ? styles.low : ''}>
+      <Earth className={shown === 'choose' ? styles.low : ''} away={misty} backdrop={misty && <Mist clearing={clearing} onCleared={onClose} />}>
         {/* The two-card choice */}
         {shown === 'choose' && (
           <div className={styles.choose} data-picked={picked ?? undefined}>
@@ -60,12 +88,13 @@ export default function Welcome({ view, onView, signedIn, prefs, onDone, onClose
           </div>
         )}
         {/* The chosen card. The fields stay mounted behind the login, so picks survive a look at it. */}
-        <div className={styles.sheet} hidden={shown !== 'new'}>
+        <div className={styles.sheet} hidden={shown !== 'new'} data-gone={leaving || undefined} inert={leaving}>
           <Onboarding
-            open editing={false} prefs={prefs} onDone={onDone} onClose={onClose}
-            onInvite={() => setInvite(true)} onLogin={signedIn ? undefined : () => onView('login')}
+            open editing={false} prefs={prefs} onDone={onDone} onClose={leave}
+            onInvite={() => setInvite(true)}
           />
         </div>
+        {leaving && <p role="status" className="sr-only">Preparing your page…</p>}
         {shown === 'login' && (
           <div className={styles.login}>
             <LoginCard

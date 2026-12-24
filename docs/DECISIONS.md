@@ -4,6 +4,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## Onboarding (approved)
 - Pick big fields, then subfields (at least one), then an optional "what excites you" note mapped to OpenAlex topics. Keep the copy short. Picking at least one area is required, signed in or not (a typed one counts); only the note can be skipped (Dec 22).
+- The first time, a last step asks "Allow location for recommendations?": use my location, type a ZIP or city, or No thanks (skipped if a place is already known). The note question reads "Anything specific you're interested in?". Onboarding has no log in link; the welcome screen has it. The questions sit on the mist, not the Earth (Dec 24).
 - Behavior (searches, saves, reads, emails) keeps refining the weights. Subfields fill the "Researching: ▾" menu, with one active area.
 - The note is personal data (users may be minors): local or own-account only, and the Privacy page must say so.
 - Mockup: https://claude.ai/artifact/BKMMtU7psA5GTokSCrXSUr
