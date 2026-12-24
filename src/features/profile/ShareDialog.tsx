@@ -1,11 +1,14 @@
 'use client';
 
-// ShareDialog: creates, copies and turns off the student's share link.
+// ShareDialog: picks the student's @name, then creates, copies and turns off their share link.
 import { useEffect, useState } from 'react';
 import type { Figure, Profile } from '../../storage/profile';
+import { HANDLE_CHANGE_DAYS, HANDLE_PROBLEMS, isHandle, suggestHandle } from './handle';
 import styles from './Profile.module.css';
 
-type State = { status: 'loading' | 'signedOut' } | { status: 'error'; message: string } | { status: 'ready'; token: string | null };
+type Name = { handle: string; changeableAt: string };
+// `name` is missing when @names aren't switched on yet, and null before the student picks one.
+type State = { status: 'loading' | 'signedOut' } | { status: 'error'; message: string } | { status: 'ready'; token: string | null; name?: Name | null };
 
 export async function shareRequest(method: 'GET' | 'POST' | 'DELETE', paper?: { profile: Profile; figures: Figure[]; updateOnly?: boolean }): Promise<State> {
   try {
@@ -13,8 +16,8 @@ export async function shareRequest(method: 'GET' | 'POST' | 'DELETE', paper?: { 
       method, ...(paper && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(paper) }),
     });
     if (response.status === 401) return { status: 'signedOut' };
-    const body = (await response.json()) as { token?: string | null; error?: string };
-    return response.ok ? { status: 'ready', token: body.token ?? null } : { status: 'error', message: body.error ?? 'Something went wrong. Try again.' };
+    const body = (await response.json()) as { token?: string | null; name?: Name | null; error?: string };
+    return response.ok ? { status: 'ready', token: body.token ?? null, name: body.name } : { status: 'error', message: body.error ?? 'Something went wrong. Try again.' };
   } catch {
     return { status: 'error', message: 'Couldn’t reach Scholarly. Check your connection.' };
   }
@@ -22,17 +25,65 @@ export async function shareRequest(method: 'GET' | 'POST' | 'DELETE', paper?: { 
 
 export default function ShareDialog({ profile, figures, ready, onClose }: { profile: Profile; figures: Figure[]; ready: boolean; onClose: () => void }) {
   const [state, setState] = useState<State>({ status: 'loading' });
+  const [name, setName] = useState<Name | null | undefined>(undefined);
+  const [draft, setDraft] = useState(() => suggestHandle(profile.name)); // what's typed in the name box
+  const [renaming, setRenaming] = useState(false);
+  const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState('');
-  useEffect(() => { void shareRequest('GET').then(setState); }, []);
+  const [openedAt] = useState(() => Date.now());
 
-  async function run(method: 'POST' | 'DELETE') {
+  useEffect(() => {
+    void shareRequest('GET').then((next) => {
+      setState(next);
+      if (next.status === 'ready') setName(next.name);
+    });
+  }, []);
+
+  // Saves the typed name; true if it worked.
+  async function claim(): Promise<boolean> {
+    setProblem('');
+    if (!isHandle(draft)) { setProblem(HANDLE_PROBLEMS.invalid); return false; }
+    try {
+      const response = await fetch('/api/profile/handle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handle: draft }) });
+      if (!response.ok) {
+        setProblem(((await response.json()) as { error?: string }).error ?? 'Something went wrong. Try again.');
+        return false;
+      }
+    } catch {
+      setProblem('Couldn’t reach Scholarly. Check your connection.');
+      return false;
+    }
+    setName({ handle: draft, changeableAt: new Date(Date.now() + HANDLE_CHANGE_DAYS * 86_400_000).toISOString() });
+    setRenaming(false);
+    setCopied('');
+    return true;
+  }
+
+  async function saveName() {
     setBusy(true);
-    setState(await shareRequest(method, method === 'POST' ? { profile, figures } : undefined));
+    await claim();
     setBusy(false);
   }
 
-  const url = state.status === 'ready' && state.token ? `${window.location.origin}/p/${state.token}` : null;
+  async function createLink() {
+    setBusy(true);
+    // A first link takes the name in the box with it.
+    if (name !== null || (await claim())) setState(await shareRequest('POST', { profile, figures }));
+    setBusy(false);
+  }
+
+  async function turnOff() {
+    setBusy(true);
+    setState(await shareRequest('DELETE'));
+    setBusy(false);
+  }
+
+  const token = state.status === 'ready' ? state.token : null;
+  const url = token ? `${window.location.origin}/${name ? `@${name.handle}` : `p/${token}`}` : null;
+  const picking = name === null || renaming;
+  const canRename = Boolean(name && Date.parse(name.changeableAt) <= openedAt);
+
   async function copy(link: string) {
     try { await navigator.clipboard.writeText(link); setCopied('Copied.'); } catch { setCopied('Select the link and copy it.'); }
   }
@@ -54,16 +105,48 @@ export default function ShareDialog({ profile, figures, ready, onClose }: { prof
           ? 'Anyone with the link will see everything on your paper, including your name, schools and pictures. You can turn it off at any time.'
           : 'Publish your latest changes first, then you can create a link.'}</p>
       ))}
+
+      {/* The @name: picked here, shown once chosen */}
+      {state.status === 'ready' && picking && (
+        <form onSubmit={(e) => { e.preventDefault(); void (url || renaming ? saveName() : createLink()); }}>
+          <label className={styles.handle}>
+            Your link name
+            <span><span aria-hidden="true">{window.location.host}/@</span>
+              <input value={draft} maxLength={30} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setDraft(e.target.value.trim()); setProblem(''); }} />
+            </span>
+          </label>
+          <p className={styles.hint}>
+            Don’t use your birthday or other personal details. A name is easier to guess than a random link, so someone could find your paper while sharing is on.
+            You can change it once every {HANDLE_CHANGE_DAYS} days{renaming ? ', and your old @name link will stop working' : ''}.
+          </p>
+          {problem && <p role="alert" className={styles.error}>{problem}</p>}
+          {(url || renaming) && (
+            <div>
+              {renaming && <button type="button" className={styles.ghost} onClick={() => { setRenaming(false); setProblem(''); }}>Cancel</button>}
+              <button type="submit" className={styles.ghost} disabled={busy}>Use this name</button>
+            </div>
+          )}
+        </form>
+      )}
+      {state.status === 'ready' && name && !renaming && (
+        <p className={styles.hint}>
+          {!url && <>Your link will be {window.location.host}/@{name.handle}. </>}
+          {canRename
+            ? <button type="button" className={styles.remove} onClick={() => { setDraft(name.handle); setRenaming(true); }}>Change name</button>
+            : `You can change your name after ${new Date(name.changeableAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}.`}
+        </p>
+      )}
+
       <div>
         <button type="button" className={styles.ghost} onClick={onClose}>Close</button>
         {state.status === 'ready' && url && (
           <>
-            <button type="button" className={styles.ghost} disabled={busy} onClick={() => void run('DELETE')}>Turn off link</button>
+            <button type="button" className={styles.ghost} disabled={busy} onClick={() => void turnOff()}>Turn off link</button>
             <a className={styles.ghost} href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer">Post on LinkedIn</a>
             <button type="button" className={styles.primary} onClick={() => void copy(url)}>Copy link</button>
           </>
         )}
-        {state.status === 'ready' && !url && <button type="button" className={styles.primary} disabled={!ready || busy} onClick={() => void run('POST')}>Create link</button>}
+        {state.status === 'ready' && !url && <button type="button" className={styles.primary} disabled={!ready || busy || renaming} onClick={() => void createLink()}>Create link</button>}
       </div>
     </div>
   );
