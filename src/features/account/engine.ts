@@ -45,7 +45,7 @@ const research = (owner: string): Local<Research> => ({
     // Writing an email draft here doesn't count as changing the areas or note: the account's newer ones stay.
     const merged = mergeResearch(device, account);
     backupDrafts(window.localStorage, owner, { ...replacedDrafts(account.drafts, merged.drafts), ...replacedDrafts(device.drafts, merged.drafts) });
-    if (base === areasOf(device)) return { ...account, drafts: merged.drafts };
+    if (base === areasOf(device)) return { ...account, drafts: merged.drafts, terms: merged.terms, reads: merged.reads };
     // Only one note fits, so a different one from the account is kept as a backup in this browser.
     if (account.note && account.note !== device.note) window.localStorage.setItem(`scholarly.preferences.note-backup.v1:${owner}`, account.note);
     return merged;

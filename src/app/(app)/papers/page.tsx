@@ -1,13 +1,14 @@
-import ComingSoon from '../../../features/papers/ComingSoon';
-import NotBuilt from '../../../ui/NotBuilt';
+import PapersHome from '../../../features/papers/PapersHome';
+import Reader from '../../../features/papers/Reader';
+import { getProvider } from '../../../lib/ai/provider';
 
 export const metadata = { title: 'Papers · Scholarly' };
 
-// Papers: not built yet. A link to one paper (?id=, or ?q= with its title) shows what is already known about it.
-export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[]; q?: string | string[] }> }) {
-  const { id, q } = await searchParams;
+// Papers: the shelves and search, or with ?id= the reader for one paper.
+export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[]; q?: string | string[]; view?: string | string[] }> }) {
+  const { id, q, view } = await searchParams;
   const paperId = typeof id === 'string' && /^W\d{1,15}$/.test(id) ? id : null;
-  const title = typeof q === 'string' ? q.slice(0, 300) : '';
-  if (!paperId && !title) return <NotBuilt title="Papers" screen="Screen 4" />;
-  return <ComingSoon key={paperId ?? title} id={paperId} title={title} />;
+  const query = typeof q === 'string' ? q.trim().slice(0, 300) : '';
+  if (paperId) return <Reader key={paperId} id={paperId} title={query} aiReady={getProvider() !== null} />;
+  return <PapersHome key={query} query={query.length >= 2 ? query : ''} view={view === 'foundational' ? 'foundational' : 'recommended'} aiReady={getProvider() !== null} />;
 }

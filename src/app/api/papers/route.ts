@@ -42,7 +42,7 @@ export async function GET(request: NextRequest) {
       const match = keywords.length ? Math.min(1, keywords.filter((keyword) => text.includes(keyword.toLowerCase())).length / keywords.length) : 0;
       return mapWork(work, match);
     });
-    return timing.finish(NextResponse.json({ version: PAPERS_VERSION, results: rankPapers(papers, true), page, hasMore: page * PAPERS_CONFIG.poolSize < (data.meta?.count ?? 0) }));
+    return timing.finish(NextResponse.json({ version: PAPERS_VERSION, results: request.nextUrl.searchParams.get('sort') === 'relevance' ? papers : rankPapers(papers, true), page, hasMore: page * PAPERS_CONFIG.poolSize < (data.meta?.count ?? 0) }));
   } catch (error) {
     if (error instanceof OpenAlexError) {
       return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, {

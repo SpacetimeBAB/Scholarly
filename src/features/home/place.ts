@@ -21,9 +21,12 @@ export function allowed(words: Array<{ box: Box; within: Box }>, keepOut: Box[])
 }
 
 export const wordCount = (fraction: number) => Math.floor(fraction * MAX_WORDS);
-export const wordText = (field: string | null, rank: number) => {
-  const vocab = vocabularyFor(field);
-  return vocab[rank % vocab.length];
+// Terms the student had explained in papers come first, then the field's own words (never a third copy of a learned one).
+export const wordText = (field: string | null, rank: number, learned: string[] = []) => {
+  if (rank < learned.length) return learned[rank];
+  const known = new Set(learned.map((term) => term.toLowerCase()));
+  const vocab = vocabularyFor(field).filter((word) => !known.has(word.toLowerCase()));
+  return vocab[(rank - learned.length) % vocab.length];
 };
 
 // The same scattered order every time, so words already shown stay put as more unlock
@@ -40,7 +43,7 @@ function scattered<T>(list: T[]): T[] {
  * Tries bars one at a time on an invisible copy of the paper, so the browser does the line wrapping.
  * Returns bar id → rank (0 is the first word unlocked). Stops early if the screen has no more room.
  */
-export function placeWords(paper: HTMLElement, field: string | null, count: number, keepOut: Box[], wordClass: string): Map<string, number> {
+export function placeWords(paper: HTMLElement, field: string | null, count: number, keepOut: Box[], wordClass: string, learned: string[] = []): Map<string, number> {
   const chosen = new Map<string, number>();
   if (count <= 0) return chosen;
   const copy = paper.cloneNode(true) as HTMLElement;
@@ -62,7 +65,7 @@ export function placeWords(paper: HTMLElement, field: string | null, count: numb
   Object.assign(ruler.style, { position: 'absolute', whiteSpace: 'nowrap' });
   copy.appendChild(ruler);
   const widths = Array.from({ length: count }, (_, rank) => {
-    ruler.textContent = wordText(field, rank);
+    ruler.textContent = wordText(field, rank, learned);
     return ruler.getBoundingClientRect().width;
   });
   ruler.remove();
