@@ -84,6 +84,7 @@ test('an area is required: no skip and Escape does not close it, but Home stays 
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: DIALOG })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Menu' }).hover();
   await page.getByRole('dialog').getByRole('link', { name: 'Home' }).click();
   await expect(page).toHaveURL(/\/$/);
 });
@@ -115,4 +116,31 @@ test('areas picked while signed out are not asked for again', async ({ page }) =
   await page.goto('/dashboard');
   await expect.poll(() => account.saves.length).toBe(1);
   await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test.describe('signed out', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route((url) => url.pathname.startsWith('/auth/v1/'), (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: {} }));
+  });
+
+  test('the welcome offers both ways in, and "Get started" goes to the fields without an account', async ({ page }) => {
+    await page.goto('/dashboard');
+    await expect(page.getByRole('heading', { name: 'Step into research' })).toBeVisible();
+    await expect(page.getByText('Jump right in. No account needed.')).toBeVisible();
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await expect(page.getByRole('heading', { name: DIALOG })).toBeVisible();
+    await finishAreas(page);
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('"Log in" shows sign-in, and going back and forth keeps the picks', async ({ page }) => {
+    await page.goto('/papers');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(page.getByRole('heading', { name: 'Join a web of scholars' })).toBeVisible();
+    await page.getByRole('button', { name: 'I’m new here' }).click();
+    await page.getByRole('button', { name: 'Physics', exact: true }).click();
+    await page.getByRole('button', { name: 'I have an account' }).click();
+    await page.getByRole('button', { name: 'I’m new here' }).click();
+    await expect(page.getByRole('button', { name: 'Physics', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
 });

@@ -8,6 +8,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - The note is personal data (users may be minors): local or own-account only, and the Privacy page must say so.
 - Mockup: https://claude.ai/artifact/BKMMtU7psA5GTokSCrXSUr
 - Opens on any app page while no area is picked, including for people who skipped before. Home, About, login and share links stay open. After finishing, a signed-in student is invited to start their profile; "Not now" closes it (Dec 22).
+- Before the first pick, signed-out students see "Step into research" with two cards: "New here?" / "Jump right in. No account needed." / "Get started", and "Already have an account?" / "Pick up where you left off." / "Log in" (approved Dec 24). The copy must not suggest that an account, or writing a paper, is needed to get in, or that only looking is possible without one.
 
 ## Home progress
 - Progress follows the account to other devices (decided Dec 22).

@@ -3,6 +3,7 @@
 // Onboarding: pick big fields (or add your own), then subfields, then an optional note about what excites the student.
 // The first pick is required: at least one area, with no way to skip.
 // A first-time signed-in student is then invited to start their profile.
+// Editing opens in a modal; the first pick is a card on the Welcome screen's Earth.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import Modal from '../../ui/Modal';
@@ -14,7 +15,11 @@ import styles from './Onboarding.module.css';
 const NOTE_MAX = 300;
 const CUSTOM_MAX = 60;
 
-export default function Onboarding({ open, editing, prefs, onDone, onClose }: { open: boolean; editing: boolean; prefs: Preferences; onDone: () => void; onClose: () => void }) {
+export default function Onboarding({ open, editing, prefs, onDone, onClose, onInvite, onLogin }: {
+  open: boolean; editing: boolean; prefs: Preferences; onDone: () => void; onClose: () => void;
+  onInvite?: () => void; // tells the Welcome screen the profile invite is showing
+  onLogin?: () => void; // "I have an account", for signed-out students
+}) {
   // When editing, start from what the student already saved so nothing is lost.
   const saved = editing ? prefs.interests : [];
   const signedIn = Boolean(useSync().account);
@@ -48,10 +53,9 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
       // The browser can't store it (private mode or full): the choice still holds until the page closes.
     }
     onDone();
-    if (!editing && signedIn && hasProfilePage) setInvite(true); // the profile needs an account
+    if (!editing && signedIn && hasProfilePage) { setInvite(true); onInvite?.(); } // the profile needs an account
     else onClose();
   };
-  const required = !editing && !invite;
 
   // Adds a typed interest (no duplicates, trimmed).
   const addCustom = () => {
@@ -65,8 +69,8 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
 
   const chosenFields = TAXONOMY.filter((t) => fields.includes(t.field));
 
-  return (
-    <Modal open={open} title={invite ? 'Start your profile' : 'Choose what you research'} onClose={required ? undefined : onClose}>
+  const content = (
+    <>
       {invite ? (
         // Invite to the profile: optional, "Not now" (or Escape) just closes.
         <div className={styles.body}>
@@ -78,11 +82,12 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
           </div>
         </div>
       ) : (
-      <div className={styles.body}>
+      <div className={`${styles.body} ${editing ? '' : styles.onEarth}`}>
         <p className={styles.step}>Step {step} of 3</p>
         {step === 1 && (
           <>
             <h2 className={styles.title}>What fields excite you?</h2>
+            {!editing && <p className={styles.lead}>Pick at least one.</p>}
             <ul className={styles.chips}>
               {TAXONOMY.map((t) => (
                 <li key={t.field}>
@@ -129,6 +134,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
           </>
         )}
         <div className={styles.actions}>
+          {step === 1 && onLogin && <button type="button" className={styles.haveAccount} onClick={onLogin}>I have an account</button>}
           {step !== 2 && (editing || step === 3) && <button type="button" className={styles.ghost} onClick={editing ? onClose : finish}>{editing ? 'Cancel' : 'Skip'}</button>}
           {step > 1 && <button type="button" className={styles.ghost} onClick={back}>Back</button>}
           <button
@@ -138,16 +144,10 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose }: { 
             onClick={() => (step === 3 ? finish() : next())}
           >{step === 3 ? 'Done' : 'Next'}</button>
         </div>
-        {/* Ways out that don't need an area: the public pages and logging in */}
-        {required && (
-          <p className={styles.out}>
-            <Link href="/">Home</Link>
-            <Link href="/about">About</Link>
-            {!signedIn && <Link href="/login?mode=login">Log in</Link>}
-          </p>
-        )}
       </div>
       )}
-    </Modal>
+    </>
   );
+  if (!editing) return <div className={styles.paper}>{content}</div>;
+  return <Modal open={open} title="Choose what you research" onClose={onClose}>{content}</Modal>;
 }

@@ -11,7 +11,7 @@ import styles from './Auth.module.css';
 
 export type Mode = 'signup' | 'login' | 'reset';
 
-export default function LoginCard({ initialMode, initialError = '', next = '/dashboard' }: { initialMode: Mode; initialError?: string; next?: string }) {
+export default function LoginCard({ initialMode, initialError = '', next = '/dashboard', footer }: { initialMode: Mode; initialError?: string; next?: string; footer?: React.ReactNode }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
@@ -128,6 +128,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
           )}
         </>
       )}
+      {footer}
     </section>
   );
 }

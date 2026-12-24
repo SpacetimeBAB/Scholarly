@@ -1,12 +1,12 @@
 'use client';
 
-// AreasGate: on every app page, a student with no research area is asked to pick one (nothing there works without it).
+// AreasGate: on every app page, a student with no research area gets the Welcome screen (nothing there works without one).
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePreferences } from '../../storage/usePreferences';
 import { useSync } from '../account/syncStore';
-import Onboarding from './Onboarding';
 import { useAccountOnboarding } from './useAccountOnboarding';
+import Welcome, { type WelcomeView } from './Welcome';
 
 export default function AreasGate() {
   const prefs = usePreferences();
@@ -23,6 +23,12 @@ export default function AreasGate() {
   const due = hydrated && researchReady && !hasAreas && !leaving;
   const [open, setOpen] = useState(false); // stays on through the profile invite, after the areas are saved
   if (due && !open) setOpen(true);
+  const [view, setView] = useState<WelcomeView>('choose');
+  // Logged in from the Welcome screen: an account with areas goes straight in, one without picks them now.
+  if (open && view === 'login' && account && researchReady) {
+    if (hasAreas) setOpen(false);
+    setView(hasAreas ? 'choose' : 'new');
+  }
 
   // Keeps the account's "was asked" flag true once areas exist.
   useEffect(() => {
@@ -30,5 +36,5 @@ export default function AreasGate() {
   }, [hydrated, hasAreas, record, markAsked]);
 
   if (!open) return null;
-  return <Onboarding open editing={false} prefs={prefs} onDone={markAsked} onClose={() => setOpen(false)} />;
+  return <Welcome view={view} onView={setView} signedIn={Boolean(account) && view !== 'login'} prefs={prefs} onDone={markAsked} onClose={() => setOpen(false)} />;
 }

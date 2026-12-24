@@ -94,3 +94,5 @@
   .appMain { top: 56px; }
   .secondary { left: 0; top: 104px; }
 }
+/* On the Welcome screen there is no main pill, so the secondary one stays beside the logo */
+.secondary.alone { left: 48px; top: 0; }
