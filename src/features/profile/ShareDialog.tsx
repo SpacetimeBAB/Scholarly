@@ -54,7 +54,9 @@ export default function ShareDialog({ profile, figures, ready, onClose }: { prof
       setProblem('Couldn’t reach Scholarly. Check your connection.');
       return false;
     }
-    setName({ handle: draft, changeableAt: new Date(Date.now() + HANDLE_CHANGE_DAYS * 86_400_000).toISOString() });
+    // Changing only the capitals doesn't restart the wait before the next change.
+    const sameName = name?.handle.toLowerCase() === draft.toLowerCase();
+    setName({ handle: draft, changeableAt: sameName ? name!.changeableAt : new Date(Date.now() + HANDLE_CHANGE_DAYS * 86_400_000).toISOString() });
     setRenaming(false);
     setCopied('');
     return true;
@@ -67,6 +69,7 @@ export default function ShareDialog({ profile, figures, ready, onClose }: { prof
   }
 
   async function createLink() {
+    if (!ready || busy) return; // pressing Enter in the name box gets here too, not only the button
     setBusy(true);
     // A first link takes the name in the box with it.
     if (name !== null || (await claim())) setState(await shareRequest('POST', { profile, figures }));
@@ -111,7 +114,7 @@ export default function ShareDialog({ profile, figures, ready, onClose }: { prof
         <form onSubmit={(e) => { e.preventDefault(); void (url || renaming ? saveName() : createLink()); }}>
           <label className={styles.handle}>
             Your link name
-            <span><span aria-hidden="true">{window.location.host}/@</span>
+            <span><span className={styles.prefix} aria-hidden="true"><span>{window.location.host}</span>/@</span>
               <input name="link-name" autoComplete="off" translate="no" value={draft} maxLength={30} autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => { setDraft(e.target.value.trim()); setProblem(''); }} />
             </span>
           </label>

@@ -100,9 +100,12 @@
 /* The @name box in the share dialog */
 .handle { display: block; margin-top: 12px; font-size: 14px; }
 .handle > span { display: flex; align-items: center; margin-top: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 12px; color: var(--ink-soft); }
-.handle input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); }
+/* A long site address is cut short, so there is always room to type the name */
+.prefix { display: flex; min-width: 0; }
+.prefix > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handle input { flex: 1 0 14ch; width: 14ch; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); }
 .handle > span:focus-within { border-color: var(--cobalt); }
-.dialog .hint { font-size: 13px; }
+.dialog .hint { font-size: 13px; overflow-wrap: anywhere; }
 .dialog a { display: inline-flex; align-items: center; text-decoration: none; }
 
 
