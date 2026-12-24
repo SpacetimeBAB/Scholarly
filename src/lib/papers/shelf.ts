@@ -1,16 +1,14 @@
 // Fetches one shelf of papers from OpenAlex.
 import { NextResponse } from 'next/server';
 import { fetchOpenAlex, OpenAlexError } from '../openalex/client';
-import { mapWork, type Paper, type Work } from './mapper';
-
-const SELECT = 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index';
+import { mapWork, WORK_SELECT, type Paper, type Work } from './mapper';
 
 export async function shelf(filter: string): Promise<Paper[]> {
   const response = await fetchOpenAlex('works', 'works', {
     filter: `${filter},is_retracted:false,has_abstract:true,language:en`,
     sort: 'cited_by_count:desc',
     'per-page': '8',
-    select: SELECT,
+    select: WORK_SELECT,
   }, { next: { revalidate: 604800 } });
   return ((await response.json() as { results?: Work[] }).results ?? []).map((work) => mapWork(work, 0, 500)); // previews only need the start
 }

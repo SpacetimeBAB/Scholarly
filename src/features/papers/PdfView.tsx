@@ -8,6 +8,7 @@ type Pdfjs = typeof import('pdfjs-dist');
 type Doc = Awaited<ReturnType<Pdfjs['getDocument']>['promise']>;
 
 const FIT_MAX = 1100; // wider than this and lines get tiring to follow
+const CANVAS_MAX = 16_000_000; // pixels; iPhones and iPads draw a bigger canvas as a blank page
 
 export default function PdfView({ paperId, zoom, onReady, onError }: { paperId: string; zoom: number; onReady: () => void; onError: (message: string) => void }) {
   const [loaded, setLoaded] = useState<{ pdfjs: Pdfjs; doc: Doc; ratio: number } | null>(null);
@@ -88,7 +89,8 @@ function Page({ pdfjs, doc, number, width, ratio }: { pdfjs: Pdfjs; doc: Doc; nu
       if (cancelled) return;
       const scale = width / page.getViewport({ scale: 1 }).width;
       const viewport = page.getViewport({ scale });
-      const sharp = Math.min(window.devicePixelRatio || 1, 2);
+      // Sharp on high-resolution screens, but never a canvas too big for the device
+      const sharp = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(CANVAS_MAX / (viewport.width * viewport.height)));
       canvas.width = Math.floor(viewport.width * sharp);
       canvas.height = Math.floor(viewport.height * sharp);
       el.style.setProperty('--total-scale-factor', String(scale));
@@ -104,5 +106,5 @@ function Page({ pdfjs, doc, number, width, ratio }: { pdfjs: Pdfjs; doc: Doc; nu
     return () => { cancelled = true; stop(); canvas.width = 0; el.replaceChildren(); };
   }, [doc, pdfjs, near, number, width]);
 
-  return <div ref={ref} className={styles.sheet} style={{ width, height: width * (shape || ratio) }} data-page={number} />;
+  return <div ref={ref} className={styles.sheet} style={{ width, height: width * (shape || ratio) }} data-page={number} role="group" aria-label={`Page ${number}`} />;
 }

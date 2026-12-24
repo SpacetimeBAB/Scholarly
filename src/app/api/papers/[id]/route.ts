@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
-import { mapWork, normalizeWorkId, type Work } from '../../../../lib/papers/mapper';
+import { mapWork, normalizeWorkId, WORK_SELECT, type Work } from '../../../../lib/papers/mapper';
 import { pickReadablePdf } from '../../../../lib/papers/reader';
 import { requireApiAccess } from '../../../../lib/api/guard';
 
@@ -12,7 +12,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (!id) return NextResponse.json({ error: 'Paper id is invalid.' }, { status: 400 });
   try {
     const response = await fetchOpenAlex('work-detail', `works/${id}`, {
-      select: 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index',
+      select: WORK_SELECT,
     }, { next: { revalidate: 86400 } });
     const work = await response.json() as Work;
     const paper = mapWork(work, 0, 6000); // the reader shows the whole abstract

@@ -65,6 +65,9 @@ export function reconstructAbstract(index: Record<string, number[]> | undefined,
   return words.filter(Boolean).join(' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
+// The fields asked of OpenAlex for a paper. Asking the same way lets one answer serve the reader, its PDF and the shelves.
+export const WORK_SELECT = 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index';
+
 export function mapWork(work: Work, interestMatch = 0, abstractLength = 1200): Paper {
   const locations = work.locations ?? (work.primary_location ? [work.primary_location] : []);
   const doiIsArxiv = /(?:^|\/)10\.48550\/arxiv/i.test(work.doi ?? '');

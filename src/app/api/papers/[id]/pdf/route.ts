@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchOpenAlex } from '../../../../../lib/openalex/client';
-import { normalizeWorkId, type Work } from '../../../../../lib/papers/mapper';
+import { normalizeWorkId, WORK_SELECT, type Work } from '../../../../../lib/papers/mapper';
 import { isReaderHost, readablePdfs, READER_MAX_BYTES } from '../../../../../lib/papers/reader';
 import { requireApiAccess } from '../../../../../lib/api/guard';
 
@@ -27,7 +27,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (!id) return NextResponse.json({ error: 'Paper id is invalid.' }, { status: 400 });
   let candidates: string[];
   try {
-    const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: 'id,locations,open_access,doi' }, { next: { revalidate: 86400 } });
+    const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: WORK_SELECT }, { next: { revalidate: 86400 } });
     candidates = readablePdfs(await response.json() as Work).slice(0, 4);
   } catch {
     return NextResponse.json({ error: 'Paper details are temporarily unavailable.' }, { status: 502 });

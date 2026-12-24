@@ -117,7 +117,7 @@
 .askButtons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .turn { border-top: 1px solid var(--hairline); padding-top: 12px; margin-top: 12px; white-space: pre-wrap; }
 
-.questions { position: fixed; z-index: 20; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; width: min(300px, calc(100vw - 16px)); padding: 4px; border: 1px solid var(--cobalt); border-radius: var(--radius-pill); background: var(--panel); box-shadow: 0 8px 30px rgba(20, 20, 20, 0.18); }
+.questions { position: fixed; z-index: 70; /* above the full screen paper */ transform: translateX(-50%); display: flex; align-items: center; gap: 4px; width: min(300px, calc(100vw - 16px)); padding: 4px; border: 1px solid var(--cobalt); border-radius: var(--radius-pill); background: var(--panel); box-shadow: 0 8px 30px rgba(20, 20, 20, 0.18); }
 .questionInput { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: none; font: inherit; font-size: 16px; color: var(--ink); }
 .questionInput::placeholder { color: var(--cobalt); }
 .questionSend { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--cobalt); color: #fff; font-size: 18px; cursor: pointer; transition: transform 160ms var(--ease-out); }

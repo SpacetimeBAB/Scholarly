@@ -11,7 +11,7 @@ import styles from './Papers.module.css';
 type Turn = { asked: string; answer: string };
 
 export default function AskPanel({ paper, passage, typed, aiReady, onTaken, onClearPassage, onNote }: {
-  paper: Paper; passage: string; typed: string; aiReady: boolean; onTaken: () => void; onClearPassage: () => void; onNote: (quote: string, question?: string) => void;
+  paper: Paper; passage: string; typed: string; aiReady: boolean; onTaken: () => void; onClearPassage: () => void; onNote: (quote: string, question?: string) => string | null;
 }) {
   const prefs = usePreferences();
   const left = aiRemaining(prefs);
@@ -20,6 +20,8 @@ export default function AskPanel({ paper, passage, typed, aiReady, onTaken, onCl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [noted, setNoted] = useState('');
+  const [noteProblem, setNoteProblem] = useState('');
+  const noteKey = `${passage}\n${aiReady ? '' : typed}`; // the same passage with a new question can be added again
 
   // Sends one request; a message is only counted when an answer comes back.
   const ask = async (asked: string, content: string, term?: string) => {
@@ -64,9 +66,10 @@ export default function AskPanel({ paper, passage, typed, aiReady, onTaken, onCl
           {/* Without AI the typed question is kept here, and goes into the notes with the passage */}
           {!aiReady && typed && <p className={styles.label}>{typed}</p>}
           <div className={styles.quoteActions}>
-            <button type="button" className={styles.linkButton} onClick={() => { onNote(passage, aiReady ? undefined : typed || undefined); setNoted(passage); }} disabled={noted === passage}>{noted === passage ? 'Added to notes' : 'Add to notes'}</button>
+            <button type="button" className={styles.linkButton} onClick={() => { const problem = onNote(passage, aiReady ? undefined : typed || undefined); setNoteProblem(problem ?? ''); if (!problem) setNoted(noteKey); }} disabled={noted === noteKey}>{noted === noteKey ? 'Added to notes' : 'Add to notes'}</button>
             <button type="button" className={styles.linkButton} onClick={onClearPassage}>Clear</button>
           </div>
+          {noteProblem && <p role="alert" className={styles.error}>{noteProblem}</p>}
         </>
       ) : <p className={styles.muted}>Highlight any passage in the paper to ask about it.</p>}
       {!aiReady && <p className={styles.notice} role="status">AI explanations aren’t switched on yet. You can still highlight passages and save them to your notes.</p>}
