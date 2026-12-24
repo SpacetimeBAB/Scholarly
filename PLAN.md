@@ -15,7 +15,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.
 - [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results show 3 at a time and open at `/papers?id=…&q=…`, a page with the paper's details until the reader is built (it links to the original). When OpenAlex turns a free search by meaning away, the student chooses: try again after a countdown, or match words (the results say so).
-- [x] Papers: search, foundational and recommended shelves, in-app reader for open-access PDFs (pdf.js), abstract and publisher link otherwise, private notes, highlight "Questions?"
+- [x] Papers: search, foundational and recommended shelves, in-app reader for open-access PDFs (pdf.js), abstract and publisher link otherwise, private notes, highlight "Questions?" field, covers that open into the reader
   - [ ] AI explanations and summaries (5 a day): the panel is built and says they are off until a provider is chosen
 
 - [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are built but need his approval to run `supabase/migrations/202612220001_profile_share_links.sql`, plus login.

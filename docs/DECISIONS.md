@@ -60,7 +60,9 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## Papers reader
 - Shelves are a YouTube-like grid of page previews made from each paper's real title and abstract (his ask, Dec 23). The Dashboard keeps three recommended reads and "See all in Papers".
-- After trying it (his feedback, Dec 23): Papers is centred with a Recommended / Foundational switch; recommendations follow interests, papers read, notes and profile keywords; a card says why only when there is something specific. The reader opens with notes beside it on desktop, a wider page on a tinted desk, zoom and full screen.
+- After trying it (his feedback, Dec 23): Papers has a Recommended / Foundational switch; recommendations follow interests, papers read, notes and profile keywords; a card says why only when there is something specific. The reader opens with notes beside it on desktop, a wider page on a tinted desk, zoom and full screen.
+- Second round (his feedback, Dec 23): the Papers panel is full width with centred contents. A cover grows into the reader and Back shrinks it into the cover (`src/ui/morph.ts`, 320ms, fade only with reduced motion). Zoom is a magnifying glass bottom left; full screen is an icon beside the title. The notes panel grows out of its button. Highlighting shows a "Questions?" field to type into.
+- PDFs are not stored: the server passes each one through to the browser, which may keep a temporary copy for a day. Some repositories refuse the server (PhilSci-Archive sends a "Request Rejected" page); the reader links out instead and does not pretend to be a browser.
 - PDFs come only from the listed hosts in `src/lib/papers/reader.ts`; add a repository there when a real one is missing.
 - pdfjs-dist is the one new dependency: the browser's own PDF viewer can't report highlighted text.
 - Notes are saved like email drafts (this device, or the account when signed in).

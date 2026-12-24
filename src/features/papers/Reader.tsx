@@ -2,14 +2,17 @@
 
 // Reader: one paper inside Scholarly. The PDF when a free copy can be shown, otherwise the abstract and an honest link out.
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
 import { addRead, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
+import { morph, reducedMotion } from '../../ui/morph';
+import AskField, { type Picked } from './AskField';
 import AskPanel from './AskPanel';
 import Notes, { saveNote } from './Notes';
 import PdfView from './PdfView';
 import styles from './Papers.module.css';
+import ZoomControl from './ZoomControl';
 
 const READ_AFTER_MS = 30_000; // time on screen before a paper counts as read
 type State = { paper: Paper | null; readable: boolean; error: string | null };
@@ -31,6 +34,13 @@ const notesByDefault = () => {
 // Whether Back would stay inside Scholarly; older browsers can only say whether there is any page to go back to.
 const canGoBack = () => (window as { navigation?: { canGoBack: boolean } }).navigation?.canGoBack ?? window.history.length > 1;
 
+// The corners-out (or corners-in) full screen sign.
+const ScreenIcon = ({ exit }: { exit?: boolean }) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={exit ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+  </svg>
+);
+
 export default function Reader({ id, title, aiReady }: { id: string; title: string; aiReady: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ paper: null, readable: false, error: null });
@@ -41,8 +51,31 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
   const panel: Panel = chosen === undefined ? (openByDefault ? 'notes' : null) : chosen;
   const [zoom, setZoom] = useState(2); // an index into ZOOMS
   const [full, setFull] = useState(false);
+  // The notes grow out of the button that opened them and shrink back into the "Notes & questions" button.
+  const side = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const grow = useRef<DOMRect | null>(null);
+  const leaving = useRef<{ ghost: HTMLElement; box: DOMRect } | null>(null);
+  useLayoutEffect(() => {
+    if (panel && grow.current && side.current) void morph(side.current, grow.current);
+    grow.current = null;
+    const out = leaving.current;
+    leaving.current = null;
+    if (!out) return;
+    const to = opener.current?.getBoundingClientRect();
+    if (panel || !to) return;
+    // A stand-in does the shrinking, since the panel itself is already gone
+    Object.assign(out.ghost.style, { position: 'fixed', left: `${out.box.left}px`, top: `${out.box.top}px`, width: `${out.box.width}px`, height: `${out.box.height}px`, maxHeight: 'none', overflow: 'hidden', margin: '0', zIndex: '20', pointerEvents: 'none', background: 'var(--panel)' });
+    out.ghost.inert = true;
+    out.ghost.removeAttribute('id');
+    document.body.append(out.ghost);
+    void morph(out.ghost, to, { closing: true }).then(() => out.ghost.remove());
+  }, [panel]);
+
   // Opens or closes the notes, and remembers a close for the next paper.
-  const setPanel = (next: Panel) => {
+  const setPanel = (next: Panel, from?: Element) => {
+    if (next && !panel && from) grow.current = from.getBoundingClientRect();
+    if (!next && side.current && !reducedMotion()) leaving.current = { ghost: side.current.cloneNode(true) as HTMLElement, box: side.current.getBoundingClientRect() };
     setChosen(next);
     if (next) setFull(false); // the notes sit beside the paper, not in full screen
     try {
@@ -66,7 +99,8 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
     return () => { document.removeEventListener('keydown', escape); document.body.style.overflow = ''; };
   }, [full, toggleFull]);
   const [passage, setPassage] = useState('');
-  const [picked, setPicked] = useState<{ text: string; x: number; y: number } | null>(null); // the live highlight
+  const [typed, setTyped] = useState(''); // a question typed under a highlight, on its way to the panel
+  const [picked, setPicked] = useState<Picked | null>(null); // the live highlight
   const body = useRef<HTMLDivElement>(null);
   const { paper, readable, error } = state;
 
@@ -103,17 +137,19 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
     return () => window.clearInterval(timer);
   }, [onScreen, id, heading]);
 
-  // Offers "Questions?" beside whatever is highlighted inside the paper.
+  // Offers the "Questions?" field under whatever is highlighted inside the paper.
   useEffect(() => {
     let timer = 0;
     const look = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
+        if (document.activeElement?.closest('[data-ask-field]')) return; // the student is typing about it
         const selection = window.getSelection();
         const text = selection?.toString().replace(/\s+/g, ' ').trim() ?? '';
         if (!selection || selection.isCollapsed || text.length < 2 || !body.current?.contains(selection.getRangeAt(0).commonAncestorContainer)) return setPicked(null);
         const box = selection.getRangeAt(0).getBoundingClientRect();
-        setPicked({ text: text.slice(0, 1200), x: Math.min(Math.max(box.left + box.width / 2, 70), window.innerWidth - 70), y: Math.min(box.bottom + 8, window.innerHeight - 52) });
+        const half = Math.min(150, window.innerWidth / 2 - 8);
+        setPicked({ text: text.slice(0, 1200), x: Math.min(Math.max(box.left + box.width / 2, half + 8), window.innerWidth - half - 8), y: Math.min(box.bottom + 8, window.innerHeight - 56), range: selection.getRangeAt(0).cloneRange() });
       }, 200);
     };
     document.addEventListener('selectionchange', look);
@@ -123,9 +159,9 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
 
   const ready = useCallback(() => setPdf((p) => ({ ...p, ready: true })), []);
   const failed = useCallback((message: string) => setPdf((p) => ({ ...p, error: message })), []);
-  const addQuote = (quote: string) => {
+  const addQuote = (quote: string, question?: string) => {
     const note = getPreferences().drafts[paperNoteKey(id)]?.text ?? '';
-    try { saveNote(id, paper?.title ?? title, `${note}${note && !note.endsWith('\n') ? '\n\n' : ''}“${quote}”\n`); } catch { /* storage blocked: the Notes tab says so when typing */ }
+    try { saveNote(id, paper?.title ?? title, `${note}${note && !note.endsWith('\n') ? '\n\n' : ''}“${quote}”\n${question ? `${question}\n` : ''}`); } catch { /* storage blocked: the Notes tab says so when typing */ }
     setPanel('notes');
   };
 
@@ -142,29 +178,31 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
 
   return (
     <main className={styles.page}>
-      <div className={`panel ${styles.reader} ${panel && paper ? styles.split : ''}`}>
+      <div data-sheet className={`panel ${styles.reader} ${panel && paper ? styles.split : ''}`}>
         <article className={styles.article} aria-busy={!paper && !error}>
           <header className={styles.head}>
             {/* A paper opened directly has nowhere to go back to */}
             <button type="button" className={styles.back} onClick={() => (canGoBack() ? router.back() : router.push('/papers'))}>← Back</button>
-            <h1 className={styles.title}>{paper?.title || title || 'Paper'}</h1>
+            <div className={styles.titleRow}>
+              <h1 className={styles.title}>{paper?.title || title || 'Paper'}</h1>
+              {reading && pdf.ready && !full && (
+                <button type="button" className={styles.fullButton} aria-label="Full screen" title="Full screen" onClick={toggleFull}><ScreenIcon /></button>
+              )}
+            </div>
             {paper && <p className={styles.meta}>{[paper.authors, paper.year, paper.venue, paper.citedBy > 0 && `Cited ${paper.citedBy.toLocaleString('en-US')} times`].filter(Boolean).join(' · ')}</p>}
             {paper && (
               <div className={styles.headActions}>
                 {out && <a className={styles.out} href={out} target="_blank" rel="noopener noreferrer">{paper.links.publisher ? 'Open on publisher site ↗' : 'Open the original ↗'}</a>}
-                <button type="button" className={styles.out} onClick={() => setPanel('ask')}>Summarize this paper</button>
+                <button type="button" className={styles.out} onClick={(e) => setPanel('ask', e.currentTarget)}>Summarize this paper</button>
               </div>
             )}
           </header>
           {/* The desk the paper lies on */}
           <div ref={body} className={`${styles.desk} ${full ? styles.full : ''}`}>
-            {reading && (
-              <div className={styles.tools} role="toolbar" aria-label="Page view">
-                <button type="button" className={styles.tool} aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom((z) => z - 1)}>−</button>
-                <button type="button" className={styles.tool} aria-label="Fit to width" onClick={() => setZoom(2)}>{Math.round(ZOOMS[zoom] * 100)}%</button>
-                <button type="button" className={styles.tool} aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom((z) => z + 1)}>+</button>
-                <button type="button" className={styles.tool} aria-pressed={full} onClick={toggleFull}>{full ? 'Exit full screen' : 'Full screen'}</button>
-              </div>
+            {full && <button type="button" className={`${styles.fullButton} ${styles.exitFull}`} aria-label="Exit full screen" title="Exit full screen" onClick={toggleFull}><ScreenIcon exit /></button>}
+            {reading && pdf.ready && (
+              <ZoomControl percent={Math.round(ZOOMS[zoom] * 100)} canOut={zoom > 0} canIn={zoom < ZOOMS.length - 1}
+                onOut={() => setZoom((z) => z - 1)} onFit={() => setZoom(2)} onIn={() => setZoom((z) => z + 1)} />
             )}
             <div className={styles.body}>
               {!paper && !error && <><div className={styles.line} /><div className={styles.line} /><div className={styles.line} /></>}
@@ -190,23 +228,22 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
           </div>
         </article>
         {panel && paper && (
-          <aside id="paper-side" className={styles.side} aria-label="Notes and questions">
+          <aside ref={side} id="paper-side" className={styles.side} aria-label="Notes and questions">
             <div className={styles.tabs}>
               {(['notes', 'ask'] as const).map((tab) => <button key={tab} type="button" aria-pressed={panel === tab} className={styles.tab} onClick={() => setPanel(tab)}>{tab === 'notes' ? 'Notes' : 'Ask'}</button>)}
               <button type="button" className={styles.close} aria-label="Hide notes and questions" onClick={() => setPanel(null)}>×</button>
             </div>
             {/* Both stay mounted so switching tabs loses nothing */}
             <div hidden={panel !== 'notes'}><Notes paperId={id} title={paper.title} /></div>
-            <div hidden={panel !== 'ask'}><AskPanel paper={paper} passage={passage} aiReady={aiReady} onClearPassage={() => setPassage('')} onNote={addQuote} /></div>
+            <div hidden={panel !== 'ask'}><AskPanel paper={paper} passage={passage} typed={typed} aiReady={aiReady} onTaken={() => setTyped('')} onClearPassage={() => { setPassage(''); setTyped(''); }} onNote={addQuote} /></div>
           </aside>
         )}
       </div>
       {/* Stays in reach while scrolling a long paper */}
-      {paper && !panel && <button type="button" className={styles.openPanel} aria-controls="paper-side" onClick={() => setPanel('notes')}>Notes &amp; questions</button>}
+      {paper && !panel && <button ref={opener} type="button" className={styles.openPanel} aria-controls="paper-side" onClick={(e) => setPanel('notes', e.currentTarget)}>Notes &amp; questions</button>}
       {picked && paper && (
-        // onPointerDown keeps the highlight alive while the button is pressed
-        <button type="button" className={styles.questions} style={{ left: picked.x, top: picked.y }} onPointerDown={(e) => e.preventDefault()}
-          onClick={() => { setPassage(picked.text); setPanel('ask'); setPicked(null); window.getSelection()?.removeAllRanges(); }}>Questions?</button>
+        <AskField key={picked.text} picked={picked} onClose={() => setPicked(null)}
+          onAsk={(question) => { setPassage(picked.text); setTyped(question); setPanel('ask'); setPicked(null); window.getSelection()?.removeAllRanges(); }} />
       )}
     </main>
   );

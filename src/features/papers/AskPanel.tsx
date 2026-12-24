@@ -1,7 +1,7 @@
 'use client';
 
 // AskPanel: asks the AI about a highlighted passage, or to summarize the paper. Until a provider is connected it says so.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MAX_MESSAGE_CHARS } from '../../lib/ai/provider';
 import type { Paper } from '../../lib/papers/mapper';
 import { AI_DAILY_LIMIT, aiRemaining, isTerm, spendAiMessage, updatePreferences } from '../../storage/preferences';
@@ -10,8 +10,8 @@ import styles from './Papers.module.css';
 
 type Turn = { asked: string; answer: string };
 
-export default function AskPanel({ paper, passage, aiReady, onClearPassage, onNote }: {
-  paper: Paper; passage: string; aiReady: boolean; onClearPassage: () => void; onNote: (quote: string) => void;
+export default function AskPanel({ paper, passage, typed, aiReady, onTaken, onClearPassage, onNote }: {
+  paper: Paper; passage: string; typed: string; aiReady: boolean; onTaken: () => void; onClearPassage: () => void; onNote: (quote: string, question?: string) => void;
 }) {
   const prefs = usePreferences();
   const left = aiRemaining(prefs);
@@ -42,16 +42,29 @@ export default function AskPanel({ paper, passage, aiReady, onClearPassage, onNo
 
   const blocked = !aiReady || busy || left === 0;
   const about = `Paper: "${paper.title}".`;
-  const askPassage = () => ask(question.trim() || `What does “${passage}” mean?`,
-    `Explain this to a high school student in plain words. ${about} Highlighted: "${passage}". ${question.trim()}`, passage);
+  const askPassage = (words = question.trim()) => ask(words || `What does “${passage}” mean?`,
+    `Explain this to a high school student in plain words. ${about} Highlighted: "${passage}". ${words}`, passage);
+
+  // A question typed into the field on the paper is sent as soon as this panel has it.
+  useEffect(() => {
+    if (!typed || !aiReady) return;
+    const timer = window.setTimeout(() => {
+      onTaken();
+      setQuestion(typed);
+      if (!busy && left > 0) void askPassage(typed);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  });
 
   return (
     <div className={styles.tabBody}>
       {passage ? (
         <>
           <blockquote className={styles.quote}>{passage}</blockquote>
+          {/* Without AI the typed question is kept here, and goes into the notes with the passage */}
+          {!aiReady && typed && <p className={styles.label}>{typed}</p>}
           <div className={styles.quoteActions}>
-            <button type="button" className={styles.linkButton} onClick={() => { onNote(passage); setNoted(passage); }} disabled={noted === passage}>{noted === passage ? 'Added to notes' : 'Add to notes'}</button>
+            <button type="button" className={styles.linkButton} onClick={() => { onNote(passage, aiReady ? undefined : typed || undefined); setNoted(passage); }} disabled={noted === passage}>{noted === passage ? 'Added to notes' : 'Add to notes'}</button>
             <button type="button" className={styles.linkButton} onClick={onClearPassage}>Clear</button>
           </div>
         </>

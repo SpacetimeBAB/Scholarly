@@ -91,3 +91,28 @@ test('Back on a paper opened directly goes to Papers', async ({ page }) => {
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/papers$/);
 });
+
+test('a paper opens out of its cover and goes back into it without reloading the shelf', async ({ page }) => {
+  await onboard(page);
+  let shelves = 0;
+  await page.route((url) => url.pathname === '/api/papers/recommended', (route) => { shelves += 1; return route.fulfill({ json: { results: [paper(1), paper(2)] } }); });
+  await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: false } }));
+  await page.goto('/papers');
+  const cover = page.getByRole('link', { name: /Paper 2/ });
+  await expect(cover).toBeVisible();
+  const loaded = shelves;
+  await cover.click();
+  await expect(page.getByRole('heading', { name: 'Abstract' })).toBeVisible();
+  await expect(page).toHaveURL(/\/papers\?id=W2/);
+  await expect(cover).toBeHidden();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(cover).toBeVisible();
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+  expect(shelves).toBe(loaded);
+  // The browser's own Back button closes it too
+  await cover.click();
+  await expect(page.getByRole('heading', { name: 'Abstract' })).toBeVisible();
+  await page.goBack();
+  await expect(cover).toBeVisible();
+  await expect(page.locator('[data-sheet]')).toHaveCount(0);
+});
