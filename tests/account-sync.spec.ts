@@ -101,7 +101,7 @@ test('a signed-out visitor to the profile is sent to log in; a share link is not
 
 test('signed-out visitors must pick an area and are not invited to a profile', async ({ page }) => {
   await page.goto('/dashboard');
-  await expect(page.getByRole('dialog').getByRole('link', { name: 'Log in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByRole('button', { name: 'Skip' })).toBeHidden();
   await page.getByRole('button', { name: 'Physics', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();

@@ -2,6 +2,7 @@
 
 // PillNav: the floating frosted pills from the sketches.
 //  - variant "site" (Home / About / Research): one pill, always visible.
+//  - variant "menu": only the logo and its secondary pill (the Welcome screen).
 //  - variant "app": the main pill (Dashboard / Researchers / Papers) is always visible; hovering, focusing or tapping the logo
 //    slides a second pill (Home / About / Research, Research highlighted) out beside the logo, and its words decipher.
 import Link from 'next/link';
@@ -72,7 +73,7 @@ function SlidingPill({ items, isCurrent, label, className, visible = true, plays
   );
 }
 
-export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
+export default function PillNav({ variant }: { variant: 'site' | 'app' | 'menu' }) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false); // the secondary pill beside the logo (app variant only)
@@ -81,7 +82,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
   const [landedOn] = useState(pathname); // the page this pill first appeared on: it only drops in if that was Home
 
   function show() {
-    if (variant === 'app' && !open) { setOpen(true); setPlays((n) => n + 1); }
+    if (variant !== 'site' && !open) { setOpen(true); setPlays((n) => n + 1); }
   }
   function hide() { setOpen(false); }
 
@@ -97,7 +98,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
       onMouseLeave={hide}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide(); }}
     >
-      {variant === 'app' ? (
+      {variant !== 'site' ? (
         <button type="button" className={styles.logo} aria-label="Menu" aria-expanded={open} onMouseEnter={show} onFocus={show} onClick={() => (open ? hide() : show())}>
           <MapArc />
         </button>
@@ -108,6 +109,8 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' }) {
       )}
       {variant === 'site' ? (
         <SlidingPill items={SITE_ITEMS} isCurrent={(item) => siteCurrent(item, pathname)} label="Main" className={`${styles.center} ${landedOn === '/' ? styles.arrives : ''}`} plays={0} />
+      ) : variant === 'menu' ? (
+        <SlidingPill items={SITE_ITEMS} isCurrent={(item) => item.label === 'Research'} label="Site" className={`${styles.secondary} ${styles.alone}`} visible={open} plays={plays} />
       ) : (
         <>
           <SlidingPill items={APP_ITEMS} isCurrent={(item) => appCurrent(item, pathname)} label="App" className={`${styles.center} ${styles.appMain}`} plays={0} />

@@ -9,6 +9,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Login / Sign-up: Earth with flying papers (`src/ui/earth/`), email and password, password reset (added beyond the wireframe), Google button (off until Supabase has Google switched on). Open: Turnstile (later), check Supabase redirect URLs and reset email on the live site Headline is "Join a web of scholars" (his change, Dec 23).
 - [x] Dashboard / Research: full-width panel, 17 fields plus custom interest, single active area, 5 nearby results, citation line for signed-in users. Open: one-line AI reason once a provider is connected
 - [x] Onboarding: at least one research area is required on app pages (signed in or not); a signed-in student is then invited to start their profile
+- [x] Welcome screen: signed-out students with no area choose "New here?" (pick fields) or "Already have an account?" (log in) on the Earth; signed-in students with none go straight to the fields
 - [x] Profile page is sign-in only; coarse location saves to the account; pictures show progress
 - [x] Motion he picked (Dec 23): arc to the chosen researcher on the map; "students" turns into "scholars" on Home; "scholars" softly appears on the login card
 - [x] Home no longer jumps while loading: the text above the headline is drawn once it has all arrived
