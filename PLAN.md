@@ -20,7 +20,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Papers: search, foundational and recommended shelves, in-app reader for open-access PDFs (pdf.js), abstract and publisher link otherwise, private notes, highlight "Questions?" field, covers that open into the reader
   - [ ] AI explanations and summaries (5 a day): built on Claude Haiku 5.5 with shared saved summaries, prompt caching and own key, switched off. To switch on: `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, migration `202612240001` (needs his OK), then try it with a real key
 
-- [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are built but need his approval to run `supabase/migrations/202612220001_profile_share_links.sql`, plus login.
+- [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are on (`202612220001`).
+- [x] Personal share links (`/@name`, chosen by the student, only while sharing is on); migration `202612240002` applied to the live project Dec 24 with his approval
 - [ ] After launch: professor accounts can view profiles of interested students
 
 ## Cross-cutting
@@ -30,6 +31,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Always-visible app pill + secondary Home/About/Research pill from the logo
 - [x] Remove handwriting font everywhere
 - [x] New logo (Dec 23): Map Arc mark top-left with no wordmark, white-on-blue favicon and app icons, black mark on exported PDF and LaTeX profiles; graduation-cap files removed
+- [x] Export polish (Dec 23): PDF and LaTeX "Made with Scholarly" footer with a link and page numbers, no browser headers, photo borders hug the picture, roomier Keywords; tighter LaTeX with numbered schools and clear figure entries
 - [x] Docs trimmed (old Phase 1 and migration notes removed, decisions in `docs/DECISIONS.md`) and a quick code cleanup pass
 - [x] AI provider choice: Claude Haiku 5.5, for paper explanations (the Dashboard box is a paper search and uses no AI)
 

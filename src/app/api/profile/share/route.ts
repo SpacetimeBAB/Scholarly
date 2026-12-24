@@ -1,6 +1,7 @@
 // The student's share link: create or update it (POST), look it up (GET), turn it off (DELETE).
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { HANDLE_CHANGE_DAYS } from '../../../../features/profile/handle';
 import { cleanShared, MAX_SHARED_BYTES } from '../../../../features/profile/shared';
 import { isAllowedOrigin, requireApiUser } from '../../../../lib/api/guard';
 
@@ -14,7 +15,14 @@ export async function GET() {
   if (!user || response) return response;
   const { data, error } = await supabase.from('student_profiles').select('share_token').eq('user_id', user.id).maybeSingle();
   if (error) return dbFail(error.code);
-  return NextResponse.json({ token: data?.share_token ?? null });
+  // The student's @name. Left out if names aren't switched on yet, so token links keep working.
+  const named = await supabase.from('profile_handles').select('display, claimed_at').eq('user_id', user.id).eq('is_current', true).maybeSingle();
+  if (named.error && named.error.code !== '42P01' && named.error.code !== 'PGRST205') return dbFail(named.error.code);
+  const name = named.data && {
+    handle: named.data.display,
+    changeableAt: new Date(Date.parse(named.data.claimed_at) + HANDLE_CHANGE_DAYS * 86_400_000).toISOString(),
+  };
+  return NextResponse.json({ token: data?.share_token ?? null, ...(!named.error && { name }) });
 }
 
 export async function POST(request: Request) {

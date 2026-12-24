@@ -3,6 +3,7 @@
 import MapArc from '../../ui/MapArc';
 import type { Figure, Profile, Project } from '../../storage/profile';
 import { titleOf } from './latex';
+import PrintFooter from './PrintFooter';
 import styles from './Profile.module.css';
 
 function Entry({ project, number }: { project: Project; number: number }) {
@@ -18,6 +19,7 @@ export function PrintSheet({ children }: { children: React.ReactNode }) {
         {/* The black Scholarly mark at the top of the first printed page */}
         <div className={styles.printMark}><MapArc size={36} /></div>
         {children}
+        <PrintFooter />
       </td></tr></tbody>
       <tfoot><tr><td><div className={styles.printSpace} /></td></tr></tfoot>
     </table>
@@ -45,7 +47,7 @@ export default function PaperView({ profile, figures }: { profile: Profile; figu
       <section className={styles.abstract}>
         <h2>Abstract</h2>
         <p className={styles.prose}>{profile.abstract}</p>
-        {profile.keywords.length > 0 && <p><b>Keywords:</b> {profile.keywords.join(', ')}</p>}
+        {profile.keywords.length > 0 && <p className={styles.keywords}><b>Keywords:</b> {profile.keywords.join(', ')}</p>}
       </section>
       <hr className="divider" />
       {(profile.skills.length > 0 || projects.length > 0) && (
