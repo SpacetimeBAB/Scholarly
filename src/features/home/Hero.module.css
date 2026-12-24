@@ -5,6 +5,9 @@
 /* Desktop: the headline column is a flex stack so the headline sits at a fixed share of the screen height (about 45%) whatever the screen size */
 .above { display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
 .above > :last-child { margin-bottom: 12px; }
+/* This text hangs from the bottom, so painting it half-loaded would make it jump as the rest arrives.
+   It is drawn only once the headline after it is there, which means it is complete. */
+.above:not(:has(~ *)) { visibility: hidden; }
 @media (min-width: 901px) {
   .paper { grid-template-rows: minmax(0, 1fr); }
   .heroColumn { display: flex; flex-direction: column; height: 100%; }
