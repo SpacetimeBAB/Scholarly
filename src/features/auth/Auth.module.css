@@ -29,6 +29,9 @@
 .switch button[aria-pressed='true'] { color: var(--cobalt); }
 
 .title { margin: 0; color: var(--cobalt); font-family: var(--font-serif); font-size: 24px; font-weight: 500; line-height: 1.1; text-wrap: balance; }
+/* "scholars" stands out from the rest of the line, as in the Home tagline */
+.join { color: var(--cobalt-deep); }
+.scholars { color: var(--cobalt); }
 
 .form { display: flex; flex-direction: column; gap: var(--space-3); }
 .field { display: flex; flex-direction: column; gap: var(--space-1); color: var(--ink-soft); font-size: 13px; text-align: left; }

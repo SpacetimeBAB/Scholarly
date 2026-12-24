@@ -66,6 +66,25 @@ export function circleRing(latitude: number, longitude: number, radiusKm: number
   });
 }
 
+// Points of the curved line from the student's area to a university, bowing to the north. Coordinates are [lng, lat].
+export function arcPoints(from: [number, number], to: [number, number], steps = 64): [number, number][] {
+  const up = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * (180 / Math.PI); // map (Mercator) height
+  const down = (y: number) => (Math.atan(Math.exp((y * Math.PI) / 180)) * 360) / Math.PI - 90;
+  const x0 = from[0];
+  const x1 = from[0] + ((((to[0] - from[0]) % 360) + 540) % 360) - 180; // the short way round
+  const y0 = up(from[1]);
+  const y1 = up(to[1]);
+  const side = x1 >= x0 ? 1 : -1;
+  const cx = (x0 + x1) / 2 - side * (y1 - y0) * 0.22;
+  const cy = (y0 + y1) / 2 + Math.abs(x1 - x0) * 0.22;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const a = (1 - t) ** 2;
+    const b = 2 * (1 - t) * t;
+    return [a * x0 + b * cx + t * t * x1, down(a * y0 + b * cy + t * t * y1)];
+  });
+}
+
 // The one place that decides a profile's photo and "current research". Claimed professor accounts (after launch)
 // will override these here; until then there is no photo and the research comes from OpenAlex topics.
 export function profileContent(researcher: ResearcherSummary): { photoUrl: string | null; currentResearch: string[] } {

@@ -18,10 +18,11 @@ function placeFor(page: HTMLElement, height: number): Place {
   return { left: column.left - origin.left, width: column.width, top: columns[1] ? Math.min(title.top - origin.top, lowest) : phone };
 }
 
-export default function FounderNote({ page, owner, ready, onPlaced }: {
+export default function FounderNote({ page, owner, ready, onPlaced, wait }: {
   page: RefObject<HTMLElement | null>; owner: string | null;
   ready: boolean; // the words are on screen
   onPlaced: (where: string) => void;
+  wait: number; // extra time while the tagline plays
 }) {
   const note = useRef<HTMLElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
@@ -77,7 +78,7 @@ export default function FounderNote({ page, owner, ready, onPlaced }: {
         words.forEach((word) => { word.style.visibility = ''; word.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease' }); });
         reveal();
       }, words.length ? 1100 + Math.min(words.length * 25, 600) : 0);
-    }, 1800);
+    }, 1800 + wait);
     // Leaving midway puts everything back; it plays again next time.
     return () => {
       window.clearTimeout(start);
@@ -85,7 +86,7 @@ export default function FounderNote({ page, owner, ready, onPlaced }: {
       copies.forEach((copy) => copy.remove());
       words.forEach((word) => { word.style.visibility = ''; });
     };
-  }, [shown, ready, place, owner, page]);
+  }, [shown, ready, place, owner, page, wait]);
 
   return (
     <aside ref={note} data-note className={`${styles.founder} ${shown ? styles.founderShown : ''}`} style={place ?? undefined} role="note">
