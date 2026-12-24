@@ -31,8 +31,10 @@
 .switchRow { padding-top: 24px; }
 .shelf { padding: 16px 24px 32px; margin: 0; }
 .shelfHead { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 16px; overflow-wrap: anywhere; }
-.grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; list-style: none; margin: 0; padding: 0; }
-.grid > li { width: 250px; max-width: 100%; text-align: left; }
+/* The paper grid: up to four fixed-width columns, centred as a block, so every row (short ones too) shares the same left edges */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, min(250px, 100%)); justify-content: center; gap: 24px; list-style: none; max-width: calc(4 * 250px + 3 * 24px); margin: 0 auto; padding: 0; }
+.grid > li { min-width: 0; text-align: left; }
+:global(html):has(.page) { scrollbar-gutter: stable; } /* a scrollbar appearing after "Show more" doesn't nudge the page sideways */
 .grid + .grid:not(:empty) { margin-top: 24px; }
 .more { margin-top: 24px; }
 
