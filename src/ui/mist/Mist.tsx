@@ -11,7 +11,7 @@ const IDLE_FRAME_MS = 1000 / 30; // it drifts slowly, so half the frames are eno
 const ARRIVE_MS = 2000;
 const CLEAR_MS = 3200;
 const STILL_CLEAR_MS = 1400;
-// Mouse screens with motion allowed get the drifting mist; everything else gets the still blur.
+// Mouse screens with motion allowed (and a graphics chip to draw with) get the drifting mist; everything else gets the still blur.
 const MOVING = '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
 
 export default function Mist({ arriving = false, clearing, onCleared }: { arriving?: boolean; clearing: boolean; onCleared: () => void }) {
@@ -28,7 +28,7 @@ export default function Mist({ arriving = false, clearing, onCleared }: { arrivi
     const surface = canvas.current;
     if (!host || !surface) return;
     const still = () => host.setAttribute('data-still', '');
-    const gl = window.matchMedia(MOVING).matches ? surface.getContext('webgl', { antialias: false }) : null;
+    const gl = window.matchMedia(MOVING).matches ? surface.getContext('webgl', { antialias: false, failIfMajorPerformanceCaveat: true }) : null;
     if (!gl) { still(); return; }
 
     const program = gl.createProgram();
@@ -112,9 +112,10 @@ export default function Mist({ arriving = false, clearing, onCleared }: { arrivi
   useEffect(() => {
     if (!clearing) return;
     const page = document.documentElement;
-    page.setAttribute('data-landing', '');
+    const still = root.current?.hasAttribute('data-still') ?? false;
+    page.setAttribute('data-landing', still ? 'still' : ''); // the page lands in the same time as the mist clears
     clearFrom.current = performance.now();
-    const length = root.current?.hasAttribute('data-still') ? STILL_CLEAR_MS : CLEAR_MS;
+    const length = still ? STILL_CLEAR_MS : CLEAR_MS;
     const timer = window.setTimeout(() => done.current(), length);
     return () => {
       window.clearTimeout(timer);

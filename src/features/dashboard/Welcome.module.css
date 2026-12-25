@@ -71,5 +71,5 @@
 @media (prefers-reduced-motion: reduce) {
   .card { transition: none; }
   .choose[data-picked] .headline { transition: none; }
-  .sheet, .login { animation: none; }
+  .sheet, .sheet[data-arriving], .login { animation: none; }
 }

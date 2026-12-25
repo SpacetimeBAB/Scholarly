@@ -162,4 +162,42 @@ test.describe('signed out', () => {
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
     await expect(page.getByText('Near: Boston, MA')).toBeVisible();
   });
+
+  async function toLocationStep(page: Page) {
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Physics', exact: true }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('dialog').locator('section button').first().click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+
+  test('"No thanks" holds even if the browser shares the location afterwards', async ({ page }) => {
+    // The location prompt stays open until the test answers it.
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (ok) => {
+        Object.assign(window, { allow: () => ok({ coords: { latitude: 42.36, longitude: -71.06 } } as GeolocationPosition) });
+      };
+    });
+    const sent: string[] = [];
+    await page.route((url) => url.pathname === '/api/recommendations', (route) => { sent.push(route.request().postData() ?? ''); return route.fulfill({ json: { recommendations: [] } }); });
+    await toLocationStep(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Use my location' }).click();
+    await page.getByRole('button', { name: 'No thanks' }).click();
+    await page.evaluate(() => (window as unknown as { allow: () => void }).allow());
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
+    expect(sent).toEqual([]);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('the page lands in the same time as the still mist clears', async ({ page }) => {
+      await toLocationStep(page);
+      await page.getByRole('button', { name: 'No thanks' }).click();
+      await expect(page.locator('html[data-landing="still"]')).toHaveCount(1, { timeout: 12_000 });
+      await expect(page.locator('main')).toHaveCSS('animation-duration', '1.4s');
+    });
+  });
 });

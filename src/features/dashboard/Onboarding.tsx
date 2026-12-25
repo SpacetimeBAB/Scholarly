@@ -35,6 +35,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
   const [locating, setLocating] = useState(false); // the picked location is being looked up
   const [locateError, setLocateError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
+  const finished = useRef(false); // the questions are over: a late answer to the location prompt is ignored
   useEffect(() => () => request.current?.abort(), []);
   const askPlace = !editing && !prefs.location; // only the first time, and only if no place is known yet
 
@@ -51,6 +52,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
 
   // Saves the choices (AccountSync copies them to the account), then shows the profile invite (first time only) or closes.
   const finish = () => {
+    finished.current = true;
     try {
       updatePreferences((p) => {
         const interests = chosen();
@@ -67,6 +69,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
 
   // Location step: our server turns the pick into a coarse place (and finds researchers there, ready for the Dashboard).
   const locate = async (source: Source) => {
+    if (finished.current) return; // e.g. "Allow" pressed after "No thanks"
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;

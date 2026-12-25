@@ -10,7 +10,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Dashboard / Research: full-width panel, 17 fields plus custom interest, single active area, 5 nearby results, citation line for signed-in users. Open: one-line AI reason once a provider is connected
 - [x] Onboarding: at least one research area is required on app pages (signed in or not); a signed-in student is then invited to start their profile
 - [x] Welcome screen: signed-out students with no area choose "New here?" (pick fields) or "Already have an account?" (log in) on the Earth; signed-in students with none go straight to the fields
-- [x] Onboarding ends with a location step, sits on a soft mist that clears onto the Dashboard, and has no log in link (Dec 24)
+- [x] Onboarding ends with a location step, sits on a soft mist that clears onto the Dashboard, and has no log in link (Dec 24); reviewed Dec 25 (phone landing snap, reduced motion, late location answer fixed)
 - [x] Profile page is sign-in only; coarse location saves to the account; pictures show progress
 - [x] Motion he picked (Dec 23): arc to the chosen researcher on the map; "students" turns into "scholars" on Home; "scholars" softly appears on the login card
 - [x] Home no longer jumps while loading: the text above the headline is drawn once it has all arrived

@@ -44,7 +44,7 @@
 .lean { transition: transform 700ms var(--ease-out), translate 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 0s; }
 .scene[data-away] .papers, .scene[data-away] .lean {
   scale: 4.5; opacity: 0; visibility: hidden; will-change: scale, opacity;
-  transition: scale var(--arrive) var(--ease-in-out), translate var(--arrive) var(--ease-in-out), opacity 900ms ease-in-out 700ms, visibility 0s var(--arrive);
+  transition: transform 700ms var(--ease-out), scale var(--arrive) var(--ease-in-out), translate var(--arrive) var(--ease-in-out), opacity 900ms ease-in-out 700ms, visibility 0s var(--arrive);
 }
 .scene[data-away] .globe, .scene[data-away] .flight { animation-play-state: paused; } /* held still so the zoom stays smooth */
 

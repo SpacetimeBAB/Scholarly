@@ -20,6 +20,7 @@
 
 /* The page below comes up from a distance as the clouds part: the "landing" */
 :global(html[data-landing] main) { animation: land 3.2s cubic-bezier(0.33, 0, 0.2, 1) backwards; transform-origin: 50% 40vh; }
+:global(html[data-landing='still'] main) { animation-duration: 1.4s; } /* phones: the still mist clears sooner */
 @keyframes land { from { transform: scale(0.82); } }
 
 @media (prefers-reduced-motion: reduce) {
