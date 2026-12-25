@@ -80,6 +80,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - With their own key, the browser talks to Anthropic directly; the key is never sent to Scholarly. A saved summary doesn't count against the 5 a day.
 - Starting values, easy to change: the cache lasts 5 minutes after the last question; about 250,000 characters of a paper are read; the server also counts the 5 a day, in memory, so a restart resets it.
 - Starting values, easy to change: a paper counts as read after 30 seconds on screen; a highlighted phrase of up to 4 words that gets explained can appear on Home.
+- Recommendations follow the area being researched (his ask, Dec 24); other areas show only subtly. How: at most one paper connecting a heavily read other area (Claude's pick).
 - Sci-Hub is not built in (recommended to him Dec 23; he has not replied yet).
 
 ## Assets and scope
