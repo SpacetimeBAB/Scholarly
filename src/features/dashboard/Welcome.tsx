@@ -12,7 +12,7 @@ import PillNav from '../../ui/PillNav';
 import Earth from '../../ui/earth/Earth';
 import Mist from '../../ui/mist/Mist';
 import LoginCard from '../auth/LoginCard';
-import { useDashboardReady } from './loadingStore';
+import { usePageReady } from './loadingStore';
 import Onboarding from './Onboarding';
 import styles from './Welcome.module.css';
 
@@ -24,8 +24,7 @@ const MAX_WAIT_MS = 8000; // never keep a student waiting longer than this on a 
 
 // Once onboarding is over, says when the page underneath is fit to be shown.
 function useReveal(leaving: boolean) {
-  const onDashboard = usePathname() === '/dashboard';
-  const ready = useDashboardReady() || !onDashboard; // other pages have nothing to wait for
+  const ready = usePageReady(usePathname());
   const [clearing, setClearing] = useState(false);
   useEffect(() => {
     if (!leaving) return;
