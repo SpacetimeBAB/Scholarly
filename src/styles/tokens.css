@@ -16,6 +16,7 @@
   --error: #b3261e;
   --globe-water: #e9eef8;      /* login Earth, from the sketch */
   --globe-land: #43b95a;       /* login Earth coastlines */
+  --mist-blue: #b3d6f7;        /* onboarding mist: a light sky blue */
 
   --radius-panel: 20px;
   --radius-pill: 999px;
@@ -31,5 +32,7 @@
   --font-serif: var(--font-serif-loaded), Georgia, serif;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --arrive: 1700ms;            /* onboarding's zoom from the Earth into the sky */
   --glass: rgba(255, 255, 255, 0.72); /* frosted glass: only floating nav and modals */
 }

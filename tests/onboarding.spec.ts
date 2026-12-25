@@ -42,7 +42,8 @@ async function finishAreas(page: Page) {
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('dialog').locator('section button').first().click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
 }
 
 test('a first login opens onboarding, even if it was skipped on this device while signed out', async ({ page }) => {
@@ -53,12 +54,12 @@ test('a first login opens onboarding, even if it was skipped on this device whil
   await expect(page.getByRole('heading', { name: 'Start your profile' })).toBeVisible();
   expect(account.saves).toEqual([{ has_completed_onboarding: true }]);
   await page.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
   const checked = page.waitForResponse((response) => response.url().includes('/rest/v1/profiles') && response.request().method() === 'GET');
   await page.reload();
   await checked;
   await expect(page.getByText('Researching:')).toBeVisible();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test('the invite opens the profile page', async ({ page }) => {
@@ -73,7 +74,7 @@ test('no invite while there is no profile page', async ({ page }) => {
   await signedIn(page, { profilePage: false });
   await page.goto('/dashboard');
   await finishAreas(page);
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test('an area is required: no skip and Escape does not close it, but Home stays reachable', async ({ page }) => {
@@ -95,7 +96,8 @@ test('a typed interest counts as a pick', async ({ page }) => {
   await page.getByLabel('Add your own interest').fill('dark matter');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'No thanks' }).click();
   await expect(page.getByRole('heading', { name: 'Start your profile' })).toBeVisible();
 });
 
@@ -107,7 +109,7 @@ test('an account with areas saved is not asked on a new device', async ({ page }
   }));
   await page.goto('/dashboard');
   await expect(page.getByText('Optics').first()).toBeVisible();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test('areas picked while signed out are not asked for again', async ({ page }) => {
@@ -115,7 +117,7 @@ test('areas picked while signed out are not asked for again', async ({ page }) =
   await device(page, { onboarded: true, interests: [{ id: 'physics/optics', field: 'Physics', subfield: 'Optics', label: 'Optics' }] });
   await page.goto('/dashboard');
   await expect.poll(() => account.saves.length).toBe(1);
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 });
 
 test.describe('signed out', () => {
@@ -130,17 +132,72 @@ test.describe('signed out', () => {
     await page.getByRole('button', { name: 'Get started' }).click();
     await expect(page.getByRole('heading', { name: DIALOG })).toBeVisible();
     await finishAreas(page);
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
   });
 
-  test('"Log in" shows sign-in, and going back and forth keeps the picks', async ({ page }) => {
+  test('"Log in" shows sign-in, and the fields offer no second way to log in', async ({ page }) => {
     await page.goto('/papers');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('heading', { name: 'Join a web of scholars' })).toBeVisible();
     await page.getByRole('button', { name: 'I’m new here' }).click();
     await page.getByRole('button', { name: 'Physics', exact: true }).click();
-    await page.getByRole('button', { name: 'I have an account' }).click();
-    await page.getByRole('button', { name: 'I’m new here' }).click();
-    await expect(page.getByRole('button', { name: 'Physics', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'I have an account' })).toHaveCount(0);
+  });
+
+  test('the last step offers a ZIP or city, and a picked place is kept', async ({ page }) => {
+    await page.route((url) => url.pathname === '/api/places', (route) => route.fulfill({ json: { results: [{ id: 'p1', label: 'Boston, MA' }] } }));
+    await page.route((url) => url.pathname === '/api/recommendations', (route) => route.fulfill({ json: { location: { geohash: 'drt2z', label: 'Boston, MA' }, recommendations: [] } }));
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Physics', exact: true }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('dialog').locator('section button').first().click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Anything specific you’re interested in?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByRole('heading', { name: 'Allow location for recommendations?' })).toBeVisible();
+    await page.getByRole('dialog').getByLabel('ZIP or city').fill('Boston');
+    await page.getByRole('dialog').getByRole('button', { name: 'Find' }).click();
+    await page.getByRole('button', { name: 'Boston, MA' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
+    await expect(page.getByText('Near: Boston, MA')).toBeVisible();
+  });
+
+  async function toLocationStep(page: Page) {
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Physics', exact: true }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('dialog').locator('section button').first().click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+
+  test('"No thanks" holds even if the browser shares the location afterwards', async ({ page }) => {
+    // The location prompt stays open until the test answers it.
+    await page.addInitScript(() => {
+      navigator.geolocation.getCurrentPosition = (ok) => {
+        Object.assign(window, { allow: () => ok({ coords: { latitude: 42.36, longitude: -71.06 } } as GeolocationPosition) });
+      };
+    });
+    const sent: string[] = [];
+    await page.route((url) => url.pathname === '/api/recommendations', (route) => { sent.push(route.request().postData() ?? ''); return route.fulfill({ json: { recommendations: [] } }); });
+    await toLocationStep(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Use my location' }).click();
+    await page.getByRole('button', { name: 'No thanks' }).click();
+    await page.evaluate(() => (window as unknown as { allow: () => void }).allow());
+    await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
+    expect(sent).toEqual([]);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test('the page lands in the same time as the still mist clears', async ({ page }) => {
+      await toLocationStep(page);
+      await page.getByRole('button', { name: 'No thanks' }).click();
+      await expect(page.locator('html[data-landing="still"]')).toHaveCount(1, { timeout: 12_000 });
+      await expect(page.locator('main')).toHaveCSS('animation-duration', '1.4s');
+    });
   });
 });

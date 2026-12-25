@@ -7,7 +7,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 2. **No dark mode.** One light theme only.
 3. **No handwriting fonts anywhere.** (Caveat and `--font-hand` are removed.)
 4. **Unified white panels with hairline dividers.** One surface split by `1px` hairlines, never stacks of bordered cards.
-5. **Frosted glass only** on the floating pill navs and modals. Nothing else is translucent or blurred.
+5. **Frosted glass only** on the floating pill navs and modals. The one exception is the onboarding mist (below). Nothing else is translucent or blurred.
 6. Researchers are called "researchers" or "professors" by context. Never store or show emails or phone numbers. Photos only with usage rights, otherwise initials.
 7. Keep users on the site: no outbound links unless necessary (https, `target="_blank" rel="noopener noreferrer"`).
 8. Scramble animation only while something loads or a menu opens. Never when hovering between items.
@@ -34,6 +34,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 | `--redact` | `#dcdee4` | redaction bars, skeletons |
 | `--error` | `#b3261e` | errors |
 | `--globe-water` | `#e9eef8` | the Earth's sea (login, publish animation) |
+| `--mist-blue` | `#b3d6f7` | onboarding mist (light sky blue, never purple) |
 | `--globe-land` | `#43b95a` | the Earth's coastlines |
 | `--glass` | `rgba(255,255,255,.72)` | pill nav glass (modals use .97 white with blur, so nothing behind shows through) |
 
@@ -41,6 +42,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 - Spacing scale: `4 8 12 16 24 32 48` (`--space-1`..`--space-12`). Panel padding 24. Page gutter 20 (28 on Home).
 - Radius: panels 20, pills 999, chips and buttons 999, inputs 12 (ask box 999).
 - Easing `--ease-out` = `cubic-bezier(0.23, 1, 0.32, 1)`. Presses scale to 0.97 in 160ms. Home reads itself in once per visit (about 1s, column by column, top to bottom; the title, tagline and button start 5% large and settle; then the pill nav drops in from the top, 250ms). "scholars" arrives once per visit: on Home, after that, "students" turns into it; on the login card it softly appears (0.8s); the words before it are `--cobalt-deep`. On the map an arc draws (700ms) from your area to the chosen researcher's university; pins stay `--cobalt`. Menus and modals appear in 160 to 220ms from their origin (scale from 0.96). Nav highlight slide: 320ms `cubic-bezier(0.32, 0.72, 0, 1)`, transform and width only. Respect `prefers-reduced-motion`.
+- **Onboarding mist** (`src/ui/mist/`, his ask Dec 24): behind the onboarding questions, soft white and light sky blue in three lit layers of cloud, drifting slowly, parting around the mouse (30 frames a second until the mouse moves). Phones, touch and reduced motion get a still frosted blur. The welcome screen keeps the Earth: "Get started" zooms into it (1.7s) and the sky gathers, so the questions are asked up in the clouds. When onboarding ends the student descends through them (3.2s; 1.4s still) onto the page, which grows into place from 82%. It starts once the Dashboard's lists have been ready for 0.9s, or after 8s. Reduced motion: fades only. Computers without graphics acceleration get the still blur too.
 - Touch targets at least 40px tall (44 for primary actions).
 
 ## Pill nav rules
