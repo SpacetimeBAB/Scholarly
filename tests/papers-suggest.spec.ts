@@ -92,6 +92,16 @@ test.describe('in the search bar', () => {
     await expect(page.getByRole('listbox')).toBeHidden();
   });
 
+  test('a new search never shows the last one’s papers while its own are loading', async ({ page }) => {
+    const bar = page.getByRole('combobox', { name: 'Search papers' });
+    await bar.fill('black hole');
+    await expect(page.getByRole('option')).toHaveCount(3);
+    await bar.fill('');
+    await page.route((url) => url.pathname === '/api/papers/suggest', () => {}); // never answers
+    await bar.fill('crab nebula');
+    await expect(page.getByRole('option')).toHaveCount(1);
+  });
+
   test('the completed line runs that search', async ({ page }) => {
     const bar = page.getByRole('combobox', { name: 'Search papers' });
     await bar.fill('black hol');

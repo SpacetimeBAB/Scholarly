@@ -22,6 +22,8 @@ function useSuggestions(text: string, wanted: boolean) {
     }, DEBOUNCE_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query]);
+  // Forgets them once the list is put away, so an earlier search's papers never flash up under new words.
+  if (!query && found !== NOTHING) setFound(NOTHING);
   return query ? found : NOTHING;
 }
 
