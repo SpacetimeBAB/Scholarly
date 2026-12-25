@@ -190,6 +190,30 @@ test.describe('signed out', () => {
     expect(sent).toEqual([]);
   });
 
+  // Onboarding can start on any of these pages; the sky holds until that page's content is in.
+  for (const [path, api, body] of [
+    ['/papers', '/api/papers/recommended', { results: [] }],
+    ['/researchers', '/api/recommendations', { recommendations: [] }],
+  ] as const) {
+    test(`started on ${path}, the mist waits for the page to load`, async ({ page }) => {
+      await device(page, { interests: [], location: { geohash: 'drt2z', label: 'Boston, MA' } });
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => { answer = resolve; });
+      await page.route((url) => url.pathname === api, async (route) => { await held; await route.fulfill({ json: body }); });
+      await page.goto(path);
+      await page.getByRole('button', { name: 'Get started' }).click();
+      await page.getByRole('button', { name: 'Physics', exact: true }).click();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.getByRole('dialog').locator('section button').first().click();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.getByRole('button', { name: 'Done' }).click(); // a saved place skips the location step
+      await page.waitForTimeout(3000); // well past the settle time, well short of the 8s limit
+      expect(await page.locator('html[data-landing]').count()).toBe(0); // checked once: a retrying check would outwait the clearing
+      answer();
+      await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
+    });
+  }
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

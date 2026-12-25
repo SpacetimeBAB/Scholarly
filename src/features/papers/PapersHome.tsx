@@ -7,6 +7,7 @@ import type { Recommended } from '../../lib/papers/recommend';
 import type { Interest, Preferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
 import { morph } from '../../ui/morph';
+import { useReportLoading } from '../dashboard/loadingStore';
 import Onboarding from '../dashboard/Onboarding';
 import ResearchingMenu from '../dashboard/ResearchingMenu';
 import { Switch } from '../researchers/ViewSwitch';
@@ -23,6 +24,7 @@ type Loaded = { papers: Recommended[] | null; error: string | null; retry: () =>
 
 function Grid({ label, shelf: { papers, error, retry }, empty }: { label: string; shelf: Loaded; empty: string }) {
   const [all, setAll] = useState(false);
+  useReportLoading('papers', !papers && !error); // the onboarding mist waits for this
   return (
     <section className={styles.shelf} aria-label={label} aria-busy={!papers && !error}>
       {error && <p role="alert" className={styles.error}>{error} <button type="button" className={styles.linkButton} onClick={retry}>Try again</button></p>}

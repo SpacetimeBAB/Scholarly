@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { useReportLoading } from '../dashboard/loadingStore';
 import ResearchingMenu from '../dashboard/ResearchingMenu';
 import dash from '../dashboard/Dashboard.module.css';
 import { forgetLocation } from '../account/engine';
@@ -36,6 +37,7 @@ export default function ResearchersClient() {
   const [paging, setPaging] = useState({ key: '', shown: PAGE_SIZE });
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
   const { state, resolve, retry } = useRanked(active, prefs.location, spot, kmFromMiles(searchRadius));
+  useReportLoading('researchers', state.status === 'loading'); // the onboarding mist waits for this
 
   // Waits for the slider to rest before searching again.
   useEffect(() => {
