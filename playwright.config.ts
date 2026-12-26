@@ -37,54 +37,22 @@ export default defineConfig({
   projects: [
     {
       name: 'unit',
-      testMatch: /(local-store|reader|hero-decipher|email-compose)\.spec\.ts/,
+      testMatch: /(ai|places|reader|progress|preferences|profile|researchers|accountSync|semantic)\.spec\.ts/,
       use: { storageState: { cookies: [], origins: [] } },
     },
+    // Needs the dev server but no test account.
+    { name: 'login', testMatch: /(login|ask|papers-suggest)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
+    // Also faked: first-login onboarding.
+    { name: 'onboarding', testMatch: /(onboarding|account-sync|papers-grid)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,
       use: { ...devices['Desktop Chrome'], storageState: { cookies: [], origins: [] } },
     },
     {
-      name: 'smoke',
-      dependencies: ['setup'],
-      testMatch: /smoke\.spec\.ts/,
-    },
-    {
-      name: 'saved',
-      dependencies: ['setup'],
-      testMatch: /saved\.spec\.ts/,
-    },
-    {
-      name: 'papers',
-      dependencies: ['setup'],
-      testMatch: /papers\.spec\.ts/,
-    },
-    {
       name: 'csp',
       dependencies: ['setup'],
       testMatch: /csp\.spec\.ts/,
-    },
-    {
-      name: 'openalex-client',
-      dependencies: ['setup'],
-      testMatch: /openalex-client\.spec\.ts/,
-    },
-    {
-      name: 'location',
-      dependencies: ['setup'],
-      testMatch: /location\.spec\.ts/,
-    },
-    {
-      name: 'mobile-webkit',
-      dependencies: ['setup'],
-      testMatch: /location\.spec\.ts/,
-      use: { ...devices['iPhone 13'] },
-    },
-    {
-      name: 'journey',
-      dependencies: ['setup'],
-      testMatch: /journey\.spec\.ts/,
     },
     {
       name: 'env',

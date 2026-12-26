@@ -1,0 +1,98 @@
+.bar {
+  position: fixed;
+  inset: 12px 16px auto 16px;
+  z-index: 50;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none; /* only the controls themselves catch the mouse */
+}
+.logo, .account, .profile, .pill { pointer-events: auto; }
+
+.logo {
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 4px;
+  border-radius: 12px;
+  color: var(--blue);
+  cursor: pointer;
+}
+
+/* The logo shows its outline only for keyboard focus, never on click or page load */
+.logo:focus:not(:focus-visible) { outline: none; }
+.logo:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Floating frosted pill: glass is reserved for this and modals. */
+.pill {
+  position: absolute;
+  top: 0;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+}
+.pill ul { position: relative; display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.pill li { position: relative; z-index: 1; }
+/* Sliding highlight behind the active link */
+.pill .indicator { position: absolute; z-index: 0; top: 0; bottom: 0; left: 0; width: 0; opacity: 0; border-radius: var(--radius-pill); background: var(--select-tint); pointer-events: none; }
+.pill .slide { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), width 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 150ms var(--ease-out); }
+
+.link {
+  display: block;
+  padding: 8px 20px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out);
+}
+.link:hover { color: var(--ink); }
+.current { color: var(--cobalt); }
+
+.account {
+  padding: 8px 18px;
+  border: 1px solid var(--blue);
+  border-radius: var(--radius-pill);
+  background: var(--panel);
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.right { display: flex; align-items: center; gap: 8px; }
+.profile { padding: 8px 14px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); color: var(--ink-soft); font-size: 14px; font-weight: 500; text-decoration: none; }
+.profile:hover { color: var(--ink); }
+.profile[aria-current="page"] { background: var(--select-tint); color: var(--cobalt); }
+
+.center { left: 50%; transform: translateX(-50%); }
+
+/* When a visit starts on Home and it reads itself in, the pill waits above the screen, then drops in once the page is there.
+   A pill already on screen (arriving from About or Research) stays put. Keyboard focus brings it at once.
+   Uses translate, so it stays centred. */
+:global(body):has(:global(main[data-reading])) .arrives { animation: drop 250ms var(--ease-out) 1050ms both; }
+:global(body):has(:global(main[data-reading])) .arrives:focus-within { animation-delay: 0s; }
+@keyframes drop { from { opacity: 0; translate: 0 calc(-100% - 16px); } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :global(body):has(:global(main[data-reading])) .arrives { animation: none; }
+}
+
+/* Secondary pill: slides out from the logo (left) and tucks back in */
+.secondary { left: 48px; transform-origin: left center; transition: opacity 180ms var(--ease-out), transform 220ms var(--ease-out); }
+.secondary.hiddenPill { opacity: 0; transform: translateX(-12px) scale(0.96); pointer-events: none; }
+
+@media (max-width: 640px) {
+  .link { padding: 8px 12px; font-size: 14px; }
+}
+/* Narrow screens: the app pill moves to its own row under the logo and Log in; the secondary pill opens on a third row, never covering the main pill */
+@media (max-width: 760px) {
+  .appMain { top: 56px; }
+  .secondary { left: 0; top: 104px; }
+}
+/* On the Welcome screen there is no main pill, so the secondary one stays beside the logo */
+.secondary.alone { left: 48px; top: 0; }

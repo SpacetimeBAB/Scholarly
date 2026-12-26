@@ -1,0 +1,164 @@
+/* Profile preprint: one white sheet on the page tint. The paper is set in the serif; controls stay in the UI font. */
+.page { min-height: 100dvh; padding: 88px 16px 48px; }
+.paper { max-width: 820px; margin: 0 auto; padding: 56px clamp(20px, 7vw, 72px) 0; background: var(--panel); border: 1px solid var(--hairline); border-radius: var(--radius-panel); font-family: var(--font-serif); font-size: 17px; line-height: 1.55; }
+.paper section { margin: 32px 0; }
+.paper h2 { margin: 0 0 12px; font-weight: 500; font-size: 22px; color: var(--cobalt); }
+.paper h3 { margin: 16px 0 8px; font-weight: 500; font-size: 17px; }
+.paper sup { font-size: 11px; line-height: 0; }
+
+.stamp { text-align: center; font-family: var(--font-ui); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.title { margin: 20px 0 24px; text-align: center; font-weight: 500; font-size: clamp(28px, 4vw, 40px); line-height: 1.35; color: var(--cobalt); }
+.author { text-align: center; font-size: 19px; }
+.affiliations { list-style: none; margin: 8px 0 0; padding: 0; text-align: center; font-size: 15px; color: var(--ink-soft); }
+.affiliations li { display: flex; justify-content: center; align-items: baseline; gap: 8px; margin-top: 4px; }
+/* School and year wrap between themselves; the number and the × stay at their sides */
+.school { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 8px; min-width: 0; }
+.center { text-align: center; margin: 4px 0 24px; }
+
+/* The abstract is indented, as in a real preprint */
+.paper .abstract { padding: 0 clamp(0px, 3vw, 28px); }
+.paper .abstract h2 { text-align: center; font-size: 17px; color: var(--ink); }
+
+/* A writing area: the textarea and a hidden copy of its text share one grid cell, so it grows with what's typed */
+.blank { display: grid; max-width: 100%; min-width: 3ch; text-align: left; }
+.blank::after, .blank textarea { grid-area: 1 / 1; min-width: 0; padding: 0 6px; border: 0; font: inherit; letter-spacing: inherit; line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.blank::after { content: attr(data-mirror); visibility: hidden; }
+.blank textarea { width: 100%; height: 100%; resize: none; overflow: hidden; border-radius: 6px; background: transparent; color: inherit; text-align: inherit; transition: background-color 160ms var(--ease-out); }
+.blank textarea:hover, .blank textarea:focus { background: var(--highlight-soft); }
+.blankEmpty textarea { background: color-mix(in srgb, var(--redact) 55%, transparent); }
+.blank textarea::placeholder { color: var(--ink-soft); font-style: italic; opacity: 0.8; }
+
+/* A blank inside a sentence: plain inline text on the same baseline as the words around it */
+.inlineBlank { padding: 0 4px; border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 160ms var(--ease-out); }
+.inlineBlank:hover, .inlineBlank:focus { background: var(--highlight-soft); }
+/* inline-block while empty: a plain inline blank holding only its prompt can't take the cursor when it wraps to a new line */
+.inlineEmpty { display: inline-block; max-width: 100%; background: color-mix(in srgb, var(--redact) 55%, transparent); }
+.inlineEmpty::before { content: attr(data-placeholder); color: var(--ink-soft); font-style: italic; opacity: 0.8; pointer-events: none; }
+/* The title is two phrases, each on its own line; an empty blank's prompt stays in one piece */
+.title .inlineBlank { padding: 0 2px; }
+.title .inlineEmpty { padding: 0 6px; white-space: nowrap; }
+.titleLine { display: block; text-wrap: balance; }
+
+.unwritten { display: grid; gap: 14px; cursor: text; }
+.unwritten span { display: block; height: 7px; margin-top: 4px; border-radius: 2px; background: var(--redact); }
+.unwritten span:nth-child(2n) { width: 94%; }
+.unwritten span:last-child { width: 58%; }
+
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; margin: 0; padding: 0; font-family: var(--font-ui); font-size: 13px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 4px 0 12px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--select-tint); overflow-wrap: anywhere; }
+.tag button, .x { flex: none; min-width: 28px; min-height: 28px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink-soft); cursor: pointer; }
+.tag button:hover, .x:hover { background: var(--highlight-soft); }
+.tagAdd { min-width: 12ch; }
+.tagAdd .inlineBlank { display: inline-block; padding: 0 10px; line-height: 2.4; }
+
+.add, .suggestion, .remove, .ghost, .primary { min-height: 40px; border-radius: var(--radius-pill); font-family: var(--font-ui); font-size: 14px; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.add, .suggestion { padding: 0 14px; border: 1px dashed var(--hairline); background: none; color: var(--ink-soft); }
+.suggestion { min-height: 32px; font-size: 13px; }
+.remove { padding: 0; border: 0; background: none; color: var(--ink-soft); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.add:hover, .suggestion:hover, .ghost:hover { background: var(--highlight-soft); }
+.add:active, .suggestion:active, .ghost:active, .primary:active:not(:disabled) { transform: scale(0.97); }
+.addRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.project { margin-top: 16px; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; align-items: start; }
+.figures figure { margin: 0; font-size: 15px; text-align: center; }
+.figures img { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; object-fit: contain; border: 1px solid var(--hairline); border-radius: 8px; }
+.figures figcaption { margin-top: 8px; }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 140px; padding: 16px; border: 1px dashed var(--hairline); border-radius: 12px; text-align: center; font-family: var(--font-ui); font-size: 14px; color: var(--ink-soft); cursor: pointer; }
+.drop:hover { background: var(--highlight-soft); }
+.drop:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.drop small { font-size: 12px; }
+/* While a picture is processed or saved: the same slow pulse as other loading bars */
+.busy { background: var(--redact); cursor: progress; animation: pulse 1.2s ease-in-out infinite; }
+.uploading { margin: 8px 0 0; font-family: var(--font-ui); font-size: 13px; color: var(--ink-soft); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .busy, .uploading { animation: none; } }
+
+.references { list-style: none; margin: 0 0 12px; padding: 0; font-size: 15px; }
+.references li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-bottom: 8px; }
+
+/* The bottom bar stays in reach while the paper scrolls */
+.foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 0 calc(-1 * clamp(20px, 7vw, 72px)); padding: 12px clamp(16px, 3vw, 24px); border-top: 1px solid var(--hairline); background: var(--panel); border-radius: 0 0 var(--radius-panel) var(--radius-panel); font-family: var(--font-ui); }
+.foot p { flex: 1; min-width: 200px; font-size: 13px; color: var(--ink-soft); }
+.ghost { padding: 0 14px; border: 0; background: none; color: var(--ink-soft); }
+.primary { min-height: 44px; padding: 0 24px; border: 0; background: var(--cobalt); color: #fff; font-weight: 500; }
+.primary:hover:not(:disabled) { background: var(--cobalt-deep); }
+.primary:disabled { opacity: 0.4; cursor: default; }
+.error { color: var(--error); font-family: var(--font-ui); font-size: 13px; }
+.dialog { padding: 24px; }
+.dialog h2 { margin: 0 0 8px; font-family: var(--font-serif); font-weight: 500; font-size: 22px; color: var(--cobalt); }
+.dialog p { font-size: 15px; color: var(--ink-soft); }
+.dialog div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* Read-only paper */
+.view { padding-bottom: 40px; overflow-wrap: anywhere; }
+.view .affiliations { margin-bottom: 24px; }
+.prose { white-space: pre-wrap; }
+.gone { margin: 24px 0; text-align: center; font-size: 14px; color: var(--ink-soft); }
+.link { width: 100%; min-height: 44px; margin-top: 12px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 12px; font: inherit; font-size: 16px; }
+.dialog div { flex-wrap: wrap; }
+/* The @name box in the share dialog */
+.handle { display: block; margin-top: 12px; font-size: 14px; }
+.handle > span { display: flex; align-items: center; margin-top: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 12px; color: var(--ink-soft); }
+/* A long site address is cut short, so there is always room to type the name */
+.prefix { display: flex; min-width: 0; }
+.prefix > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.handle input { flex: 1 0 14ch; width: 14ch; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); }
+.handle > span:focus-within { border-color: var(--cobalt); }
+.dialog .hint { font-size: 13px; overflow-wrap: anywhere; }
+.dialog a { display: inline-flex; align-items: center; text-decoration: none; }
+
+
+@media (max-width: 640px) {
+  .paper { padding-top: 32px; font-size: 16px; }
+  .blank textarea, .blank::after, .inlineBlank { font-size: max(16px, 1em); } /* stops iOS zooming into small blanks */
+  .title { font-size: 26px; }
+}
+/* Occasional actions sit quietly under the paper */
+.extras { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.extras button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* A band of page colour behind the floating nav, so scrolled text never runs through it */
+.navShade { position: fixed; inset: 0 0 auto; z-index: 40; height: 84px; background: linear-gradient(var(--page) 74px, transparent); pointer-events: none; }
+.paper :is([contenteditable], textarea, button, input) { scroll-margin: 140px 0 100px; }
+@media (max-width: 760px) { .navShade { height: 128px; background: linear-gradient(var(--page) 118px, transparent); } }
+
+@media (max-width: 640px) { .foot { position: static; justify-content: center; } .foot p { flex-basis: 100%; text-align: center; } }
+@media (max-width: 760px) { .page { padding-top: 132px; } }
+
+/* Download PDF: only the clean copy is printed. With no page margin the browser has nowhere to print its date and URL,
+   so the margins come from spacer rows that repeat on every page. */
+.printOnly { display: none; }
+.printSheet { width: 100%; border-collapse: collapse; }
+.printSheet td { padding: 0; }
+.printSpace { height: 0; }
+.printMark, .printFoot { display: none; }
+.view .keywords { margin-top: 16px; }
+@media print {
+  @page { margin: 0; }
+  .page { padding: 0; min-height: 0; }
+  .editor, .extras, .navShade, .madeWith { display: none; }
+  .printOnly { display: block; }
+  .printSheet td { padding: 0 0.75in; }
+  .printSpace { height: 0.6in; }
+  tfoot .printSpace { height: 0.75in; }
+  /* The footer sits at the foot of every page, in room kept free by the spacer rows */
+  .printFoot { display: block; position: fixed; left: 0; right: 0; bottom: 0.3in; text-align: center; font-family: var(--font-serif); font-size: 9pt; color: var(--ink-soft); }
+  .printFoot a { color: inherit; text-decoration: none; }
+  /* Where the page itself has margins (see PrintFooter), the spacers only need to keep room for the footer */
+  .printSheet:has([data-margin-boxes]) td { padding: 0; }
+  .printSheet:has([data-margin-boxes]) thead .printSpace { height: 0; }
+  .printSheet:has([data-margin-boxes]) tfoot .printSpace { height: 0.35in; }
+  .printFoot[data-margin-boxes] { bottom: 0; }
+  .printMark { display: flex; justify-content: center; margin-bottom: 12px; color: #000; }
+  .view { max-width: none; border: 0; border-radius: 0; padding: 0; font-size: 12pt; }
+  .view h2, .view h3 { break-after: avoid; }
+  .view .figures { display: block; }
+  .keep, .view figure, .view li { break-inside: avoid; }
+  .view img { max-height: 4in; }
+}
+
+/* The two drafts in "Which draft do you want to keep?", split by a hairline */
+.dialog .version { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.version p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.version button { margin-top: 8px; border: 1px solid var(--hairline); }

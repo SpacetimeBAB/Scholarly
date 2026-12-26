@@ -10,7 +10,7 @@ export type RecommendationCandidate = ResearcherCandidate & { interestProfile: I
 export type Recommendation = ResearcherSummary;
 
 export const MATCH_SCORE_CONFIG = {
-  algorithmVersion: 'pass-5c',
+  algorithmVersion: 'pass-5f',
   interest: 0.55,
   recency: 0.2,
   impact: 0.1,
@@ -56,16 +56,33 @@ export function keywordsForInterest(profile: InterestProfile): string[] {
 
 export const interestKeywords = keywordsForInterest;
 
+// Builds the OpenAlex topic filter. "Or" only works inside one filter (`key:A|B`); repeating the key is rejected.
 export function topicFilterForInterest(profile: InterestProfile): string | null {
-  if (profile.resolvedTopicIds?.length) return profile.resolvedTopicIds.map((id) => `primary_topic.id:${id}`).join('|');
+  if (profile.resolvedTopicIds?.length) return `primary_topic.id:${profile.resolvedTopicIds.join('|')}`;
   if (!profile.presetSlug) return null;
   const hierarchy = PRESET_TOPIC_HIERARCHY[profile.presetSlug];
   if (!hierarchy) return null;
-  const filters = [
-    ...hierarchy.fieldIds.map((id) => `primary_topic.field.id:${id}`),
-    ...hierarchy.subfieldIds.map((id) => `primary_topic.subfield.id:${id}`),
-  ];
-  return filters.join('|');
+  // A preset's subfields sit inside its fields, so the field filter alone already covers them.
+  if (hierarchy.fieldIds.length) return `primary_topic.field.id:${hierarchy.fieldIds.join('|')}`;
+  return `primary_topic.subfield.id:${hierarchy.subfieldIds.join('|')}`;
+}
+
+// Spots the same author listed twice at one university. Returns one key per author; equal keys are merged.
+// Same last name and first initial is not enough: the first names must match, or one must be just an initial.
+// An initial that could belong to two different first names ("W. Wang" beside "Wei" and "Wen") stays on its own.
+// Letters from every alphabet count, so accented and non-Latin names are not mistaken for each other.
+export function authorMergeKeys(authors: Array<{ name: string; institutionId: string }>): string[] {
+  const parsed = authors.map(({ name, institutionId }) => {
+    const parts = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean);
+    const first = parts[0] ?? '';
+    // A single Latin, Greek or Cyrillic letter is an initial; a single Chinese character is a whole name.
+    return { bucket: `${institutionId}:${parts.at(-1) ?? ''}:${first[0] ?? ''}`, first, initialOnly: /^\p{Ll}$/u.test(first) };
+  });
+  const fullNames = new Map<string, Set<string>>();
+  for (const { bucket, first, initialOnly } of parsed) {
+    if (!initialOnly) fullNames.set(bucket, (fullNames.get(bucket) ?? new Set()).add(first));
+  }
+  return parsed.map(({ bucket, first, initialOnly }) => ((fullNames.get(bucket)?.size ?? 0) > 1 ? `${bucket}:${initialOnly ? '' : first}` : bucket));
 }
 
 export function normalizeTopic(value: string): string {

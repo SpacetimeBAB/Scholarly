@@ -1,0 +1,40 @@
+@import "./tokens.css";
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+button, a, input, label { touch-action: manipulation; } /* no double-tap zoom delay */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* The one panel style: a single white surface with a hairline edge (no stacks of bordered cards). */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+}
+.divider { border: 0; border-top: 1px solid var(--hairline); margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* Printing (e.g. a profile PDF) leaves out the floating navigation. */
+@media print { header { display: none !important; } body { background: #fff; } }
+
+/* Keeps a highlighted passage marked while a question about it is typed (global: a CSS module would rename it) */
+::highlight(asking) { background: rgba(48, 82, 214, 0.28); }

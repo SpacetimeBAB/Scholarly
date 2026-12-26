@@ -1,0 +1,56 @@
+.logo { position: fixed; top: 12px; left: 16px; z-index: 10; display: inline-flex; padding: 4px; border-radius: 12px; color: var(--blue); }
+
+/* One solid white card resting on the planet (no glass: that is for the nav and modals). */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(340px, 100%);
+  padding: var(--space-6);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-panel);
+  background: var(--panel);
+  text-align: center;
+}
+
+.switch { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-self: center; padding: 4px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); }
+.mark {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: var(--radius-pill);
+  background: var(--select-tint);
+  transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.mark[data-side='right'] { transform: translateX(100%); }
+.switch button { position: relative; min-height: 40px; padding: 0 20px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink-soft); font-size: 15px; font-weight: 500; cursor: pointer; }
+.switch button[aria-pressed='true'] { color: var(--cobalt); }
+
+.title { margin: 0; color: var(--cobalt); font-family: var(--font-serif); font-size: 24px; font-weight: 500; line-height: 1.1; text-wrap: balance; }
+/* "scholars" stands out from the rest of the line, as in the Home tagline */
+.join { color: var(--cobalt-deep); }
+.scholars { color: var(--cobalt); }
+
+.form { display: flex; flex-direction: column; gap: var(--space-3); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); color: var(--ink-soft); font-size: 13px; text-align: left; }
+.field input { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--cobalt); border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; }
+
+.error { margin: 0; color: var(--error); font-size: 13px; text-align: left; }
+.error:empty { position: absolute; }
+.sent, .note { margin: 0; color: var(--ink-soft); }
+.sent { font-size: 15px; overflow-wrap: anywhere; }
+.note { margin-top: calc(-1 * var(--space-2)); font-size: 12px; }
+
+.primary, .google { min-height: 44px; border-radius: var(--radius-pill); font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color 150ms var(--ease-out), transform 160ms var(--ease-out); }
+.primary { border: 0; background: var(--cobalt); color: var(--panel); }
+.primary:hover:not(:disabled) { background: var(--cobalt-deep); }
+.google { border: 1px solid var(--hairline); background: var(--panel); color: var(--ink); }
+.google:hover:not(:disabled) { background: var(--highlight-soft); }
+.primary:active:not(:disabled), .google:active:not(:disabled) { transform: scale(0.97); }
+.primary:disabled, .google:disabled { opacity: 0.4; cursor: default; }
+
+/* Small text buttons: "Forgot password?" and "Back to log in" */
+.quiet { align-self: center; min-height: 40px; padding: 0 var(--space-2); border: 0; background: none; color: var(--blue); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.forgot { align-self: flex-end; min-height: 32px; margin-top: calc(-1 * var(--space-2)); padding: 0; }

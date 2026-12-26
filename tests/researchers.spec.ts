@@ -1,0 +1,126 @@
+import { test, expect } from '@playwright/test';
+import { MAX_MILES, MIN_MILES, arcPoints, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { settleBatches } from '../src/lib/recommendations/batches';
+import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendations/matching';
+import { openAlexFailureResponse } from '../src/lib/openalex/client';
+import { checkRateLimit } from '../src/lib/rate-limit';
+import type { ResearcherSummary } from '../src/lib/recommendations/types';
+
+const person = (id: string, instId: string): ResearcherSummary => ({
+  id, name: id, institution: { id: instId, name: instId, lat: 1, lng: 2 }, topics: [], matchScore: 1, matchReasons: [], distanceKm: 10, recentWorks: 1, affiliationLastSeenYear: 2025,
+});
+
+test('verifiedRecently accepts the last two years only', () => {
+  const now = new Date('2026-12-20');
+  expect(verifiedRecently(2026, now)).toBe(true);
+  expect(verifiedRecently(2024, now)).toBe(true);
+  expect(verifiedRecently(2023, now)).toBe(false);
+  expect(verifiedRecently(null, now)).toBe(false);
+});
+
+test('initials and miles', () => {
+  expect(initials('Dana Q. Lee')).toBe('DL');
+  expect(initials('Plato')).toBe('P');
+  expect(initials('')).toBe('?');
+  expect(miles(100)).toBe(62);
+  expect(miles(null)).toBeNull();
+});
+
+test('groupByUniversity keeps ranked order inside each pin', () => {
+  const groups = groupByUniversity([person('a', 'u1'), person('b', 'u2'), person('c', 'u1')]);
+  expect(groups.map((g) => g.id)).toEqual(['u1', 'u2']);
+  expect(groups[0].researchers.map((r) => r.id)).toEqual(['a', 'c']);
+});
+
+test('talkingPoints uses real titles, skips duplicates, caps the count', () => {
+  const pubs = ['A', 'a', 'B', 'C', 'D'].map((title, i) => ({ id: String(i), title, year: 2024, venue: null, citedBy: 0 }));
+  expect(talkingPoints(pubs)).toEqual(['A (2024)', 'B (2024)', 'C (2024)']);
+});
+
+test('radius helpers: 20 to 300 miles stays inside the API limit, circle is closed', () => {
+  expect(kmFromMiles(MIN_MILES)).toBe(32);
+  expect(kmFromMiles(MAX_MILES)).toBeLessThanOrEqual(500);
+  const ring = circleRing(26, -80, kmFromMiles(20));
+  expect(ring[0]).toEqual(ring[ring.length - 1]);
+  expect(Math.max(...ring.map(([, lat]) => lat)) - 26).toBeCloseTo(32 / 111.32, 3);
+});
+
+test('touchesArea matches on title or topic tags only, never on part of a word', () => {
+  const paper = { id: 'W1', title: 'Time delay effects', year: 2026, venue: null, citedBy: 0, tags: ['Cosmology and Gravitation Theories'] };
+  expect(touchesArea(paper, 'Cosmology')).toBe(true);
+  expect(touchesArea(paper, 'Genetics')).toBe(false);
+  expect(touchesArea({ ...paper, tags: [], title: 'Start of a study' }, 'Art')).toBe(false);
+});
+
+test('touchesArea does not count a longer word that only starts the same way', () => {
+  const paper = { id: 'W1', title: 'Artificial intelligence in clinics', year: 2026, venue: null, citedBy: 0, tags: ['Neural Networks'] };
+  expect(touchesArea(paper, 'Art')).toBe(false);
+  expect(touchesArea(paper, 'Neural Network')).toBe(true);
+});
+
+test('settleBatches runs a few at a time, keeps what loads and gives up on slow ones', async () => {
+  let running = 0;
+  let most = 0;
+  const results = await settleBatches([1, 2, 3, 4, 5], async (n) => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, n === 4 ? 2_000 : 10));
+    running -= 1;
+    if (n === 2) throw new Error('down');
+    return n;
+  }, 2, 300);
+  expect(most).toBeLessThanOrEqual(3); // the slow one keeps running after it is given up on
+  expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected', 'fulfilled', 'rejected', 'fulfilled']);
+});
+
+test('a weighted rate limit refuses what does not fit without using it up', () => {
+  const key = `test-${Math.random()}`;
+  expect(checkRateLimit(key, 10, 60_000, 8)).toBe(true);
+  expect(checkRateLimit(key, 10, 60_000, 8)).toBe(false);
+  expect(checkRateLimit(key, 10, 60_000, 2)).toBe(true);
+});
+
+test('only records that look like the same person are merged', () => {
+  const same = (...names: string[]) => new Set(authorMergeKeys(names.map((name) => ({ name, institutionId: 'I1' })))).size === 1;
+  expect(same('José Peña', 'Jorge Acuña')).toBe(false);
+  expect(same('王伟', '李娜')).toBe(false);
+  expect(same('Иван Петров', 'Анна Смирнова')).toBe(false);
+  expect(same('Wei Wang', 'Wen Wang')).toBe(false);
+  expect(same('Jürgen Müller', 'J. Muller')).toBe(true);
+  expect(same('Wei Wang', 'W. Wang', 'Wei Q. Wang')).toBe(true);
+  // An initial that fits two people joins neither of them.
+  const [wei, wen, w] = authorMergeKeys(['Wei Wang', 'Wen Wang', 'W. Wang'].map((name) => ({ name, institutionId: 'I1' })));
+  expect(new Set([wei, wen, w]).size).toBe(3);
+});
+
+test('tileWarning ignores a lost tile but reports a map that cannot load', () => {
+  expect(tileWarning(false, 12, 1)).toBe(false); // one tile lost among many
+  expect(tileWarning(false, 0, 1)).toBe(false); // the only tile asked for was lost
+  expect(tileWarning(false, 0, 4)).toBe(true); // nothing arrived
+  expect(tileWarning(true, 0, 0)).toBe(true); // no new requests: keep what we knew
+  expect(tileWarning(true, 3, 0)).toBe(false); // tiles are back
+});
+
+test('several topics are OR-ed inside one OpenAlex filter', () => {
+  expect(topicFilterForInterest({ resolvedTopicIds: ['T1', 'T2'] })).toBe('primary_topic.id:T1|T2');
+  expect(topicFilterForInterest({ presetSlug: 'ai-ml' })).toBe('primary_topic.field.id:17');
+});
+
+test('a busy service, a slow one, a broken search and an outage read differently', () => {
+  const messages = (['rate_limited', 'timeout', 'bad_response', 'upstream_5xx'] as const).map((kind) => openAlexFailureResponse(kind).error);
+  expect(new Set(messages).size).toBe(4);
+});
+
+test('arcPoints starts and ends on the two places and bows north', () => {
+  const from: [number, number] = [-80, 26];
+  for (const to of [[-82, 29], [-78, 25], [-80, 28]] as [number, number][]) {
+    const points = arcPoints(from, to);
+    expect(points[0][0]).toBeCloseTo(from[0]);
+    expect(points[0][1]).toBeCloseTo(from[1]);
+    expect(points[points.length - 1][0]).toBeCloseTo(to[0]);
+    expect(points[points.length - 1][1]).toBeCloseTo(to[1]);
+  }
+  const level = arcPoints(from, [-78, 26]);
+  expect(level[32][1]).toBeGreaterThan(26);
+  // Across the date line it takes the short way
+  expect(Math.max(...arcPoints([179, 0], [-179, 0]).map(([lng]) => lng))).toBeCloseTo(181);
+});

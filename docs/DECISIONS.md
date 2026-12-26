@@ -1,0 +1,89 @@
+# Decisions
+
+Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.md` (checklist) or `SPEC.md` (contract).
+
+## Onboarding (approved)
+- Pick big fields, then subfields (at least one), then an optional "what excites you" note mapped to OpenAlex topics. Keep the copy short. Picking at least one area is required, signed in or not (a typed one counts); only the note can be skipped (Dec 22).
+- The first time, a last step asks "Allow location for recommendations?": use my location, type a ZIP or city, or No thanks (skipped if a place is already known). The note question reads "Anything specific you're interested in?". Onboarding has no log in link; the welcome screen has it. The questions sit on the mist, not the Earth (Dec 24).
+- Behavior (searches, saves, reads, emails) keeps refining the weights. Subfields fill the "Researching: ▾" menu, with one active area.
+- The note is personal data (users may be minors): local or own-account only, and the Privacy page must say so.
+- Mockup: https://claude.ai/artifact/BKMMtU7psA5GTokSCrXSUr
+- Opens on any app page while no area is picked, including for people who skipped before. Home, About, login and share links stay open. After finishing, a signed-in student is invited to start their profile; "Not now" closes it (Dec 22).
+- Before the first pick, signed-out students see "Step into research" with two cards: "New here?" / "Jump right in. No account needed." / "Get started", and "Already have an account?" / "Pick up where you left off." / "Log in" (approved Dec 24). The copy must not suggest that an account, or writing a paper, is needed to get in, or that only looking is possible without one.
+
+## Home progress
+- Progress follows the account to other devices (decided Dec 22).
+- Words come from the most used field, starting with the onboarding pick.
+- No word shows more than twice (48 at most). Nothing deciphers around the headline and button, and each word keeps a bar of space to each side and a row above and below. Small screens fit fewer words.
+- The first time the founder's message unlocks (still 40 points and 60 days), the words gather where it appears (second column; bottom of the headline column on phones, or above the headline when the phone is too short to fit it under the button), then return; the message stays. Reduced motion: it just appears.
+- Deciphered words are bold ink. Newly unlocked ones sharpen out of their bar with a short highlight on the next visit to Home (no motion for reduced-motion users). Hover, keyboard focus or tap says what unlocked a word. Nothing extra is stored on the account for this (decided Dec 22).
+- Points (starting values, easy to change): sign in 6, publish 8, copied email draft 8 (up to 3), paper read 3, profile opened 2 (up to 10), search 1 (up to 10 research areas). The page is fully readable at 40. The same thing done twice counts once.
+
+## "Anything on your mind?" and AI
+- The Dashboard box is a real paper search by meaning, not an AI chat (Dec 22). Searching does not use any daily AI count.
+- AI comes later as explanations of papers, with the 5 a day limit: on the Papers screen, including explaining text the student highlights (Dec 22). The provider is Claude Haiku 5.5, built but not switched on (Dec 23: "lets not connect it yet").
+- Bring-your-own keys stay in the browser only, with a visible disclaimer. "Scholarly will never charge." The key box is off screen until AI exists.
+- Results show 3 first, then "Show more", and paper links stay inside Scholarly (Dec 22).
+- No hidden fallbacks (Dec 22): when OpenAlex is busy the student chooses to try again (countdown) or match words (less accurate). Neither runs until picked. Word results say so and are not cached; a search that returns nothing because of a refusal or failure doesn't count toward the daily limit.
+- Search guards (starting values, easy to change): 30 new questions a day per account (15 signed out), answers cached in server memory for a day, preprints and retracted papers left out. Questions are not stored.
+
+## Email
+- In-app composer: send through the student's own Gmail sign-in, or keep a local draft. The student types the recipient address.
+- Gmail send scope is believed "sensitive", not "restricted": confirm against Google's scope table before launch.
+
+## Login (wireframe: `Scholarly 2.pdf`)
+- Centered white card over a swaying Earth globe with paper icons flying off; Log in / Sign up toggle; "Join a web of scholars"; email and password; Google sign-in; Cloudflare Turnstile.
+- Google OAuth verification is in progress on his side; Turnstile comes later. Show an honest "not configured" state until keys exist.
+- "Forgot password?" was added beyond the wireframe (coordinator's call, Dec 22): a quiet link in Log in, easy to remove.
+- Email links (confirm, reset) use Supabase's implicit flow so they open in any browser; `/auth/finish` completes them. Google stays PKCE. Supabase's allowed redirect URLs must cover `<site>/auth/callback`. A link this browser didn't ask for shows the email and asks before signing in; the new-password screen only opens within an hour of an email-link sign-in.
+- `PaperLaunch` in `src/ui/earth/` is the shared "send a paper into space" animation.
+- Login is only needed for AI, sync and personalization. Wait for his profile wireframe before building user profiles.
+
+## Motion (his picks, Dec 23)
+- Home: "students" turns into "scholars" in the tagline. Login: "scholars" softly appears in "Join a web of scholars". Each plays once per visit; reduced motion shows the finished word. Newly earned Home words and the founder's note wait for the Home one.
+- Home loads like someone reading it (Dec 24): left to right by column (top to bottom on phones) in about a second, with the title, tagline and button settling from 5% large. The tagline's word turns only after the title is visible. Once per visit.
+- While Home reads in, the pill nav is hidden, then drops in from the top (Dec 24). With no loading animation, or when it was already on screen (arriving from About or Research), it just stays.
+- Researchers map: a line arcs from the student's area to the chosen researcher's university, ending in a ring. Choosing a researcher frames both ends (instead of zooming to the university alone). All pins stay blue.
+- Not wanted: a colour per field, highlighted Home words, a shelf of read papers.
+
+## Student profile
+- The profile is a preprint the student fills in: "Aspiring [field] Researcher: [name] researches [goal]", education, abstract and keywords, skills/tools/projects, figures, references (classes and reading). Button: Publish, with the paper flying off the Earth.
+- Each account on a browser has its own paper. A paper written signed out moves into an account only after the student says it's theirs (coordinator's call, Dec 22; not yet confirmed by Jeremías).
+- Private by default. The student can download it, or create a share link to send to professors or post (LinkedIn). Professor accounts that see student profiles come later; do not build them yet.
+- Share link safeguards (minors): off until created, `/p/` links are unguessable, can be turned off (deletes the server copy), not indexed, and publishing is blocked while the paper holds an email address or phone number.
+- Personal links (Dec 24, his pick): `/@name`, chosen by the student, with a suggestion like `JeremiasB4821` filled in. Guessable, so the student is told that and not to use a birthday; it opens only while sharing is on. A used name is never given to anyone else; changing it (once every 30 days) stops the old `/@name` link. `/p/` links already sent keep working.
+
+## Saving to the account
+- A signed-in student's research areas, note and profile draft (with pictures) are saved to their account (`student_saves`, owner-only), and still kept in the browser (Dec 22, he approved the table).
+- The coarse location (5-character geohash and place name) is also saved to the account when picked, and "Change" removes it (Dec 22).
+- Email drafts to researchers are saved the same way: one per researcher, message text only (no address is ever typed or stored), deletable with Undo. Signed out they stay in the browser and are offered at sign-in ("Are these email drafts yours?"). The newest edit of a draft wins (coordinator's call, Dec 22, he left the choice to us).
+- The composer shows a spinner, then a checkmark, at its bottom right. It saves to the account after 3 seconds without typing (at once on close, tab hide or sign out), and says "Saved" only once the account has it (his request, Dec 22).
+- The daily AI count and any AI key stay in the browser only, one copy per account.
+- The profile page is for signed-in students; signed-out visitors log in and come back. Share links stay public. Signed-out visitors can pick areas but get no profile invite (Dec 22).
+- Signed-out areas move into an account that has none saved yet. A signed-out paper still asks "Is this paper yours?".
+- Two different drafts: ask which to keep and back up the other on the device (coordinator's call, Dec 22; not yet confirmed by Jeremías). Areas changed in two places are combined.
+
+## Researchers and Papers
+- "Still at university": affiliation seen on a paper in the last 2 years, shown as a "verified recently" badge.
+- Photos only where reuse rights are clear (for example Wikimedia Commons, with attribution), otherwise initials.
+- Papers: in-app reader for open-access PDFs; paywalled papers show the abstract and a link. Sources for paywalled papers are a later discussion, including the legal risk. Do not start it.
+
+## Papers reader
+- Shelves are a YouTube-like grid of page previews made from each paper's real title and abstract (his ask, Dec 23). The Dashboard keeps three recommended reads and "See all in Papers".
+- After trying it (his feedback, Dec 23): Papers has a Recommended / Foundational switch; recommendations follow interests, papers read, notes and profile keywords; a card says why only when there is something specific. The reader opens with notes beside it on desktop, a wider page on a tinted desk, zoom and full screen.
+- Second round (his feedback, Dec 23): the Papers panel is full width with centred contents. A cover grows into the reader and Back shrinks it into the cover (`src/ui/morph.ts`, 320ms, fade only with reduced motion). Zoom is a magnifying glass bottom left; full screen is an icon beside the title. The notes panel grows out of its button. Highlighting shows a "Questions?" field to type into.
+- PDFs are not stored: the server passes each one through to the browser, which may keep a temporary copy for a day. Some repositories refuse the server (PhilSci-Archive sends a "Request Rejected" page); the reader links out instead and does not pretend to be a browser.
+- PDFs come only from the listed hosts in `src/lib/papers/reader.ts`; add a repository there when a real one is missing.
+- pdfjs-dist is the one new dependency: the browser's own PDF viewer can't report highlighted text.
+- Notes are saved like email drafts (this device, or the account when signed in).
+- AI (his picks, Dec 23): Claude Haiku 5.5; summaries are saved by paper ID and shared by every student; follow-up questions reuse Claude's prompt cache; a student's own key stays an option. It stays off until `ANTHROPIC_API_KEY` is set on the server.
+- Only Scholarly's own server saves a shared summary, from text it fetched itself, never from a browser or a student's key. Saving needs migration `202612240001` and `SUPABASE_SERVICE_ROLE_KEY`. A summary made from the abstract only because the full copy failed to download is not saved.
+- With their own key, the browser talks to Anthropic directly; the key is never sent to Scholarly. A saved summary doesn't count against the 5 a day.
+- Starting values, easy to change: the cache lasts 5 minutes after the last question; about 250,000 characters of a paper are read; the server also counts the 5 a day, in memory, so a restart resets it.
+- Starting values, easy to change: a paper counts as read after 30 seconds on screen; a highlighted phrase of up to 4 words that gets explained can appear on Home.
+- Sci-Hub is not built in (recommended to him Dec 23; he has not replied yet).
+
+## Assets and scope
+- Logo (Dec 23): the Map Arc mark alone, with no wordmark. White on blue for the favicon and app icons, black and white in exported profiles.
+- About uses `public/images/Jeremias-Branger.png`; story text is a placeholder until he writes it.
+- Out of scope: professor accounts ("scientist LinkedIn").

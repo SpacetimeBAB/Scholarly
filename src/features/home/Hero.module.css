@@ -1,0 +1,116 @@
+/* Home: one continuous 4-column redacted paper filling the viewport. */
+.page { position: relative; height: 100dvh; min-height: 520px; overflow: hidden; background: var(--panel); }
+.paper { height: 100%; box-sizing: border-box; padding: 76px 28px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(20px, 2.6vw, 36px); overflow: hidden; grid-auto-rows: max-content; align-content: start; }
+.column { min-width: 0; overflow: hidden; }
+/* Desktop: the headline column is a flex stack so the headline sits at a fixed share of the screen height (about 45%) whatever the screen size */
+.above { display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.above > :last-child { margin-bottom: 12px; }
+/* This text hangs from the bottom, so painting it half-loaded would make it jump as the rest arrives.
+   It is drawn only once the headline after it is there, which means it is complete. */
+.above:not(:has(~ *)) { visibility: hidden; }
+@media (min-width: 901px) {
+  .paper { grid-template-rows: minmax(0, 1fr); }
+  .heroColumn { display: flex; flex-direction: column; height: 100%; }
+  .above { flex: 0 0 calc(45% - 83px); }
+}
+
+/* A paragraph is a wrapping row of inline pieces: bars, words, and (in column 3) the headline */
+.paragraph { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 8px; margin: 0 0 26px; }
+.heading { margin-bottom: 26px; }
+.faint { opacity: 0.45; }
+.bar { flex: none; height: 7px; border-radius: 2px; background: var(--redact); }
+/* A deciphered word: bold ink so it stands out from the grey bars. It takes a bar's height, so rows never move apart. */
+.word { position: relative; flex: none; margin: -3.5px 0; padding: 0; border: 0; border-radius: 3px; background: transparent; font: 600 12px/14px var(--font-ui); color: var(--ink); cursor: help; }
+.word::after { content: ''; position: absolute; inset: -6px -4px; } /* easier to tap */
+
+/* Newly unlocked: the bar fades away as the word sharpens, glows briefly, then settles */
+.fresh { animation: sharpen 900ms var(--ease-out) both; }
+.fresh::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 7px; margin-top: -3.5px; border-radius: 2px; background: var(--redact); opacity: 0; pointer-events: none; animation: unbar 900ms var(--ease-out) both; animation-delay: inherit; }
+@keyframes sharpen {
+  0% { color: transparent; text-shadow: 0 0 6px var(--ink); background-color: transparent; box-shadow: 0 0 0 3px transparent; }
+  45% { color: var(--blue); text-shadow: 0 0 0 transparent; background-color: var(--highlight-soft); box-shadow: 0 0 0 3px var(--highlight-soft); }
+  70% { color: var(--blue); background-color: var(--highlight-soft); box-shadow: 0 0 0 3px var(--highlight-soft); }
+  100% { color: var(--ink); text-shadow: 0 0 0 transparent; background-color: transparent; box-shadow: 0 0 0 3px transparent; }
+}
+@keyframes unbar { 0% { opacity: 1; } 35%, 100% { opacity: 0; } }
+
+/* The note saying what unlocked a word */
+.popup { position: fixed; z-index: 20; width: max-content; max-width: min(260px, calc(100vw - 16px)); margin: 0; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 20px rgba(20, 20, 20, 0.08); font-size: 12px; line-height: 1.4; color: var(--ink); translate: -50% -100%; transform-origin: bottom center; pointer-events: none; transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
+@starting-style { .popup { opacity: 0; transform: scale(0.97); } }
+
+/* Less motion: new words are simply there (the site-wide rule already stills everything else) */
+@media (prefers-reduced-motion: reduce) {
+  .fresh { animation: none; }
+  .fresh::before { display: none; }
+}
+
+.equation { margin: 0 0 26px; text-align: center; font-family: var(--font-serif); font-size: 15px; color: #8e909a; font-style: italic; }
+
+/* The deciphered headline sits inside the paragraph, a little taller than the bar rows */
+.title { flex: none; margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: clamp(34px, 2.9vw, 44px); line-height: 1.05; color: var(--cobalt); }
+.tagline { flex: 0 1 auto; min-width: 0; margin: 0; font-family: var(--font-ui); font-size: clamp(15px, 1.25vw, 19px); line-height: 1.2; color: var(--cobalt-deep); }
+.newLine { flex: 0 0 100%; height: 0; margin: -12px 0 0; }
+.accent { color: var(--cobalt); }
+.cta { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--radius-pill); background: var(--cobalt); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.cta:hover { background: var(--cobalt-deep); }
+.cta:active { transform: scale(0.97); }
+.founder { position: absolute; z-index: 5; margin: 0; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); font-size: 14px; line-height: 1.5; color: var(--ink); visibility: hidden; opacity: 0; transform: scale(0.97); }
+.founderShown { visibility: visible; opacity: 1; transform: none; transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); }
+.founder em { display: block; margin-top: 4px; font-style: normal; color: var(--ink-soft); }
+
+@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+
+/* Tablet: two columns, headline column first */
+@media (max-width: 900px) {
+  .paper { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 20px; }
+  /* Two columns: the headline column plus the first column, both full height so the headline keeps its 45% anchor */
+  .paper { grid-template-rows: minmax(0, 1fr); }
+  .heroColumn { order: -1; display: flex; flex-direction: column; height: 100%; }
+  .above { flex: 0 0 calc(45% - 83px); }
+  .column:nth-child(2), .column:nth-child(4) { display: none; }
+}
+/* Phone: one column with the headline paragraph near the top */
+@media (max-width: 560px) {
+  .paper { grid-template-columns: minmax(0, 1fr); padding: 68px 16px 0; }
+  .column:nth-child(1) { display: none; }
+  .title { font-size: 40px; }
+  .tagline { font-size: 19px; }
+}
+
+/* First visit: the paper reads itself in, column by column, each from top to bottom, in about a second.
+   A soft, slightly slanted edge sweeps down each column; the title, tagline and button settle as it reaches them. */
+.reading { --sweep: 450ms; --title-at: 600ms; --intro-wait: 650ms; --button-at: 750ms; }
+.reading .column {
+  -webkit-mask: linear-gradient(174deg, #000 40%, transparent 60%) no-repeat 0 0 / 100% 250%;
+  mask: linear-gradient(174deg, #000 40%, transparent 60%) no-repeat 0 0 / 100% 250%;
+  animation: read var(--sweep) linear var(--start, 0ms) both;
+}
+.reading .column:nth-child(2) { --start: 200ms; }
+.reading .column:nth-child(3) { --start: 400ms; }
+.reading .column:nth-child(4) { --start: 600ms; }
+/* Slightly large as they appear, then down to size. Uses scale, so nothing around them moves. */
+.reading .title, .reading .tagline, .reading .cta { animation: settle 320ms var(--ease-out) var(--title-at) both; }
+.reading .tagline { transform-origin: left center; animation-delay: var(--intro-wait); }
+.reading .cta { animation-delay: var(--button-at); }
+/* The founder's note, if already there, arrives with the page */
+.reading .founderShown { animation: reveal 300ms var(--ease-out) var(--intro-wait) both; }
+
+@keyframes read { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes settle { from { scale: 1.05; } to { scale: 1; } }
+
+/* Tablet: the headline column is on the left, so it reads first */
+@media (max-width: 900px) {
+  .reading { --sweep: 550ms; --title-at: 250ms; --intro-wait: 300ms; --button-at: 400ms; }
+  .reading .column:nth-child(3) { --start: 0ms; }
+  .reading .column:nth-child(1) { --start: 450ms; }
+}
+/* Phone: one column, top to bottom */
+@media (max-width: 560px) {
+  .reading { --sweep: 1000ms; --title-at: 450ms; --intro-wait: 500ms; --button-at: 600ms; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading { --intro-wait: 0ms; }
+  .reading .column { -webkit-mask: none; mask: none; animation: none; }
+  .reading .title, .reading .tagline, .reading .cta, .reading .founderShown { animation: none; }
+}

@@ -2,7 +2,13 @@
 import type { Work } from './mapper';
 
 // Only these hosts are proxied into the in-site reader (open-access repositories). Anything else stays abstract-only.
-export const READER_PDF_HOSTS = ['arxiv.org', 'www.arxiv.org', 'export.arxiv.org', 'www.biorxiv.org', 'www.medrxiv.org', 'europepmc.org', 'www.ncbi.nlm.nih.gov', 'pmc.ncbi.nlm.nih.gov'];
+export const READER_PDF_HOSTS = [
+  'arxiv.org', 'www.arxiv.org', 'export.arxiv.org', 'www.biorxiv.org', 'www.medrxiv.org',
+  'europepmc.org', 'www.ncbi.nlm.nih.gov', 'pmc.ncbi.nlm.nih.gov',
+  'journals.plos.org', 'www.frontiersin.org', 'peerj.com', 'elifesciences.org', 'zenodo.org', 'hal.science', 'escholarship.org', 'quantum-journal.org',
+  // University and research-lab repositories
+  'philsci-archive.pitt.edu', 'philarchive.org', 'ora.ox.ac.uk', 'eprints.gla.ac.uk', 'www.repository.cam.ac.uk', 'discovery.ucl.ac.uk', 'dspace.mit.edu', 'www.osti.gov', 'ir.cwi.nl',
+];
 export const READER_MAX_BYTES = 30 * 1024 * 1024;
 
 export function isReaderHost(url: string): boolean {
@@ -27,15 +33,18 @@ export function toArxivPdf(url: string): string {
   return url;
 }
 
-// Picks the first open-access PDF link on an allowed host, or null (then the reader shows the abstract only).
-export function pickReadablePdf(work: Pick<Work, 'locations' | 'open_access' | 'doi'>): string | null {
-  const candidates = [
-    ...(work.locations ?? []).flatMap((location) => [location.pdf_url, location.landing_page_url]),
-    work.open_access?.oa_url,
-  ].filter((value): value is string => Boolean(value));
-  for (const candidate of candidates) {
-    const pdf = toArxivPdf(candidate);
-    if (isReaderHost(pdf)) return pdf;
-  }
-  return null;
+type Locations = Pick<Work, 'locations' | 'open_access' | 'doi'>;
+
+// Every open-access PDF link on an allowed host, best first: arXiv (most reliable), other direct PDFs, then pages that may be PDFs.
+export function readablePdfs(work: Locations): string[] {
+  const direct = (work.locations ?? []).map((location) => location.pdf_url);
+  const pages = [...(work.locations ?? []).map((location) => location.landing_page_url), work.open_access?.oa_url];
+  const usable = (list: Array<string | null | undefined>) => list.filter((value): value is string => Boolean(value)).map(toArxivPdf).filter(isReaderHost);
+  const arxiv = usable([...direct, ...pages]).filter((url) => new URL(url).hostname.endsWith('arxiv.org'));
+  return [...new Set([...arxiv, ...usable(direct), ...usable(pages)])];
+}
+
+// The first of those links, or null (then the reader shows the abstract only).
+export function pickReadablePdf(work: Locations): string | null {
+  return readablePdfs(work)[0] ?? null;
 }

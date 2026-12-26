@@ -168,6 +168,34 @@ type RecentSearch = {
   Relationships: [];
 };
 
+type StudentProfile = {
+  Row: { user_id: string; share_token: string; content: Json; updated_at: string };
+  Insert: { user_id: string; share_token: string; content: Json; updated_at?: string };
+  Update: { user_id?: string; share_token?: string; content?: Json; updated_at?: string };
+  Relationships: [];
+};
+
+type ProfileHandle = {
+  Row: { handle: string; display: string; user_id: string | null; is_current: boolean; claimed_at: string };
+  Insert: never; // written only by claim_profile_handle
+  Update: never;
+  Relationships: [];
+};
+
+type StudentSave = {
+  Row: { user_id: string; kind: 'research' | 'paper'; content: Json; updated_at: string };
+  Insert: { user_id: string; kind: 'research' | 'paper'; content: Json; updated_at?: string };
+  Update: { user_id?: string; kind?: 'research' | 'paper'; content?: Json; updated_at?: string };
+  Relationships: [];
+};
+
+type ProgressEventRow = {
+  Row: { user_id: string; event: string; item: string; field: string; created_at: string };
+  Insert: { user_id: string; event: string; item: string; field: string; created_at?: string };
+  Update: { user_id?: string; event?: string; item?: string; field?: string; created_at?: string };
+  Relationships: [];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -177,9 +205,17 @@ export type Database = {
       saved_papers: SavedPaper;
       saved_researchers: SavedResearcher;
       recent_searches: RecentSearch;
+      student_profiles: StudentProfile;
+      student_saves: StudentSave;
+      profile_handles: ProfileHandle;
+      progress_events: ProgressEventRow;
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      get_shared_profile: { Args: { p_token: string }; Returns: Json };
+      get_shared_profile_by_handle: { Args: { p_handle: string }; Returns: Json };
+      claim_profile_handle: { Args: { p_handle: string }; Returns: string };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

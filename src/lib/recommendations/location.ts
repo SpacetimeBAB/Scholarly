@@ -1,54 +1,31 @@
 import zcta from '../../../data/zcta.json';
-import { encodeGeohash } from './geohash';
 
 export type ResolvedLocation = {
   latitude: number;
   longitude: number;
   geohash: string;
   label: string;
-  source: 'zip' | 'city' | 'place';
+  source: 'city' | 'place';
 };
 
-type ZipRecord = { latitude: number; longitude: number };
+type Coordinates = { latitude: number; longitude: number };
 
-const zipStateRanges: Array<[number, number, string]> = [
-  [100, 199, 'NY'], [200, 205, 'DC'], [206, 219, 'MD'], [220, 246, 'VA'],
-  [247, 268, 'WV'], [270, 289, 'NC'], [290, 299, 'SC'], [300, 319, 'GA'],
-  [320, 349, 'FL'], [350, 369, 'AL'], [370, 385, 'TN'], [386, 397, 'MS'],
-  [398, 499, 'KY'], [500, 528, 'IA'], [530, 549, 'WI'], [550, 567, 'MN'],
-  [570, 577, 'SD'], [580, 588, 'ND'], [590, 599, 'MT'], [600, 629, 'IL'],
-  [630, 658, 'MO'], [660, 679, 'KS'], [680, 693, 'NE'], [700, 714, 'LA'],
-  [716, 729, 'AR'], [730, 749, 'OK'], [750, 799, 'TX'], [800, 816, 'CO'],
-  [820, 831, 'WY'], [832, 838, 'ID'], [840, 847, 'UT'], [850, 865, 'AZ'],
-  [870, 884, 'NM'], [885, 898, 'NV'], [900, 961, 'CA'], [970, 979, 'OR'],
-  [980, 994, 'WA'], [995, 999, 'AK'],
-];
+// ZIP -> centroid lookup, built once and reused across requests
+let zipRecords: Map<string, Coordinates> | null = null;
 
-function stateForZip(zip: string): string {
-  const prefix = Number(zip.slice(0, 3));
-  return zipStateRanges.find(([start, end]) => prefix >= start && prefix <= end)?.[2] ?? 'US';
-}
-
-async function loadZipRecords(): Promise<Map<string, ZipRecord>> {
-  return new Map((zcta as Array<{ zip: string; latitude: number; longitude: number }>).map((record) => [
+function loadZipRecords(): Map<string, Coordinates> {
+  zipRecords ??= new Map((zcta as Array<{ zip: string } & Coordinates>).map((record) => [
     record.zip,
     { latitude: record.latitude, longitude: record.longitude },
   ]));
+  return zipRecords;
 }
 
 export function isZipCode(value: string): boolean {
   return /^\d{5}(-\d{4})?$/.test(value.trim());
 }
 
-export async function resolveZip(value: string): Promise<ResolvedLocation | null> {
-  const normalized = value.trim().slice(0, 5);
-  const record = (await loadZipRecords()).get(normalized);
-  if (!record) return null;
-
-  return {
-    ...record,
-    geohash: encodeGeohash(record.latitude, record.longitude, 5),
-    label: `${normalized}, ${stateForZip(normalized)}`,
-    source: 'zip',
-  };
+// Finds the center of a ZIP code
+export function resolveZip(value: string): Coordinates | null {
+  return loadZipRecords().get(value.trim().slice(0, 5)) ?? null;
 }

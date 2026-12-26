@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { fetchOpenAlex } from '../../../../../lib/openalex/client';
-import { normalizeWorkId, type Work } from '../../../../../lib/papers/mapper';
-import { isReaderHost, pickReadablePdf, READER_MAX_BYTES } from '../../../../../lib/papers/reader';
+import { normalizeWorkId, WORK_SELECT, type Work } from '../../../../../lib/papers/mapper';
+import { readablePdfs, READER_MAX_BYTES } from '../../../../../lib/papers/reader';
+import { fetchPdf, limitBytes } from '../../../../../lib/papers/fetchPdf';
 import { requireApiAccess } from '../../../../../lib/api/guard';
 
 export const maxDuration = 30;
@@ -13,37 +14,38 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (auth.response) return auth.response;
   const id = normalizeWorkId((await context.params).id);
   if (!id) return NextResponse.json({ error: 'Paper id is invalid.' }, { status: 400 });
-  let pdfUrl: string | null;
+  let candidates: string[];
   try {
-    const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: 'id,locations,open_access,doi' }, { next: { revalidate: 86400 } });
-    pdfUrl = pickReadablePdf(await response.json() as Work);
+    const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: WORK_SELECT }, { next: { revalidate: 86400 } });
+    candidates = readablePdfs(await response.json() as Work).slice(0, 4);
   } catch {
     return NextResponse.json({ error: 'Paper details are temporarily unavailable.' }, { status: 502 });
   }
-  if (!pdfUrl) return NextResponse.json({ error: 'No open-access PDF is available for this paper.' }, { status: 404 });
+  if (!candidates.length) return NextResponse.json({ error: 'No open-access PDF is available for this paper.' }, { status: 404 });
 
+  // Tries each copy in turn (a repository may answer with a web page instead of the file)
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
-    // redirect: 'manual' so a redirect cannot send us to a host outside the allowlist.
-    let upstream = await fetch(pdfUrl, { redirect: 'manual', signal: controller.signal, headers: { Accept: 'application/pdf' } });
-    for (let hops = 0; upstream.status >= 300 && upstream.status < 400 && hops < 3; hops += 1) {
-      const location = upstream.headers.get('location');
-      const next = location ? new URL(location, pdfUrl).toString() : '';
-      if (!isReaderHost(next)) return NextResponse.json({ error: 'The PDF is hosted somewhere Scholarly cannot show.' }, { status: 502 });
-      upstream = await fetch(next, { redirect: 'manual', signal: controller.signal, headers: { Accept: 'application/pdf' } });
+    let failure = { error: 'The site holding this copy wouldn’t send it to Scholarly. You can still open it there.', status: 502 };
+    for (const url of candidates) {
+      try {
+        const upstream = await fetchPdf(url, controller.signal);
+        if (!upstream) continue;
+        if (Number(upstream.headers.get('content-length') ?? 0) > READER_MAX_BYTES) {
+          await upstream.body!.cancel();
+          failure = { error: 'This PDF is too large to show here.', status: 413 };
+          continue;
+        }
+        return new Response(upstream.body!.pipeThrough(limitBytes(READER_MAX_BYTES)), {
+          headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' },
+        });
+      } catch (error) {
+        console.warn(`PDF fetch failed: ${new URL(url).hostname} ${error instanceof Error ? String(error.cause ?? error.message) : ''}`);
+        if (controller.signal.aborted) return NextResponse.json({ error: 'The PDF host did not respond in time.' }, { status: 504 });
+      }
     }
-    const type = upstream.headers.get('content-type') ?? '';
-    if (!upstream.ok || !type.includes('application/pdf') || !upstream.body) {
-      return NextResponse.json({ error: 'The PDF could not be loaded from its host.' }, { status: 502 });
-    }
-    const length = Number(upstream.headers.get('content-length') ?? 0);
-    if (length > READER_MAX_BYTES) return NextResponse.json({ error: 'This PDF is too large to show here.' }, { status: 413 });
-    return new Response(upstream.body, {
-      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'inline', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' },
-    });
-  } catch {
-    return NextResponse.json({ error: 'The PDF host did not respond in time.' }, { status: 504 });
+    return NextResponse.json({ error: failure.error }, { status: failure.status });
   } finally {
     clearTimeout(timeout);
   }

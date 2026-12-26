@@ -1,20 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
-import { interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
+import { authorMergeKeys, interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
 import type { ResolvedLocation } from '../../../lib/recommendations/location';
 import { resolvePlaceId } from '../../../lib/places';
 import { nearestPlaceLabel } from '../../../lib/places';
-import { debugEnabled, fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
+import { debugEnabled, fetchOpenAlex, openAlexFailureResponse, OpenAlexError, type OpenAlexFailureKind } from '../../../lib/openalex/client';
 import { isAllowedOrigin, isValidGeohash, requireApiAccess, requireApiUser } from '../../../lib/api/guard';
+import { checkRateLimit } from '../../../lib/rate-limit';
+import { settleBatches } from '../../../lib/recommendations/batches';
 import { createRequestTiming } from '../../../lib/api/timing';
 
 export const maxDuration = 30;
 
 const MAX_RADIUS_KM = 500;
-const MAX_INSTITUTIONS = 50;
+const MAX_INSTITUTIONS = 50; // one search batch
+const MAX_BATCHES = 8; // with coverAll: up to 400 institutions, enough for the densest 300-mile circle
+const BATCH_CONCURRENCY = 4; // more at once trips OpenAlex's per-second limit
+const BATCH_BUDGET_MS = 24_000; // answer with what has loaded before maxDuration cuts the request off
+const WIDE_BATCHES_PER_MINUTE = 60; // per student or signed-out IP
 const MAX_AUTHORS = 100;
 const MAX_AUTHORS_PER_WORK = 30;
 
@@ -68,6 +74,7 @@ class AuthorBatchError extends Error {}
 let openAlexCallCount = 0;
 let topicResolutionCallCount = 0;
 
+// Picks which nearby institution an author belongs to
 function institutionForAuthor(
   institutions: Array<{ id?: string; display_name?: string }>,
   selected: Map<string, IndexedInstitution>,
@@ -78,11 +85,7 @@ function institutionForAuthor(
     .sort((first, second) => second.works_count - first.works_count)[0] ?? null;
 }
 
-function authorNameKey(name: string, institutionId: string): string {
-  const parts = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  return `${institutionId}:${parts.at(-1) ?? ''}:${parts[0]?.[0] ?? ''}`;
-}
-
+// Fetches recent works from the nearby institutions (two pages of 100, asked for together)
 async function fetchWorks(
   query: string,
   selectedInstitutions: IndexedInstitution[],
@@ -96,7 +99,6 @@ async function fetchWorks(
     `from_publication_date:${currentYear - 5}-01-01`,
   ];
   if (topicFilter) filterParts.push(topicFilter);
-  const works: OpenAlexWork[] = [];
   const getPage = async (page: number) => {
     const worksResponse = await fetchOpenAlex('works', 'works', {
       ...(topicFilter ? {} : { search: query }),
@@ -109,12 +111,12 @@ async function fetchWorks(
     const worksPayload = await worksResponse.json() as { results?: OpenAlexWork[] };
     return worksPayload.results ?? [];
   };
-  const firstPage = await getPage(1);
-  works.push(...firstPage);
-  if (firstPage.length === 100) works.push(...await getPage(2));
-  return { results: works };
+  // Both at once saves a round trip; page 2 is just empty when page 1 already held everything.
+  const pages = await Promise.all([getPage(1), getPage(2)]);
+  return { results: pages.flat() };
 }
 
+// Builds researcher candidates from works, then checks each one's current affiliation
 async function deriveRecommendations(
   query: string,
   selectedInstitutions: IndexedInstitution[],
@@ -188,8 +190,10 @@ async function deriveRecommendations(
     interestHits: number;
     sourceWorks: number;
   }>();
-  for (const input of rawAuthorInputs.values()) {
-    const key = authorNameKey(input.authorName, input.institution.id);
+  const inputs = [...rawAuthorInputs.values()];
+  const mergeKeys = authorMergeKeys(inputs.map((input) => ({ name: input.authorName, institutionId: input.institution.id })));
+  for (const [index, input] of inputs.entries()) {
+    const key = mergeKeys[index];
     const existing = authorInputs.get(key);
     if (existing) {
       existing.authorIds.push(...input.authorIds);
@@ -298,11 +302,13 @@ async function deriveRecommendations(
     authorBatchSucceeded,
     openAlexCalls: openAlexCallCount - callsBefore,
     afterFilters: candidates.size,
-    payloadBytes: Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
+    // Only the local debug report reads this; measuring it means re-serialising megabytes.
+    payloadBytes: process.env.NODE_ENV === 'production' ? 0 : Buffer.byteLength(JSON.stringify(worksPayload), 'utf8'),
     resolvedTopics: [],
   };
 }
 
+// Turns a typed topic into OpenAlex topic ids (cached for a week)
 async function resolveTopics(topic: string): Promise<ResolvedTopic[]> {
   const normalized = normalizeTopic(topic);
   if (!normalized) return [];
@@ -326,6 +332,7 @@ async function resolveTopics(topic: string): Promise<ResolvedTopic[]> {
   return cached();
 }
 
+// Caches candidates for a day and shares one in-flight request between callers
 function getDerivedRecommendations(
   query: string,
   selectedInstitutions: IndexedInstitution[],
@@ -345,12 +352,19 @@ function getDerivedRecommendations(
   return promise;
 }
 
+// Answers a search that got nothing back from OpenAlex
+function failedSearch(kind: OpenAlexFailureKind | null) {
+  const { error, status } = openAlexFailureResponse(kind);
+  return NextResponse.json({ error }, { status, ...(kind === 'rate_limited' ? { headers: { 'Retry-After': '60' } } : {}) });
+}
+
+// Fetches Researcher data: location -> nearby institutions -> ranked researchers
 export async function POST(request: NextRequest) {
   const timing = createRequestTiming('recommendations');
   const auth = await requireApiAccess('recommendations');
   timing.mark('auth');
   if (auth.response) return auth.response;
-  const { supabase, user } = auth;
+  const { supabase, user, caller } = auth;
   if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403 });
   let body: {
     geohash?: string;
@@ -360,6 +374,7 @@ export async function POST(request: NextRequest) {
     radiusKm?: number;
     consent?: boolean;
     persist?: boolean;
+    coverAll?: boolean;
     topic?: string;
   };
   try {
@@ -367,7 +382,7 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Malformed JSON.' }, { status: 400 });
   }
-  if (body.consent !== true) {
+  if (body?.consent !== true) {
     return NextResponse.json({ error: 'Location consent is required.' }, { status: 400 });
   }
   const radiusKm = Math.min(Math.max(Number(body.radiusKm) || 50, 5), MAX_RADIUS_KM);
@@ -399,8 +414,14 @@ export async function POST(request: NextRequest) {
   }
 
   const storedGeohash = userLocation.geohash;
+  const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
+  const requestedTopic = rawTopic ? normalizeTopic(rawTopic) : '';
+  if (body.topic !== undefined && (rawTopic.length < 2 || rawTopic.length > 100 || requestedTopic.length < 2)) {
+    return NextResponse.json({ error: 'Topic must be between 2 and 100 characters.' }, { status: 400 });
+  }
+  // The saved interest is only needed when no topic was sent, so most searches skip this database read.
   // Logged-out (local-only) callers have no profile row: their interest arrives as `topic` and nothing is persisted.
-  const { data: profile } = user ? await supabase
+  const { data: profile } = user && !requestedTopic ? await supabase
     .from('profiles')
     .select('custom_interest, active_interest_id, research_interests:active_interest_id(slug)')
     .eq('id', user.id)
@@ -409,12 +430,6 @@ export async function POST(request: NextRequest) {
 
   const joinedInterest = Array.isArray(profile?.research_interests) ? profile.research_interests[0] : profile?.research_interests;
   const presetSlug: string | null = joinedInterest?.slug ?? null;
-
-  const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';
-  const requestedTopic = rawTopic ? normalizeTopic(rawTopic) : '';
-  if (body.topic !== undefined && (rawTopic.length < 2 || rawTopic.length > 100 || requestedTopic.length < 2)) {
-    return NextResponse.json({ error: 'Topic must be between 2 and 100 characters.' }, { status: 400 });
-  }
   const customInterest = (requestedTopic || profile?.custom_interest) ?? null;
   const query = customInterest || presetSlug?.replaceAll('-', ' ') || 'research';
   const currentYear = new Date().getUTCFullYear();
@@ -423,17 +438,12 @@ export async function POST(request: NextRequest) {
     try {
       resolvedTopics = await resolveTopics(requestedTopic);
     } catch (error) {
-      if (error instanceof OpenAlexError) {
-        return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, {
-          status: error.kind === 'rate_limited' ? 503 : 502,
-          ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
-        });
-      }
+      if (error instanceof OpenAlexError) return failedSearch(error.kind);
       resolvedTopics = [];
     }
   }
   const interestProfile = {
-    presetSlug: requestedTopic ? null : presetSlug,
+    presetSlug,
     customInterest,
     ...(resolvedTopics.length ? { resolvedTopicIds: resolvedTopics.map((topic) => topic.id) } : {}),
   };
@@ -448,10 +458,32 @@ export async function POST(request: NextRequest) {
     .sort((first, second) => first.institution.works_count === second.institution.works_count
       ? first.distanceKm - second.distanceKm
       : second.institution.works_count - first.institution.works_count)
-    .slice(0, MAX_INSTITUTIONS)
+    .slice(0, body.coverAll === true ? MAX_INSTITUTIONS * MAX_BATCHES : MAX_INSTITUTIONS)
     .map(({ institution }) => institution);
+  // The map asks for the whole circle, so it is searched in batches; the first is the same one the Dashboard uses.
+  const batches = Array.from({ length: Math.ceil(selectedInstitutions.length / MAX_INSTITUTIONS) },
+    (_, i) => selectedInstitutions.slice(i * MAX_INSTITUTIONS, (i + 1) * MAX_INSTITUTIONS));
+
+  // A wide search costs many OpenAlex calls, so it is also limited by how many batches it needs.
+  if (batches.length > 1 && !checkRateLimit(`api:recommendations-wide:${caller}`, WIDE_BATCHES_PER_MINUTE, 60_000, batches.length)) {
+    return NextResponse.json({ error: 'Too many wide searches. Wait a minute, then try again.' }, { status: 429 });
+  }
+
+  // Saves a newly picked coarse place for a signed-in student (only when asked to).
+  const savePlace = async () => (body.persist === true && user
+    ? (await supabase
+      .from('profiles')
+      .update({
+        location_geohash: storedGeohash,
+        location_label: userLocation.label,
+        location_consent_at: new Date().toISOString(),
+      })
+      .eq('id', user.id)).error
+    : null);
+  const saveFailed = () => NextResponse.json({ error: 'Unable to save location preference.' }, { status: 500 });
 
   if (selectedInstitutions.length === 0) {
+    if (await savePlace()) return saveFailed(); // the place is real even with no universities nearby
     const response = {
       location: { geohash: storedGeohash, label: userLocation.label, source: userLocation.source },
       radiusKm,
@@ -471,51 +503,52 @@ export async function POST(request: NextRequest) {
     return timing.finish(NextResponse.json(response));
   }
 
-  let derived: DerivedRecommendations;
-  try {
-    derived = await getDerivedRecommendations(query, selectedInstitutions, currentYear, interestProfile);
-    timing.mark('openalex');
-  } catch (error) {
-    if (error instanceof OpenAlexError && error.kind === 'rate_limited') {
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } });
-    }
-    if (!(error instanceof AuthorBatchError)) {
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
-    }
+  // Loads one batch; if only the affiliation check fails it retries without it (never cached).
+  const loadBatch = async (batch: IndexedInstitution[]) => {
     try {
-      derived = await deriveRecommendations(query, selectedInstitutions, currentYear, interestProfile, true);
-    } catch (retryError) {
-      if (retryError instanceof OpenAlexError && retryError.kind === 'rate_limited') {
-        return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 503, headers: { 'Retry-After': '1' } });
-      }
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: 502 });
+      return await getDerivedRecommendations(query, batch, currentYear, interestProfile);
+    } catch (error) {
+      if (!(error instanceof AuthorBatchError)) throw error;
+      return deriveRecommendations(query, batch, currentYear, interestProfile, true);
     }
+  };
+  // Every batch counts: whatever loads is shown, and the reply says it is partial if any batch did not.
+  const settled = await settleBatches(batches, loadBatch, BATCH_CONCURRENCY, BATCH_BUDGET_MS);
+  timing.mark('openalex');
+  const loaded = settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  if (loaded.length === 0) {
+    const reasons = settled.flatMap((result) => (result.status === 'rejected' && result.reason instanceof OpenAlexError ? [result.reason.kind] : []));
+    // Being rate limited explains the other failures, so it wins.
+    return failedSearch(reasons.includes('rate_limited') ? 'rate_limited' : reasons[0] ?? null);
+  }
+  const derived: DerivedRecommendations = loaded[0];
+  const partial = loaded.length < batches.length;
+  // True when the affiliation check could not run, so the student is told these are unconfirmed.
+  const unverified = loaded.some((batch) => !batch.authorBatchSucceeded);
+  // An author seen in two batches is kept once.
+  const candidates = new Map<string, RecommendationCandidate>();
+  for (const batch of loaded) {
+    for (const candidate of batch.candidates) if (!candidates.has(candidate.id)) candidates.set(candidate.id, candidate);
   }
 
-  const recommendations = rankRecommendations(
-    derived.candidates,
+  const ranked = rankRecommendations(
+    [...candidates.values()],
     interestProfile,
     userLocation,
     distanceInKilometers,
     radiusKm,
-  ).slice(0, 20);
+  );
+  const recommendations = body.coverAll === true ? ranked : ranked.slice(0, 20);
 
-  const { error: updateError } = body.persist === true && user ? await supabase
-    .from('profiles')
-    .update({
-      location_geohash: storedGeohash,
-      location_label: userLocation.label,
-      location_consent_at: new Date().toISOString(),
-    })
-    .eq('id', user.id) : { error: null };
-
-  if (updateError) return NextResponse.json({ error: 'Unable to save location preference.' }, { status: 500 });
+  if (await savePlace()) return saveFailed();
 
   const response = {
     location: { geohash: storedGeohash, label: userLocation.label, source: userLocation.source },
     radiusKm,
-    candidateCount: derived.candidates.length,
+    candidateCount: candidates.size,
     recommendations,
+    ...(partial ? { partial } : {}),
+    ...(unverified ? { unverified } : {}),
   };
   if (debugEnabled(request.nextUrl.searchParams.get('debug'))) {
     return timing.finish(NextResponse.json({ ...response, report: {
@@ -536,6 +569,7 @@ export async function POST(request: NextRequest) {
   return timing.finish(NextResponse.json(response));
 }
 
+// Removes the saved location
 export async function DELETE() {
   const timing = createRequestTiming('recommendations');
   const auth = await requireApiUser('recommendations-delete');

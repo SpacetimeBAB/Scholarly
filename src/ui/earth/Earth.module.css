@@ -1,0 +1,70 @@
+/* One grid cell holds the globe, the papers and whatever sits on top of the planet. */
+.scene {
+  --globe: min(86vh, 92vw, 900px);
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--panel);
+}
+.scene > * { grid-area: 1 / 1; }
+
+.papers { position: relative; width: 0; height: 0; translate: 0 var(--globe-drop, 0px); transition: translate 600ms var(--ease-out); }
+.flight {
+  position: absolute;
+  left: -16px;
+  top: -19px;
+  animation: fly linear infinite;
+  will-change: transform, opacity;
+}
+.icon { display: block; width: 32px; height: 38px; }
+
+/* A paper lifts off the surface, grows as it comes clear, then drifts away and fades. */
+@keyframes fly {
+  0% { transform: translate(calc(var(--globe) * var(--x0)), calc(var(--globe) * var(--y0))) rotate(0deg) scale(0.4); opacity: 0; }
+  18% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translate(calc(var(--globe) * var(--x1)), calc(var(--globe) * var(--y1))) rotate(var(--spin)) scale(1.1); opacity: 0; }
+}
+
+.lean { width: var(--globe); height: var(--globe); translate: 0 var(--globe-drop, 0px); transition: transform 700ms var(--ease-out), translate 600ms var(--ease-out); }
+.globe { display: block; width: 100%; height: 100%; animation: sway 11s ease-in-out infinite alternate; }
+@keyframes sway {
+  from { transform: translate(-6px, 5px) rotate(-2.5deg); }
+  to { transform: translate(6px, -7px) rotate(2.5deg); }
+}
+
+/* Away: onboarding swaps the planet for its mist */
+/* The planet rushes up to meet the student while the sky gathers around it, as if arriving */
+.scene { transition: background-color 400ms var(--ease-out) 1300ms; }
+.scene[data-away] { background: transparent; }
+.papers, .lean { transition: translate 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 0s; }
+.lean { transition: transform 700ms var(--ease-out), translate 600ms var(--ease-out), opacity 600ms var(--ease-out), visibility 0s; }
+.scene[data-away] .papers, .scene[data-away] .lean {
+  scale: 4.5; opacity: 0; visibility: hidden; will-change: scale, opacity;
+  transition: transform 700ms var(--ease-out), scale var(--arrive) var(--ease-in-out), translate var(--arrive) var(--ease-in-out), opacity 900ms ease-in-out 700ms, visibility 0s var(--arrive);
+}
+.scene[data-away] .globe, .scene[data-away] .flight { animation-play-state: paused; } /* held still so the zoom stays smooth */
+
+.water { fill: var(--globe-water); }
+.ice { fill: var(--panel); }
+.land { fill: none; stroke: var(--globe-land); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.edge { fill: none; stroke: var(--cobalt); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+.content { position: relative; display: flex; justify-content: center; width: 100%; padding: 72px 16px 32px; }
+
+@media (max-width: 640px) {
+  .scene { --globe: 128vw; }
+}
+
+/* Reduced motion: a still picture, with the papers resting just off the planet. */
+@media (prefers-reduced-motion: reduce) {
+  .flight { animation: none; transform: translate(calc(var(--globe) * var(--xr)), calc(var(--globe) * var(--yr))) rotate(var(--spin)); }
+  .globe { animation: none; }
+  .papers, .lean { transition: none; }
+  /* No rushing toward the planet: it only fades */
+  .scene[data-away] .papers, .scene[data-away] .lean { scale: 1; transition: opacity 400ms ease, visibility 0s 400ms; }
+  .scene { transition-delay: 200ms; }
+}
