@@ -1,4 +1,6 @@
 // Recommendations: mixes papers found from the student's own reading, profile and area, and says why only when it is specific.
+// The area being researched comes first; another area shows up only as one paper that connects the two.
+import { PAPER_NOTE_PREFIX, type Interest, type Preferences } from '../../storage/preferences';
 import type { Paper } from './mapper';
 
 export type Recommended = Paper & { why?: string };
@@ -10,11 +12,17 @@ export type Signals = {
   words: Array<{ word: string; from: 'profile' | 'term' }>;
   /** Already read, so not recommended again. */
   seen: string[];
+  /** Another of the student's areas they have read a lot in; only used to find a paper connecting it with `area`. */
+  bridge?: string;
 };
 
 export const RECOMMEND_MAX = 8;
 export const MAX_READ_SIGNALS = 2;
 export const MAX_WORD_SIGNALS = 2;
+/** Papers read or noted in another area before it counts as a strong interest. */
+export const BRIDGE_MIN_READS = 3;
+/** Where the connecting paper sits: fourth, so the Dashboard's three stay on the chosen area. */
+export const BRIDGE_AT = 3;
 
 // Commas, pipes and the like are filter syntax to OpenAlex, and it refuses a search with ? or * in it.
 export const cleanTerm = (value: unknown) => (typeof value === 'string' ? value.replace(/[,|:!"?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100) : '');
@@ -32,11 +40,34 @@ export function signalsOf(body: unknown): Signals | null {
   const words = list(raw.words).map((w) => w as { word?: unknown; from?: unknown } | null)
     .map((w) => ({ word: cleanTerm(w?.word), from: w?.from === 'term' ? 'term' as const : 'profile' as const }))
     .filter((w) => w.word.length >= 3).slice(0, MAX_WORD_SIGNALS);
-  return { area, reads, words, seen: list(raw.seen).filter(isId) };
+  const bridge = cleanTerm(raw.bridge);
+  return { area, reads, words, seen: list(raw.seen).filter(isId), ...(bridge.length >= 2 && bridge.toLowerCase() !== area.toLowerCase() ? { bridge } : {}) };
+}
+
+// Builds what the recommendations are asked from, for the area being researched.
+export function signalsFor(interest: Interest, prefs: Preferences, keywords: string[]): Signals {
+  // A note belongs to the area its paper was read in.
+  const areaOf = new Map(prefs.reads.map((r) => [r.id, r.area]));
+  const noted = Object.entries(prefs.drafts)
+    .filter(([key, d]) => key.startsWith(PAPER_NOTE_PREFIX) && d.text)
+    .map(([key, d]) => { const id = key.slice(PAPER_NOTE_PREFIX.length); return { id, title: d.name, at: d.at, area: areaOf.get(id) ?? '' }; });
+  // Every paper read or noted, newest first, once each.
+  const all = [...new Map([...noted, ...prefs.reads].sort((a, b) => (a.at < b.at ? 1 : -1)).map((r) => [r.id, r])).values()];
+  const reads = all.filter((r) => r.area === interest.id).map((r) => ({ id: r.id, title: r.title }));
+  // The other area they have read the most in, if it is enough to count.
+  const [bridge] = prefs.interests
+    .filter((other) => other.id !== interest.id)
+    .map((other) => ({ label: other.label, count: all.filter((r) => r.area === other.id).length }))
+    .filter((other) => other.count >= BRIDGE_MIN_READS)
+    .sort((a, b) => b.count - a.count);
+  const term = prefs.terms.at(-1);
+  const words = [...(term ? [{ word: term, from: 'term' as const }] : []), ...keywords.map((word) => ({ word, from: 'profile' as const }))];
+  return { area: interest.label, reads: reads.slice(0, MAX_READ_SIGNALS), words: words.slice(0, MAX_WORD_SIGNALS), seen: prefs.reads.map((r) => r.id), ...(bridge ? { bridge: bridge.label } : {}) };
 }
 
 const short = (title: string) => (title.length > 60 ? `${title.slice(0, 57).trimEnd()}…` : title);
 export const whyRead = (title: string) => `Related to “${short(title)}”, which you read.`;
+export const whyBridge = (area: string, bridge: string) => `Connects ${area} with ${bridge}, which you’ve been reading.`;
 export const whyWord = (word: string, from: 'profile' | 'term') => (from === 'term' ? `About “${word}”, which you asked about.` : `About “${word}”, from your profile.`);
 
 // Takes one paper from each source in turn, so no single signal fills the shelf.
@@ -52,4 +83,12 @@ export function mix(sources: Recommended[][], seen: string[], max = RECOMMEND_MA
     }
   }
   return result;
+}
+
+// Puts one connecting paper into the shelf, the first one not already there or read.
+export function withBridge(shelf: Recommended[], found: Recommended[], seen: string[], max = RECOMMEND_MAX): Recommended[] {
+  const used = new Set([...seen, ...shelf.map((p) => p.id)]);
+  const paper = found.find((p) => !used.has(p.id));
+  if (!paper) return shelf;
+  return [...shelf.slice(0, BRIDGE_AT), paper, ...shelf.slice(BRIDGE_AT)].slice(0, max);
 }
