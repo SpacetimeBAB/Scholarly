@@ -23,6 +23,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
   - [x] "Show more" adds rows to the same grid (four across at most, short rows start at the left); covered by `tests/papers-grid.spec.ts`
   - [ ] AI explanations and summaries (5 a day): built on Claude Haiku 5.5 with shared saved summaries, prompt caching and own key, switched off. To switch on: `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, migration `202612240001` (needs his OK), then try it with a real key
 
+- [x] Papers search bar shows the typed words at once, then after a short pause completes them into a search (OpenAlex keywords) with up to two paper titles below (OpenAlex autocomplete, free, its own limit)
+
 - [x] Profile preprint (`/profile`): fill-in-the-blank paper saved on this device, Publish with the Earth launch, PDF download, LaTeX copy. Share links are on (`202612220001`).
 - [x] Personal share links (`/@name`, chosen by the student, only while sharing is on); migration `202612240002` applied to the live project Dec 24 with his approval
   - [ ] Limit on guessing names: in code; to finish, add `SUPABASE_SERVICE_ROLE_KEY` in Vercel, deploy, then apply `202612240003` (needs his OK)
