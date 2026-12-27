@@ -37,7 +37,7 @@ test('CSP keeps frames and plugins locked except where the reader needs them', (
 });
 
 test('screened preprint servers can be shown, look-alikes and unscreened sites cannot', () => {
-  for (const host of ['chemrxiv.org', 'www.researchsquare.com', 'www.preprints.org', 'www.techrxiv.org', 'essopenarchive.org', 'eartharxiv.org', 'engrxiv.org', 'eprint.iacr.org', 'mpra.ub.uni-muenchen.de']) {
+  for (const host of ['chemrxiv.org', 'www.researchsquare.com', 'assets-eu.researchsquare.com', 'www.preprints.org', 'www.techrxiv.org', 'essopenarchive.org', 'eartharxiv.org', 'engrxiv.org', 'eprint.iacr.org', 'mpra.ub.uni-muenchen.de']) {
     expect(isReaderHost(`https://${host}/paper.pdf`)).toBe(true);
     expect(isReaderHost(`http://${host}/paper.pdf`)).toBe(false);
     expect(isReaderHost(`https://${host}.evil.example.com/paper.pdf`)).toBe(false);
