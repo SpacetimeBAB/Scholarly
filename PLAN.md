@@ -68,3 +68,5 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 ## Before launch (reminder from Jeremías)
 - [ ] Look into a web lookup for researcher photos and personal websites (profiles show initials + ORCID/OpenAlex link until then; photos need usage rights)
+- [ ] Set up a DMCA agent and takedown instructions before students can upload PDFs (Phase 2)
+- [ ] At go-live, fill in the effective date (`effective` in `src/features/legal/facts.ts` covers both pages), after Fermin Branger approves them

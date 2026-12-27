@@ -1,7 +1,7 @@
 // The Terms of Service: the rules for using Scholarly.
 import Link from 'next/link';
 import { BUILT, OPERATOR } from '../../../features/legal/facts';
-import LegalPage, { Email, Fact, type Section } from '../../../features/legal/LegalPage';
+import LegalPage, { Email, Fact, Operator, type Section } from '../../../features/legal/LegalPage';
 
 export const metadata = { title: 'Terms of Service · Scholarly' };
 
@@ -9,7 +9,7 @@ const SECTIONS: Section[] = [
   {
     id: 'agreement',
     title: 'The agreement',
-    body: <p>These terms are an agreement between you and <Fact value={OPERATOR.name} missing="operator's full name" />, who runs Scholarly, together with <Fact value={OPERATOR.guardian} missing="parent or guardian's full name" /> as parent or guardian. In these terms, “we” means Scholarly and the two of them. By using Scholarly you agree to them and to the <Link href="/privacy">Privacy Policy</Link>. If you don’t agree, please don’t use it.</p>,
+    body: <p>Scholarly is run by <Operator />. These terms are an agreement between you and them, and “we” means Scholarly and the people named here. By using Scholarly you agree to these terms and to the <Link href="/privacy">Privacy Policy</Link>. If you don’t agree, please don’t use it.</p>,
   },
   {
     id: 'who-can-use',
@@ -26,7 +26,7 @@ const SECTIONS: Section[] = [
     title: 'What Scholarly does',
     body: (
       <>
-        <p>Scholarly helps you find researchers and research projects, read papers, write a profile paper and draft messages to researchers. It’s free.</p>
+        <p>Scholarly helps you find researchers and research projects, read papers, write a profile paper and draft messages to researchers. Core features are free.</p>
         <p>It does not promise a mentor, an internship, a reply or a place on a project. Researchers listed here haven’t signed up, agreed to take students or endorsed Scholarly, unless we say so on their profile.</p>
       </>
     ),
