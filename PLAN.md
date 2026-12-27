@@ -7,7 +7,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Homescreen: full-page redacted paper; "Scholarly" + tagline inline at ~45% height on 4, 2 and 1 columns; two redacted lines, then "Explore research →" (left-aligned) with bars beside and below
 - [x] About / Founder (serif and sans; story text is still placeholder until he writes it)
 - [x] Login / Sign-up: Earth with flying papers (`src/ui/earth/`), email and password, password reset (added beyond the wireframe), Google button (off until Supabase has Google switched on). Open: Turnstile (later), check Supabase redirect URLs and reset email on the live site Headline is "Join a web of scholars" (his change, Dec 23).
-- [x] Dashboard / Research: full-width panel, 17 fields plus custom interest, single active area, 5 nearby results, citation line for signed-in users. Open: one-line AI reason once a provider is connected
+- [x] Dashboard / Research: full-width panel, 17 fields plus custom interest, single active area, 5 nearby results ("Show 3 more" reveals the next in the same ranking, up to 20), citation line for signed-in users. Open: one-line AI reason once a provider is connected
 - [x] Onboarding: at least one research area is required on app pages (signed in or not); a signed-in student is then invited to start their profile
 - [x] Welcome screen: signed-out students with no area choose "New here?" (pick fields) or "Already have an account?" (log in) on the Earth; signed-in students with none go straight to the fields
 - [x] Onboarding ends with a location step, sits on a soft mist that clears onto the Dashboard, and has no log in link (Dec 24); reviewed Dec 25 (phone landing snap, reduced motion, late location answer fixed); the mist also waits for Papers and Researchers
@@ -15,6 +15,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Motion he picked (Dec 23): arc to the chosen researcher on the map; "students" turns into "scholars" on Home; "scholars" softly appears on the login card
 - [x] Home no longer jumps while loading: the text above the headline is drawn once it has all arrived
 - [x] Researchers (People list + Map): ranked list, profile (initials, current research, recent papers, ORCID/OpenAlex link), "Verified recently" badge (affiliation seen on a paper in the last 2 years), draft-only email modal, MapLibre/MapTiler map with university pins. Needs `NEXT_PUBLIC_MAPTILER_KEY`; distance slider (20 to 300 mi) with circle, show 5 more, Search this area, right-click search, double-click or "View profile" from the map list. Paper links go to `/papers?q=<title>`: Screen 4 must read `q`.
+- [x] Name search on Researchers: top row, suggestions with affiliation and paper count, opens anyone's profile worldwide (`/api/researchers/suggest`); covered by `tests/name-search.spec.ts`
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [ ] Researchers follow-ups: sending email via Gmail (after login), AI talking points (after a provider), photos/websites
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.

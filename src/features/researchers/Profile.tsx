@@ -25,7 +25,7 @@ function Paper({ p, lit }: { p: Publication; lit: boolean }) {
   );
 }
 
-export default function Profile({ researcher, area, from, customSpot, onOpenMap }: { researcher: ResearcherSummary; area: string; from: string; customSpot: boolean; onOpenMap: (universityId: string) => void }) {
+export default function Profile({ researcher, area, from, customSpot, onOpenMap }: { researcher: ResearcherSummary; area: string | null; from: string; customSpot: boolean; onOpenMap?: (universityId: string) => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [drafting, setDrafting] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -54,7 +54,7 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
   const link = detail?.links.orcid ?? detail?.links.openalex;
   const recent = detail?.recentPublications ?? [];
   const years = recent.map((p) => p.year).filter((y): y is number => y !== null);
-  const matches = recent.filter((p) => touchesArea(p, area)).map((p) => p.id);
+  const matches = area ? recent.filter((p) => touchesArea(p, area)).map((p) => p.id) : [];
   // Only numbers we actually have go in the stat strip.
   const stats = [
     d !== null && `${d} mi`,
@@ -68,7 +68,7 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
       <header className={styles.profileHead}>
         <div className={styles.identity}>
           <h2 id="profile-name" className={styles.profileName}>{researcher.name}</h2>
-          <p className={styles.uni}>{researcher.institution.name}{d !== null && ` · ${d} mi ${customSpot ? 'from your custom spot' : 'away'}`}</p>
+          <p className={styles.uni}>{researcher.institution.name || 'Affiliation not listed'}{d !== null && ` · ${d} mi ${customSpot ? 'from your custom spot' : 'away'}`}</p>
           {verifiedRecently(researcher.affiliationLastSeenYear)
             ? <p className={styles.badge}><span aria-hidden="true">✓ </span>Verified recently · {researcher.affiliationLastSeenYear}</p>
             : <p className={styles.muted}>Affiliation date not available. Check the university&apos;s site before reaching out.</p>}
@@ -91,15 +91,16 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
               ? <ul className={styles.chips}>{content.currentResearch.map((topic) => <li key={topic}>{topic}</li>)}</ul>
               : <p className={styles.muted}>No topics listed.</p>}
           </section>
-          <MatchEvidence area={area} papers={recent} matches={matches} found={researcher.recentWorks} onPoint={setLit} />
-          <section className={styles.locationCard}>
+          {/* Someone looked up by name was not matched to the area, so there is nothing to explain */}
+          {area && <MatchEvidence area={area} papers={recent} matches={matches} found={researcher.recentWorks} onPoint={setLit} />}
+          {researcher.institution.name && <section className={styles.locationCard}>
             {/* Decorative street pattern, not a real map */}
             <div className={styles.mapArt} aria-hidden="true"><span /></div>
             <div className={styles.locationText}>
               <p className={styles.body}><strong>{researcher.institution.name}</strong>{d !== null && ` · ${d} mi from ${from}`}</p>
-              <button type="button" className={styles.textLink} onClick={() => onOpenMap(researcher.institution.id)}>Open in Map →</button>
+              {onOpenMap && <button type="button" className={styles.textLink} onClick={() => onOpenMap(researcher.institution.id)}>Open in Map →</button>}
             </div>
-          </section>
+          </section>}
         </div>
         <section>
           <h3 className={styles.sub}>Published recent papers</h3>

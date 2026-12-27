@@ -1,6 +1,6 @@
 'use client';
 
-// ResearchersClient: the Researchers screen. "Researching: ▾" and the People/Map switch on top, one white panel below.
+// ResearchersClient: the Researchers screen. "Researching: ▾", the name search and the People/Map switch on top, one white panel below.
 // Holds what both views share: distance, a temporary map spot, the selected researcher and how many rows are shown.
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -13,7 +13,10 @@ import { forgetLocation } from '../account/engine';
 import { usePreferences } from '../../storage/usePreferences';
 import { recordProgress } from '../../storage/progress';
 import { DEFAULT_MILES, PAGE_SIZE, kmFromMiles } from './helpers';
+import FoundResearcher from './FoundResearcher';
 import LocationPicker from './LocationPicker';
+import NameSearch from './NameSearch';
+import type { AuthorMatch } from '../../lib/recommendations/authors';
 import PeopleView from './PeopleView';
 import type { ListProps } from './ResearcherList';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
@@ -34,6 +37,8 @@ export default function ResearchersClient() {
   const [searchRadius, setSearchRadius] = useState(DEFAULT_MILES); // follows the slider once it rests
   const [spot, setSpot] = useState<string | null>(null); // "Search this area" point; never saved
   const [filterId, setFilterId] = useState<string | null>(null); // university pin filter; kept while a profile is open
+  const [nameText, setNameText] = useState('');
+  const [found, setFound] = useState<AuthorMatch | null>(null); // picked by name; shown over either view
   const [paging, setPaging] = useState({ key: '', shown: PAGE_SIZE });
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
   const { state, resolve, retry } = useRanked(active, prefs.location, spot, kmFromMiles(searchRadius));
@@ -83,9 +88,24 @@ export default function ResearchersClient() {
     setView('people');
   };
 
+  // Name search: opens anyone's profile, and clearing it goes back to the view underneath.
+  const openFound = (match: AuthorMatch) => { setFound(match); setNameText(match.name); recordProgress('profile', match.id); };
+  const clearName = () => { setFound(null); setNameText(''); };
+
+  // Changing the research area or location closes a profile opened by name, so the new results can be seen.
+  const searching = `${prefs.activeId}@${prefs.location?.geohash}`;
+  const [searched, setSearched] = useState(searching);
+  if (searched !== searching) {
+    setSearched(searching);
+    if (found) clearName();
+  }
+
   // Picks what the panel shows: no area, no place, first load, or the two views (which handle empty and error).
   let body: React.ReactNode;
-  if (!active) {
+  if (found) {
+    body = <FoundResearcher key={found.id} match={found} origin={spot ?? prefs.location?.geohash ?? null} from={spot ? 'your custom spot' : prefs.location?.label ?? ''} customSpot={spot !== null}
+      mapped={new Set(state.results.map((r) => r.institution.id))} onBack={clearName} onOpenMap={(universityId) => { clearName(); setFocusId(universityId); setView('map'); }} />;
+  } else if (!active) {
     body = <div className={styles.pad}><p className={styles.muted}>Choose a research area on the <Link className={styles.linkButton} href="/dashboard">Dashboard</Link> first, then come back to see researchers near you.</p></div>;
   } else if (!prefs.location && state.status !== 'loading') {
     body = <div className={styles.pad}>{state.error && <p role="alert" className={styles.error}>{state.error}</p>}<LocationPicker busy={false} onPick={resolve} /></div>;
@@ -101,7 +121,8 @@ export default function ResearchersClient() {
     <main className={dash.page}>
       <div className={styles.top}>
         <ResearchingMenu prefs={prefs} onEdit={() => router.push('/dashboard')} />
-        <ViewSwitch view={view} onChange={(v) => { if (v === 'people') revealRow(selectedId); setFocusId(null); setOpenedId(null); setView(v); }} />
+        <NameSearch value={nameText} onChange={setNameText} onPick={openFound} onClear={clearName} />
+        <ViewSwitch view={view} onChange={(v) => { clearName(); if (v === 'people') revealRow(selectedId); setFocusId(null); setOpenedId(null); setView(v); }} />
       </div>
       {prefs.location && (
         <p className={styles.near}>

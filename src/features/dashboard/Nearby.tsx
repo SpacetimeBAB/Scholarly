@@ -13,12 +13,14 @@ import { fetchNear, type Source } from './nearbyApi';
 import styles from './Dashboard.module.css';
 
 type Loaded = { key: string; results: ResearcherSummary[]; error: string | null };
-const MAX_RESULTS = 5; // keeps OpenAlex use low and the card short
+const FIRST_SHOWN = 5; // keeps the card short
+const MORE_STEP = 3; // how many "Show more" adds
 const MILES_PER_KM = 0.621371;
 
 export default function Nearby({ interest, location }: { interest: Interest | null; location: StoredLocation | null }) {
   const [source, setSource] = useState<Source | null>(null); // a location being resolved right now (never stored)
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [more, setMore] = useState({ key: '', count: 0 }); // extra rows asked for, forgotten when the search changes
   const areaId = interest?.id ?? '';
   const key = `${areaId}@${location?.geohash ?? ''}`;
   const loading = interest !== null && (source !== null || (location !== null && loaded?.key !== key)); // a request is still due or in flight
@@ -31,7 +33,7 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
     (async () => {
       const where = source ?? { geohash: location!.geohash };
       const reply = await fetchNear(where, interest.label, controller.signal);
-      const results = (reply.recommendations ?? []).slice(0, MAX_RESULTS);
+      const results = reply.recommendations ?? []; // already ranked by interest match and distance
       const resolved = reply.location;
       const nextLocation = source && resolved ? { geohash: resolved.geohash, label: resolved.label } : location!;
       setLoaded({ key: `${areaId}@${nextLocation.geohash}`, results, error: null });
@@ -46,6 +48,8 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, source]);
 
+  const shown = FIRST_SHOWN + (more.key === key ? more.count : 0);
+
   useReportLoading('nearby', loading); // the onboarding mist waits for this
 
   return (
@@ -58,7 +62,7 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
       {loading && <ul className={styles.list} aria-busy="true">{[0, 1, 2, 3].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
       {!loading && loaded && !loaded.error && interest && location && (loaded.results.length === 0
         ? <p className={styles.empty}>Research area too specific. Try a broader one.</p>
-        : <ul className={styles.list}>{loaded.results.map((r) => (
+        : <><ul className={styles.list}>{loaded.results.slice(0, shown).map((r) => (
           <li key={r.id} className={styles.item}>
             <div className={styles.itemHead}>
               <p className={styles.itemTitle}>{r.name}</p>
@@ -67,7 +71,11 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
             <p className={styles.meta}>{r.institution.name}</p>
             {r.topics.length > 0 && <p className={styles.meta}>Working on: {r.topics.slice(0, 2).join(', ')}</p>}
           </li>
-        ))}</ul>)}
+        ))}</ul>
+        {/* Reveals the next few in the same ranking; nothing new is fetched */}
+        {loaded.results.length > shown && (
+          <button type="button" className={styles.more} onClick={() => setMore({ key, count: shown - FIRST_SHOWN + MORE_STEP })}>Show {Math.min(MORE_STEP, loaded.results.length - shown)} more</button>
+        )}</>)}
     </section>
   );
 }
