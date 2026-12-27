@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, arcPoints, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { settleBatches } from '../src/lib/recommendations/batches';
 import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendations/matching';
+import { toAuthorCard, toAuthorMatches } from '../src/lib/recommendations/authors';
 import { openAlexFailureResponse } from '../src/lib/openalex/client';
 import { checkRateLimit } from '../src/lib/rate-limit';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
@@ -123,4 +124,20 @@ test('arcPoints starts and ends on the two places and bows north', () => {
   expect(level[32][1]).toBeGreaterThan(26);
   // Across the date line it takes the short way
   expect(Math.max(...arcPoints([179, 0], [-179, 0]).map(([lng]) => lng))).toBeCloseTo(181);
+});
+
+test('name search puts the most cited first and picks the university they have been at longest', () => {
+  const matches = toAuthorMatches([
+    { id: 'https://openalex.org/A1', display_name: 'Ana Ruiz', cited_by_count: 0, works_count: 1 },
+    { id: 'https://openalex.org/A2', display_name: 'Ana Ruiz', hint: 'MIT, USA', cited_by_count: 90, works_count: 40 },
+    { id: 'https://openalex.org/W3', display_name: 'Not an author' },
+  ]);
+  expect(matches.map((m) => [m.id, m.affiliation])).toEqual([['A2', 'MIT, USA'], ['A1', '']]);
+  const card = toAuthorCard({
+    last_known_institutions: [{ id: 'I9', display_name: 'A lab' }, { id: 'I1', display_name: 'One' }, { id: 'I2', display_name: 'Two' }],
+    affiliations: [{ institution: { id: 'I1' }, years: [2026] }, { institution: { id: 'I2' }, years: [2025, 2024] }],
+  }, [{ id: 'I1', name: 'One', lat: 1, lng: 1, works_count: 5 }, { id: 'I2', name: 'Two', lat: 2, lng: 3, works_count: 1 }]);
+  expect(card.institution).toEqual({ id: 'I2', name: 'Two', lat: 2, lng: 3 });
+  expect(card.affiliationLastSeenYear).toBe(2025);
+  expect(toAuthorCard({}, []).institution).toBeNull();
 });

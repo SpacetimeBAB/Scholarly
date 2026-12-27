@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { mapWork, type Work } from '../../../../lib/papers/mapper';
 import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
 import { requireApiAccess } from '../../../../lib/api/guard';
+import { toAuthorCard, type AuthorRecord } from '../../../../lib/recommendations/authors';
+import { getInstitutionIndex } from '../../../../lib/recommendations/institution-index';
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiAccess('researcher-detail');
@@ -14,7 +16,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'publication_year:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count,topics' }, { next: { revalidate: 86400 } }),
       fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'cited_by_count:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count,topics' }, { next: { revalidate: 86400 } }),
   ]);
-  const author = await authorResponse.json() as { id: string; display_name?: string; works_count?: number; cited_by_count?: number; summary_stats?: { h_index?: number | null }; orcid?: string | null };
+  const author = await authorResponse.json() as AuthorRecord & { id: string; display_name?: string; works_count?: number; cited_by_count?: number; summary_stats?: { h_index?: number | null }; orcid?: string | null };
   const recentWorks = await recentResponse.json() as { results?: Work[] };
   const topWorks = await topResponse.json() as { results?: Work[] };
   const mapPublication = (work: Work) => {
@@ -27,6 +29,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   const topPublications = (topWorks.results ?? []).map(mapPublication);
   return NextResponse.json({
     id, name: author.display_name ?? 'Researcher', worksCount: author.works_count ?? 0, citedByCount: author.cited_by_count ?? 0,
+    ...toAuthorCard(author, await getInstitutionIndex()), // university, topics and year, for a profile opened by name
     hIndex: author.summary_stats?.h_index ?? null, recentPublications, topPublications,
     links: { openalex: `https://openalex.org/${id}`, ...(author.orcid ? { orcid: author.orcid } : {}) },
   }, { headers: { 'Cache-Control': 'private, max-age=86400' } });

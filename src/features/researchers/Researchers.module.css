@@ -1,6 +1,35 @@
 /* Researchers screen: one white panel split by hairlines, in the Home/Dashboard look. The page shell comes from Dashboard.module.css. */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.top { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 440px) minmax(max-content, 1fr); align-items: center; column-gap: 16px; }
 .top > div:first-child { margin-bottom: 14px; }
+.top > div:last-child { justify-self: end; }
+/* Name search: the Papers search bar, sized for the top row */
+.nameSearch { position: relative; margin-bottom: 14px; }
+.nameSearch .nameInput { width: 100%; min-height: 42px; padding-right: 44px; background: var(--panel); }
+.nameInput::-webkit-search-cancel-button { display: none; }
+.clearName { position: absolute; top: 1px; right: 4px; width: 40px; height: 40px; border: 0; background: none; border-radius: 50%; font-size: 20px; line-height: 1; color: var(--ink-soft); cursor: pointer; }
+.clearName:hover { background: var(--highlight-soft); }
+.clearName:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.nameSearch .nameList { top: calc(100% + 4px); left: 0; right: 0; max-height: min(420px, 60dvh); overflow-y: auto; }
+.nameList ul { margin: 0; padding: 0; list-style: none; }
+.nameStatus { margin: 0; padding: 0 12px; font-size: 13px; color: var(--ink-soft); line-height: 1.4; }
+.nameStatus:not(:empty) { padding-top: 10px; padding-bottom: 10px; }
+/* A profile opened by name fills the panel */
+.found { display: flex; flex-direction: column; min-height: inherit; }
+.found:focus { outline: none; }
+.found .profileCol { flex: 1; }
+.backRow { margin: 0; padding: 0 24px; border-bottom: 1px solid var(--hairline); }
+/* Narrow screens: the search takes its own row under "Researching:" and the switch */
+@media (max-width: 860px) {
+  .top { grid-template-columns: minmax(0, 1fr) auto; }
+  .nameSearch { grid-column: 1 / -1; grid-row: 2; }
+  .top > div:last-child { grid-column: 2; grid-row: 1; }
+}
+/* Phones: three rows, so "Researching:" keeps its line to itself */
+@media (max-width: 520px) {
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .top > div:last-child { grid-column: 1; grid-row: 2; justify-self: start; }
+  .nameSearch { grid-row: 3; }
+}
 .near { font-size: 13px; color: var(--ink-soft); margin: 0 0 12px; }
 .panel { min-height: calc(100dvh - 200px); overflow: hidden; }
 .pad { padding: 24px; }
