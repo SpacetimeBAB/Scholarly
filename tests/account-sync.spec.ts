@@ -358,6 +358,32 @@ test('a draft that cannot be saved says so and is saved when the account is back
   await expect(page.getByRole('dialog').getByText('Saved', { exact: true }).first()).toBeVisible();
 });
 
+test('Open in Gmail carries the address, subject and message, and only the address is not saved', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await page.context().route('https://mail.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'gmail' }));
+  await openDraft(page);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Open in Gmail' })).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'To' }).fill('ray@example.edu');
+  await dialog.getByRole('textbox', { name: 'Subject' }).fill('Your optics paper');
+  await dialog.getByRole('textbox', { name: 'Your message' }).fill('Hello Dr. Ray.');
+  if (process.env.SHOT) for (const [width, height] of [[1280, 800], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${process.env.SHOT}-gmail-${width}.png`, animations: 'disabled' });
+  }
+  const opened = page.context().waitForEvent('page');
+  await dialog.getByRole('link', { name: 'Open in Gmail' }).click();
+  const url = new URL((await opened).url());
+  expect([url.searchParams.get('to'), url.searchParams.get('su'), url.searchParams.get('body')]).toEqual(['ray@example.edu', 'Your optics paper', 'Hello Dr. Ray.']);
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content)).toContain('Your optics paper');
+  expect(JSON.stringify(rows.get('research')?.content)).not.toContain('ray@example.edu');
+
+  await dialog.getByRole('textbox', { name: 'Your message' }).fill('é'.repeat(3000));
+  await expect(dialog.getByText('too long to open in Gmail', { exact: false })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Open in Gmail' })).toBeDisabled();
+});
+
 test('signed out, the composer says the draft is on this device only', async ({ page }) => {
   await page.route((url) => url.pathname.startsWith('/auth/v1/'), (route) => route.fulfill({ headers: cors, json: {} }));
   await page.addInitScript((value) => window.localStorage.setItem('scholarly.preferences.v1', value),

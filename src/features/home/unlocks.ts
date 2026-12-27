@@ -22,7 +22,7 @@ export function unlockLabel(entry: Entry, interests: Interest[]): string {
     search: area ? `searching ${area}` : `a ${field ? `${field} ` : ''}search`,
     profile: `opening a researcher’s profile${field ? ` in ${field}` : ''}`,
     paper_read: 'reading a paper',
-    email: 'copying an email draft',
+    email: 'copying or opening an email draft',
     publish: 'publishing your profile',
   }[entry.event];
   return `Unlocked by ${action} · ${new Date(entry.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;

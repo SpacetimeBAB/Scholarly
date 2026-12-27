@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { MAX_MILES, MIN_MILES, arcPoints, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { MAX_MILES, MIN_MILES, arcPoints, circleRing, gmailComposeUrl, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { settleBatches } from '../src/lib/recommendations/batches';
 import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendations/matching';
 import { toAuthorCard, toAuthorMatches } from '../src/lib/recommendations/authors';
@@ -9,6 +9,13 @@ import type { ResearcherSummary } from '../src/lib/recommendations/types';
 
 const person = (id: string, instId: string): ResearcherSummary => ({
   id, name: id, institution: { id: instId, name: instId, lat: 1, lng: 2 }, topics: [], matchScore: 1, matchReasons: [], distanceKm: 10, recentWorks: 1, affiliationLastSeenYear: 2025,
+});
+
+test('the Gmail link carries the draft exactly and leaves out empty fields', () => {
+  const url = new URL(gmailComposeUrl({ to: ' ada@example.edu ', subject: 'A & B?', body: 'Hello,\nI read "C++ #1" + more.' }));
+  expect(url.origin + url.pathname).toBe('https://mail.google.com/mail/');
+  expect(Object.fromEntries(url.searchParams)).toEqual({ view: 'cm', fs: '1', to: 'ada@example.edu', su: 'A & B?', body: 'Hello,\nI read "C++ #1" + more.' });
+  expect([...new URL(gmailComposeUrl({ to: '', subject: '', body: 'Hi' })).searchParams.keys()]).toEqual(['view', 'fs', 'body']);
 });
 
 test('verifiedRecently accepts the last two years only', () => {
