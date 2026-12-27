@@ -7,9 +7,9 @@ const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('bas
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
 // Signs the browser in as an account that has, or hasn't, passed the check. Returns what was asked of the server.
-async function signedIn(page: Page, confirmed: boolean) {
+async function signedIn(page: Page, confirmed: boolean, lastSignIn = '2026-01-01T00:00:00Z') {
   const seen = { deleted: 0, saved: [] as unknown[] };
-  const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'student@example.com', created_at: '2026-01-01T00:00:00Z', user_metadata: confirmed ? { age_ok: true } : {} };
+  const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'student@example.com', created_at: '2026-01-01T00:00:00Z', last_sign_in_at: lastSignIn, user_metadata: confirmed ? { age_ok: true } : {} };
   const session = { access_token: `${part({ alg: 'HS256' })}.${part({ sub: 'u1', exp: 4102444800 })}.sig`, refresh_token: 'r1', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user };
   const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
   await page.addInitScript((cookie) => {
@@ -54,6 +54,23 @@ test('under 13 deletes the account and blocks a second try', async ({ page }) =>
   await page.goto('/login');
   await expect(page.getByText('Sorry, you can’t have a Scholarly account.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
+});
+
+test('a slow device clock can’t get an older account deleted', async ({ page }) => {
+  const seen = await signedIn(page, false, '2026-06-01T00:00:00Z'); // signed in months after it was made
+  // A block stamped by a clock that is years behind, so the account looks newer than the block.
+  await page.context().addCookies([{ name: 'scholarly-age', value: '1000.', url: 'http://localhost:3000' }]);
+  await page.goto('/login/age');
+  await expect(page.getByRole('status')).toHaveText('Sorry, you can’t have a Scholarly account.');
+  expect(seen.deleted).toBe(0);
+});
+
+test('a brand-new account made after the block is deleted', async ({ page }) => {
+  const seen = await signedIn(page, false, '2026-01-01T00:05:00Z');
+  await page.context().addCookies([{ name: 'scholarly-age', value: '1000.', url: 'http://localhost:3000' }]);
+  await page.goto('/login/age');
+  await expect(page.getByRole('status')).toHaveText('Sorry, you can’t have a Scholarly account.');
+  expect(seen.deleted).toBe(1);
 });
 
 test('signing up under 13 sends nothing', async ({ page }) => {

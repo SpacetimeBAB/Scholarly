@@ -49,7 +49,9 @@ export default function AgeCard() {
       const block = ageBlock(document.cookie);
       if (!block) { setStep('ask'); return; }
       // Only an account made after the block, or the one already being removed, is deleted: an older one may be a relative's.
-      if (block.account === user.id || Date.parse(user.created_at) > block.since) await remove(user.id);
+      // The block's time comes from this device's clock, which can be wrong, so the account must also be brand new by the server's.
+      const brandNew = Date.parse(user.last_sign_in_at ?? '') - Date.parse(user.created_at) < 86_400_000;
+      if (block.account === user.id || (brandNew && Date.parse(user.created_at) > block.since)) await remove(user.id);
       else { await auth.signOut({ scope: 'local' }); setStep('refused'); }
     })().catch(() => setStep('stuck'));
   }, []);
