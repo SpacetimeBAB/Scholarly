@@ -11,7 +11,12 @@ export async function fetchPdf(url: string, signal: AbortSignal): Promise<Respon
   for (let hops = 0; upstream.status >= 300 && upstream.status < 400 && hops < 3; hops += 1) {
     const location = upstream.headers.get('location');
     const next = location ? new URL(location, current).toString() : '';
-    if (!isReaderHost(next)) return null;
+    if (!isReaderHost(next)) {
+      // Notes where a repository tried to send us, so a missing host can be spotted in the logs
+      console.warn(`PDF refused: ${new URL(current).hostname} redirected to ${next ? new URL(next).hostname : 'nowhere'}`);
+      await upstream.body?.cancel();
+      return null;
+    }
     current = next;
     upstream = await get(next);
   }
