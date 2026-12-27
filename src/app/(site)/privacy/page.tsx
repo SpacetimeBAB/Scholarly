@@ -1,6 +1,6 @@
 // The Privacy Policy. Every statement here describes what the code does today: update it when the data handling changes.
-import { BUILT, OPERATOR } from '../../../features/legal/facts';
-import LegalPage, { Email, Fact, type Section } from '../../../features/legal/LegalPage';
+import { BUILT } from '../../../features/legal/facts';
+import LegalPage, { Email, Operator, type Section } from '../../../features/legal/LegalPage';
 
 export const metadata = { title: 'Privacy Policy · Scholarly' };
 
@@ -10,7 +10,7 @@ const SECTIONS: Section[] = [
     title: 'Who we are',
     body: (
       <>
-        <p>Scholarly is run by <Fact value={OPERATOR.name} missing="operator's full name" /> in <Fact value={OPERATOR.state} missing="state" />, United States. It helps high school students find researchers and read research. In this policy, “we” means Scholarly and the person who runs it.</p>
+        <p>Scholarly is run by <Operator />. It helps students and independent researchers find researchers and read research. In this policy, “we” means Scholarly and the people named here.</p>
         <p>Questions or requests about your information go to <Email />.</p>
       </>
     ),
@@ -103,8 +103,9 @@ const SECTIONS: Section[] = [
           <li><strong>OpenAlex</strong> (research data): our server sends it your research areas, search words and questions, researcher names you search for, IDs of papers you’ve read, and profile keywords or highlighted terms used for recommendations. We don’t send your name, email or account.</li>
           <li><strong>NSF and NIH</strong> (public grant databases): our server sends a research area and a US state.</li>
           <li><strong>MapTiler</strong> (maps): when you open the map, your browser contacts it directly, so it receives your IP address and the map area you view.</li>
-          <li><strong>Google</strong>: only if you choose to sign in with Google, open a draft in Gmail{BUILT.gmailSend && ' or send an email through Gmail'}.</li>
-          {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you.</li>}
+          <li><strong>Google</strong>: only if you choose to sign in with Google{BUILT.gmailSend ? ', open a draft in Gmail or send an email through Gmail' : ', or open a draft in Gmail'}.</li>
+          {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you, such as a confirmation or password reset.</li>}
+          <li><strong>Cloudflare</strong> (our domain name and email forwarding): it forwards email you send to <Email />, so it receives your address and message.</li>
         </ul>
         <p>Paper files that open inside Scholarly are fetched by our server, so the paper’s website doesn’t see you. If you follow a link to another site, that site’s own policy applies.</p>
         <p>Typed questions are not saved to your account. Answers are held in our server’s memory for up to a day so the same question isn’t searched twice.</p>
