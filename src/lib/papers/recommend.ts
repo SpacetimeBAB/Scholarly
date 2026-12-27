@@ -63,11 +63,11 @@ export function areaOfPaper(paper: { title: string; abstract: string; subjects?:
 
 // Builds what the recommendations are asked from, for the area being researched.
 export function signalsFor(interest: Interest, prefs: Preferences, keywords: string[]): Signals {
-  // A note belongs to the area its paper was read in.
+  // A note belongs to the area its paper was read in; if the paper never counted as read, to the area its title names.
   const areaOf = new Map(prefs.reads.map((r) => [r.id, r.area]));
   const noted = Object.entries(prefs.drafts)
     .filter(([key, d]) => key.startsWith(PAPER_NOTE_PREFIX) && d.text)
-    .map(([key, d]) => { const id = key.slice(PAPER_NOTE_PREFIX.length); return { id, title: d.name, at: d.at, area: areaOf.get(id) ?? '' }; });
+    .map(([key, d]) => { const id = key.slice(PAPER_NOTE_PREFIX.length); return { id, title: d.name, at: d.at, area: areaOf.get(id) ?? areaOfPaper({ title: d.name, abstract: '' }, prefs.interests, prefs.activeId) }; });
   // Every paper read or noted, newest first, once each.
   const all = [...new Map([...noted, ...prefs.reads].sort((a, b) => (a.at < b.at ? 1 : -1)).map((r) => [r.id, r])).values()];
   const reads = all.filter((r) => r.area === interest.id).map((r) => ({ id: r.id, title: r.title }));

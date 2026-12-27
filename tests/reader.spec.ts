@@ -72,6 +72,9 @@ test('recommendations follow the chosen area, and a heavily read one only connec
   const two = signalsFor(sociology, prefs, []);
   expect(two.reads.map((r) => r.id)).toEqual(['W1']); // the particle physics note stays in particle physics
   expect(two.bridge).toBeUndefined(); // two papers are not yet a strong interest
+  // A note on a paper closed before it counted as read still belongs to the area its title names
+  const quick = { ...prefs, drafts: { [paperNoteKey('W9')]: { name: 'A sociology of science', text: 'note', at: '2026-03-01' } } };
+  expect(signalsFor(sociology, quick, []).reads.map((r) => r.id)).toContain('W9');
   expect(signalsFor(sociology, { ...prefs, reads: [...prefs.reads, read(4, particle.id)] }, []).bridge).toBe('Particle physics');
 });
 
