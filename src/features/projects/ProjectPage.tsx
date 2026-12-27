@@ -10,6 +10,7 @@ import { initials, miles } from '../researchers/helpers';
 import dash from '../dashboard/Dashboard.module.css';
 import styles from '../researchers/Researchers.module.css';
 import own from './Project.module.css';
+import Publications from './Publications';
 
 // Where a person's name leads: their profile when we know who they are, else the name search filled in with their name.
 const profileHref = (person: ProjectPerson) => `/researchers?${new URLSearchParams(person.researcherId ? { person: person.researcherId, name: person.name } : { name: person.name })}`;
@@ -18,6 +19,7 @@ export default function ProjectPage({ id }: { id: string }) {
   const prefs = usePreferences();
   const [loaded, setLoaded] = useState<{ project: ProjectDetail | null; error: string | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [whole, setWhole] = useState(false); // the rest of a long summary
 
   // Fetches the project
   useEffect(() => {
@@ -37,6 +39,10 @@ export default function ProjectPage({ id }: { id: string }) {
   const d = project && project.latitude !== null && project.longitude !== null && prefs.location
     ? miles(distanceInKilometers(decodeGeohash(prefs.location.geohash), { latitude: project.latitude, longitude: project.longitude }))
     : null;
+  // Opens the Researchers map on the grant's university.
+  const onMap = project && project.latitude !== null && project.longitude !== null
+    ? `/researchers?${new URLSearchParams({ university: project.institution, lat: String(project.latitude), lng: String(project.longitude) })}`
+    : null;
 
   return (
     <main className={dash.page}>
@@ -51,10 +57,11 @@ export default function ProjectPage({ id }: { id: string }) {
             {/* Header: the grant title, where it is and where the information comes from */}
             <header className={styles.profileHead}>
               <div className={styles.identity}>
-                <h1 id="project-title" className={styles.profileName}>{project.title}</h1>
+                <h1 id="project-title" className={`${styles.profileName} ${own.title}`}>{project.title}</h1>
                 <p className={styles.uni}>{project.institution}{d !== null && ` · ${d} mi away`}</p>
                 <p className={styles.badge}>{project.active ? 'Active' : 'Finished'} {project.source} grant{project.ends && ` · ${project.active ? 'runs until' : 'ended'} ${project.ends}`}</p>
                 <div className={styles.actions}>
+                  {onMap && <Link className={own.mapButton} href={onMap}>Show on map →</Link>}
                   <a className={styles.outline} href={project.url} target="_blank" rel="noopener noreferrer">Official {project.source} page</a>
                 </div>
               </div>
@@ -79,20 +86,26 @@ export default function ProjectPage({ id }: { id: string }) {
                 </section>
                 <section className={styles.locationCard}>
                   {/* Decorative street pattern, not a real map */}
-                  <div className={styles.mapArt} aria-hidden="true"><span /></div>
+                  {onMap
+                    ? <Link className={`${styles.mapArt} ${own.art}`} href={onMap} aria-label={`Show ${project.institution} on the map`}><span /></Link>
+                    : <div className={styles.mapArt} aria-hidden="true"><span /></div>}
                   <div className={own.where}>
                     <p className={styles.body}><strong>{project.institution}</strong></p>
                     <p className={styles.meta}>{[[project.city, project.state].filter(Boolean).join(', '), d !== null && `${d} mi from ${prefs.location!.label}`].filter(Boolean).join(' · ')}</p>
                   </div>
                 </section>
               </div>
-              {/* The grant's own summary */}
-              <section>
-                <h2 className={styles.sub}>Summary and goal</h2>
-                {project.summary.length === 0
-                  ? <p className={styles.muted}>No summary was published for this grant.</p>
-                  : <div className={own.summary}>{project.summary.map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
-              </section>
+              <div className={styles.column}>
+                {/* The grant's own summary: the opening paragraph first, the rest on request */}
+                <section>
+                  <h2 className={styles.sub}>Summary and goal</h2>
+                  {project.summary.length === 0
+                    ? <p className={styles.muted}>No summary was published for this grant.</p>
+                    : <div className={own.summary}>{(whole ? project.summary : project.summary.slice(0, 1)).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
+                  {project.summary.length > 1 && <button type="button" className={styles.textLink} aria-expanded={whole} onClick={() => setWhole((w) => !w)}>{whole ? 'Show less' : 'Read the full summary'}</button>}
+                </section>
+                <Publications id={project.id} source={project.source} />
+              </div>
             </div>
           </article>
           </div>

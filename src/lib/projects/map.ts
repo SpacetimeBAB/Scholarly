@@ -1,5 +1,5 @@
 // Pure helpers that turn raw NSF and NIH grant records into one shape (no network here, so unit specs can test them).
-import type { ProjectSource } from './types';
+import type { NearbyPreprint, ProjectPublication, ProjectSource } from './types';
 
 export type NsfAward = {
   id?: string; title?: string; abstractText?: string; pdPIName?: string; coPDPI?: string[];
@@ -19,6 +19,7 @@ export type Grant = {
   id: string; source: ProjectSource; title: string; abstract: string; institution: string;
   city: string; state: string; zip: string; latitude: number | null; longitude: number | null;
   startDate: string; endDate: string; url: string; people: Array<{ name: string; lead: boolean }>;
+  core?: string; // NIH's number for the whole project, used to find its papers
 };
 
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
@@ -74,7 +75,7 @@ export function fromNih(project: NihProject): Grant | null {
   if (!project.appl_id || !title || !organization?.org_name || people.length === 0) return null;
   if (NOT_RESEARCH_TITLE.test(title) || NOT_RESEARCH_CODE.test(project.core_project_num ?? '')) return null;
   return {
-    id: `nih-${project.appl_id}`, source: 'NIH', title, abstract: cleanAbstract(project.abstract_text ?? ''),
+    id: `nih-${project.appl_id}`, source: 'NIH', core: project.core_project_num ?? undefined, title, abstract: cleanAbstract(project.abstract_text ?? ''),
     institution: titleCase(organization.org_name), city: titleCase(organization.org_city ?? ''), state: organization.org_state ?? '', zip: organization.org_zipcode ?? '',
     latitude: project.geo_lat_lon?.lat ?? null, longitude: project.geo_lat_lon?.lon ?? null,
     startDate: project.project_start_date ?? '', endDate: project.project_end_date ?? '',
@@ -126,4 +127,47 @@ export function matchAuthor(name: string, authors: Array<{ id?: string; display_
   // Split records of one person: the one with the most papers is the real profile.
   const picked = same.sort((a, b) => (b.works_count ?? 0) - (a.works_count ?? 0))[0];
   return picked?.id?.split('/').pop() ?? null;
+}
+
+export type PreprintWork = {
+  id?: string; display_name?: string | null; publication_date?: string | null; cited_by_count?: number;
+  authorships?: Array<{ author?: { display_name?: string | null }; institutions?: Array<{ id?: string }> }>;
+};
+
+// Reviews and commentary are not open research someone could join.
+const NOT_NEW_WORK = /\b(review|survey|overview|comment on|reply to|perspectives?|lecture notes|primer|tutorial|preface|in memory)\b/i;
+
+// Chooses which preprints to show: ones naming the area in the title first, then the most cited, then the newest.
+export function pickPreprints(works: PreprintWork[], area: string, nearby: Map<string, { name: string; distanceKm: number }>, most: number): NearbyPreprint[] {
+  const titles = new Set<string>();
+  const rank = (work: PreprintWork) => relevance({ title: work.display_name ?? '', abstract: '' }, area);
+  return [...works]
+    .sort((a, b) => rank(b) - rank(a) || (b.cited_by_count ?? 0) - (a.cited_by_count ?? 0) || (b.publication_date ?? '').localeCompare(a.publication_date ?? ''))
+    .flatMap((work): NearbyPreprint[] => {
+      const id = work.id?.split('/').pop() ?? '';
+      const title = withoutContacts(work.display_name ?? '').replace(/\$([^$]*)\$/g, '$1'); // math marks like $3$
+      if (!/^W\d+$/.test(id) || !title || NOT_NEW_WORK.test(title) || titles.has(title.toLowerCase())) return [];
+      // The first author at a nearby university is the person to write to.
+      for (const authorship of work.authorships ?? []) {
+        const place = (authorship.institutions ?? []).map((i) => nearby.get(i.id?.split('/').pop() ?? '')).find(Boolean);
+        const author = authorship.author?.display_name?.trim();
+        if (!place || !author) continue;
+        titles.add(title.toLowerCase());
+        const date = new Date(work.publication_date ?? '');
+        return [{ id, title, author, others: (work.authorships?.length ?? 1) > 1, institution: place.name, distanceKm: place.distanceKm,
+          date: Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }) }];
+      }
+      return [];
+    })
+    .slice(0, most);
+}
+
+export type ListedPublication = Omit<ProjectPublication, 'workId' | 'free'> & { doi: string | null };
+
+// NSF sends each paper as one line split by "~": journal, year, volume, authors, DOI address, title.
+export function fromNsfPublication(line: string): ListedPublication | null {
+  const [venue, year, , , address, title] = line.split('~').map((part) => part?.trim() ?? '');
+  if (!title) return null;
+  const doi = /^https?:\/\/(dx\.)?doi\.org\/(10\..+)$/i.exec(address ?? '')?.[2] ?? null;
+  return { title: withoutContacts(title), year: Number(year) || null, venue: venue && venue !== 'N' ? venue : null, doi, url: doi ? `https://doi.org/${encodeURI(doi)}` : null };
 }

@@ -3,21 +3,21 @@ import { unstable_cache } from 'next/cache';
 import { fromNih, fromNsf, relevance, type Grant, type NihProject, type NsfAward } from './map';
 import type { ProjectSource } from './types';
 
-const VERSION = 'projects-v1'; // part of the cache key: bump when mapping or filtering changes
+const VERSION = 'projects-v2'; // part of the cache key: bump when mapping or filtering changes
 const TIMEOUT_MS = 12_000;
 const NSF_PAGE = 25; // the most NSF returns at once
 const NSF_MAX_PAGES = 8;
 const NIH_LIMIT = 500;
-const NSF_URL = 'https://api.nsf.gov/services/v1/awards';
+export const NSF_URL = 'https://api.nsf.gov/services/v1/awards';
 const NIH_URL = 'https://api.reporter.nih.gov/v2/projects/search';
 const NSF_FIELDS = 'id,title,abstractText,pdPIName,coPDPI,awardeeName,awardeeCity,awardeeStateCode,awardeeZipCode,startDate,expDate';
 const NIH_FIELDS = ['ApplId', 'CoreProjectNum', 'ProjectTitle', 'AbstractText', 'Organization', 'PrincipalInvestigators', 'GeoLatLon', 'ProjectStartDate', 'ProjectEndDate', 'ProjectDetailUrl'];
 
 // What the list needs from a grant. The abstract is left out so a whole state fits in the cache.
-export type ListedGrant = Omit<Grant, 'abstract' | 'people' | 'url' | 'startDate'> & { lead: string; relevance: number };
+export type ListedGrant = Omit<Grant, 'abstract' | 'people' | 'url' | 'startDate' | 'core'> & { lead: string; relevance: number };
 
 // One request to a grant database. Failures are logged without the address or query.
-async function request<T>(source: ProjectSource, url: string, init?: RequestInit): Promise<T> {
+export async function request<T>(source: ProjectSource, url: string, init?: RequestInit): Promise<T> {
   try {
     const response = await fetch(url, { ...init, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) throw new Error(`status ${response.status}`);
@@ -46,7 +46,7 @@ async function fetchNsf(area: string, state: string): Promise<Grant[]> {
   return [first, ...rest].flatMap((reply) => reply.award ?? []).flatMap((award) => fromNsf(award) ?? []);
 }
 
-const searchNih = (criteria: object, limit: number) => request<{ results?: NihProject[] }>('NIH', NIH_URL, {
+export const searchNih = (criteria: object, limit: number) => request<{ results?: NihProject[] }>('NIH', NIH_URL, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ criteria, include_fields: NIH_FIELDS, limit }),
 });
 

@@ -68,6 +68,8 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Each row: grant title, then "University of Miami · Dr. Name · 19 mi" (the lead if several). Clicking opens a short project page in the researcher profile look: summary and goal, people (clickable), where.
 - Little nearby: widen the distance and say so. Outside the US (no grant data): keep the nearby people list.
 - Later, not now: professors claim projects and post what help they want.
+- Added Dec 26 (his): when grants are few, at most 2 preprints that someone could actually contribute to; "Dr." is fine; the project page lists the publications the grant produced, readable in Scholarly, and has a button that shows the university on the map.
+- Preprint rule (Claude's pick): fewer than 5 grants; screened servers only; last 12 months; a team of 10 or fewer with someone at a nearby university; no reviews or commentary; title matches first, then most cited, then newest.
 - Starting values, easy to change (Claude's picks): 60, 120, then 300 miles until 5 are found; passing mentions, conferences, travel, training and equipment awards are left out; clearest match first, then closest.
 
 ## Researchers and Papers

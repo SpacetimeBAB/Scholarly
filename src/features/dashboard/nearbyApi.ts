@@ -1,5 +1,6 @@
 // The "near me" requests: researchers (onboarding's location step, and the Dashboard outside the US) and projects.
 import type { NearbyProjects } from '../../lib/projects/nearby';
+import type { NearbyPreprint } from '../../lib/projects/types';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import type { StoredLocation } from '../../storage/preferences';
 
@@ -23,4 +24,4 @@ export const fetchNear = (location: Where, topic: string, signal: AbortSignal) =
 
 // Asks for active research projects near one location. Outside the US it only says so.
 export const fetchProjects = (location: Where, topic: string, signal: AbortSignal) =>
-  post<Partial<NearbyProjects> & { location?: StoredLocation; outsideUs?: boolean }>('/api/projects', location, topic, signal);
+  post<Partial<NearbyProjects> & { location?: StoredLocation; outsideUs?: boolean; preprints?: NearbyPreprint[]; preprintsFailed?: boolean }>('/api/projects', location, topic, signal);

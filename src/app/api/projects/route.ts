@@ -3,6 +3,8 @@ import { isAllowedOrigin, requireApiAccess } from '../../../lib/api/guard';
 import { isInUs } from '../../../lib/places';
 import { searchWords } from '../../../lib/projects/map';
 import { findNearbyProjects } from '../../../lib/projects/nearby';
+import { findNearbyPreprints } from '../../../lib/projects/preprints';
+import { ENOUGH } from '../../../lib/projects/steps';
 import { resolveRequestLocation, type LocationBody } from '../../../lib/recommendations/request-location';
 
 export const maxDuration = 30;
@@ -38,9 +40,14 @@ export async function POST(request: NextRequest) {
 
   // Both grant databases are US only; elsewhere the Dashboard lists nearby researchers instead.
   if (!isInUs(location.latitude, location.longitude)) return NextResponse.json({ location: place, outsideUs: true });
+  let found;
   try {
-    return NextResponse.json({ location: place, ...await findNearbyProjects(searchWords(area), location) });
+    found = await findNearbyProjects(searchWords(area), location);
   } catch {
     return NextResponse.json({ error: 'Grant data is temporarily unavailable. Try again in a minute.' }, { status: 502 });
   }
+  // With few grants nearby, a couple of new preprints fill the gap.
+  if (found.projects.length >= ENOUGH) return NextResponse.json({ location: place, ...found, preprints: [] });
+  const preprints = await findNearbyPreprints(searchWords(area), location).catch(() => null);
+  return NextResponse.json({ location: place, ...found, preprints: preprints ?? [], ...(preprints ? {} : { preprintsFailed: true }) });
 }

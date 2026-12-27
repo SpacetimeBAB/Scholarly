@@ -26,11 +26,14 @@ import styles from './Researchers.module.css';
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <p className={styles.pad} aria-busy="true">Loading map…</p> }); // MapLibre only loads on the client
 
-// `linked` is a person opened from a project page: their id when known, else just the name to search for.
-export default function ResearchersClient({ linked }: { linked?: { id: string | null; name: string } }) {
+// From a project page: `linked` is a person (their id when known, else just the name to search for),
+// and `university` is the grant's university to show on the map.
+type Props = { linked?: { id: string | null; name: string }; university?: { name: string; lat: number; lng: number } | null };
+
+export default function ResearchersClient({ linked, university = null }: Props) {
   const prefs = usePreferences();
   const router = useRouter();
-  const [view, setView] = useState<View>('people');
+  const [view, setView] = useState<View>(university ? 'map' : 'people');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null); // university opened from a profile
   const [openedId, setOpenedId] = useState<string | null>(null); // profile opened from the map, to bring into view
@@ -115,7 +118,7 @@ export default function ResearchersClient({ linked }: { linked?: { id: string | 
   } else if (view === 'people') {
     body = <PeopleView {...list} area={active.label} from={spot ? 'your custom spot' : prefs.location!.label} customSpot={spot !== null} reveal={openedId !== null} onOpenMap={(universityId) => { setFocusId(universityId); setView('map'); }} />;
   } else {
-    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} filterId={filterId} onFilter={setFilterId} onOpenProfile={openProfile} />;
+    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} filterId={filterId} onFilter={setFilterId} onOpenProfile={openProfile} linked={university} />;
   }
 
   return (

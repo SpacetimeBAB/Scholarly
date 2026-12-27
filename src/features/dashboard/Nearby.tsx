@@ -6,7 +6,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ENOUGH, RADIUS_STEPS_MILES } from '../../lib/projects/steps';
-import type { ProjectSource, ProjectSummary } from '../../lib/projects/types';
+import type { NearbyPreprint, ProjectSource, ProjectSummary } from '../../lib/projects/types';
 import { updatePreferences, type Interest, type StoredLocation } from '../../storage/preferences';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { recordProgress } from '../../storage/progress';
@@ -18,7 +18,7 @@ import styles from './Dashboard.module.css';
 
 // Projects in the US, researchers elsewhere
 type Found =
-  | { kind: 'projects'; projects: ProjectSummary[]; radiusMiles: number; closeCount: number; missing: ProjectSource[] }
+  | { kind: 'projects'; projects: ProjectSummary[]; radiusMiles: number; closeCount: number; missing: ProjectSource[]; preprints: NearbyPreprint[]; preprintsFailed: boolean }
   | { kind: 'people'; people: ResearcherSummary[] };
 type Loaded = { key: string; found: Found | null; error: string | null };
 const FIRST_SHOWN = ENOUGH; // keeps the card short
@@ -45,9 +45,9 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
       const nextLocation = source && resolved ? { geohash: resolved.geohash, label: resolved.label } : location!;
       const found: Found = reply.outsideUs
         ? { kind: 'people', people: (await fetchNear({ geohash: nextLocation.geohash }, interest.label, controller.signal)).recommendations ?? [] }
-        : { kind: 'projects', projects: reply.projects ?? [], radiusMiles: reply.radiusMiles!, closeCount: reply.closeCount!, missing: reply.missing ?? [] };
+        : { kind: 'projects', projects: reply.projects ?? [], radiusMiles: reply.radiusMiles!, closeCount: reply.closeCount!, missing: reply.missing ?? [], preprints: reply.preprints ?? [], preprintsFailed: Boolean(reply.preprintsFailed) };
       setLoaded({ key: `${areaId}@${nextLocation.geohash}`, found, error: null });
-      if (found.kind === 'projects' ? found.projects.length : found.people.length) recordProgress('search', areaId); // counts once per research area
+      if (found.kind === 'projects' ? found.projects.length + found.preprints.length : found.people.length) recordProgress('search', areaId); // counts once per research area
       if (source) { updatePreferences((p) => ({ ...p, location: nextLocation })); setSource(null); }
     })().catch((e: unknown) => {
       if (e instanceof DOMException && e.name === 'AbortError') return;
@@ -112,6 +112,20 @@ function ProjectRows({ found, shown }: { found: Extract<Found, { kind: 'projects
             <p className={styles.meta}>{p.institution} · Dr. {p.lead} · {Math.round(p.distanceKm * MILES_PER_KM)} mi</p>
           </li>
         ))}</ul>}
+      {/* A couple of new preprints when there are few grants */}
+      {found.preprints.length > 0 && (
+        <>
+          <h3 className={styles.subheading}>New preprints nearby</h3>
+          <p className={styles.meta}>Early papers from small teams, not yet peer reviewed.</p>
+          <ul className={`${styles.list} ${styles.preprints}`}>{found.preprints.map((p) => (
+            <li key={p.id} className={styles.item}>
+              <Link href={`/papers?id=${p.id}&q=${encodeURIComponent(p.title)}`} className={`${styles.itemTitle} ${styles.titleLink}`}>{p.title}</Link>
+              <p className={styles.meta}>{p.institution} · {p.author}{p.others ? ' et al.' : ''} · {Math.round(p.distanceKm * MILES_PER_KM)} mi{p.date && ` · ${p.date}`}</p>
+            </li>
+          ))}</ul>
+        </>
+      )}
+      {found.preprintsFailed && <p role="status" className={styles.meta}>Preprints could not be loaded.</p>}
     </>
   );
 }

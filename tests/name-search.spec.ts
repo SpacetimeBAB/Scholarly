@@ -9,6 +9,7 @@ const projects = Array.from({ length: 10 }, (_, i) => ({ id: `nsf-${i + 1}`, sou
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/projects', (route) => route.fulfill({ json: { location: PREFS.location, projects, radiusMiles: 120, closeCount: 2, missing: [] } }));
+  await page.route('**/api/projects/*/publications', (route) => route.fulfill({ json: { publications: [{ title: 'Gene paper', year: 2026, venue: 'Cell', workId: 'W7', url: null, free: true }, { title: 'Closed paper', year: 2025, venue: null, workId: null, url: 'https://doi.org/10.1/x', free: false }] } }));
   await page.route('**/api/projects/*', (route) => route.fulfill({ json: { id: 'nsf-1', source: 'NSF', title: 'Grant 1', summary: ['We study genes.'], institution: 'Test University', city: 'Palo Alto', state: 'CA', latitude: 37.4, longitude: -122.1, startYear: 2025, ends: 'May 2027', active: true, url: 'https://www.nsf.gov/awardsearch/showAward?AWD_ID=1', people: [{ name: 'Far Away', lead: true, researcherId: 'A99' }, { name: 'Bo Diaz', lead: false, researcherId: null }] } }));
   await page.addInitScript((prefs) => localStorage.setItem('scholarly.preferences.v1', JSON.stringify(prefs)), PREFS);
   await page.route('**/api/recommendations', (route) => route.fulfill({ json: { recommendations: nearby } }));
@@ -72,4 +73,20 @@ test('outside the US the Dashboard lists researchers instead', async ({ page }) 
   await page.route('**/api/projects', (route) => route.fulfill({ json: { location: PREFS.location, outsideUs: true } }));
   await page.goto('/dashboard');
   await expect(page.getByText('Nearby Person 1')).toBeVisible();
+});
+
+test('a project lists its publications and shows its university on the map', async ({ page }) => {
+  await page.goto('/projects/nsf-1');
+  await expect(page.getByRole('link', { name: 'Read Gene paper in Papers' })).toHaveAttribute('href', '/papers?id=W7&q=Gene%20paper');
+  await expect(page.getByRole('link', { name: 'Closed paper at the publisher' })).toHaveAttribute('href', 'https://doi.org/10.1/x');
+  await page.getByRole('link', { name: 'Show on map →' }).click();
+  await expect(page.getByRole('radio', { name: 'Map' })).toBeChecked();
+});
+
+test('two preprints fill in when grants are few', async ({ page }) => {
+  await page.unroute('**/api/projects');
+  await page.route('**/api/projects', (route) => route.fulfill({ json: { location: PREFS.location, projects: projects.slice(0, 2), radiusMiles: 300, closeCount: 2, missing: [], preprints: [{ id: 'W9', title: 'Fresh preprint', author: 'Jane Doe', others: true, institution: 'Test University', date: 'Mar 2026', distanceKm: 16 }] } }));
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'New preprints nearby' })).toBeVisible();
+  await expect(page.getByText('Test University · Jane Doe et al. · 10 mi · Mar 2026')).toBeVisible();
 });

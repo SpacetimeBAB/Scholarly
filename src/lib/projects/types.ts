@@ -11,6 +11,20 @@ export type ProjectSummary = {
   distanceKm: number;
 };
 
+// A new preprint from a nearby university, shown when there are few grants
+export type NearbyPreprint = {
+  id: string; // OpenAlex work id, opens in the Papers reader
+  title: string;
+  author: string; // the first author at the nearby university
+  others: boolean; // whether there are more authors
+  institution: string;
+  date: string; // "Mar 2026"
+  distanceKm: number;
+};
+
+// A paper the grant produced. `workId` is set when it can open inside Scholarly; `url` is the publisher otherwise.
+export type ProjectPublication = { title: string; year: number | null; venue: string | null; workId: string | null; url: string | null; free: boolean };
+
 // Someone on a project. `researcherId` is set only when we are confident which OpenAlex author they are.
 export type ProjectPerson = { name: string; lead: boolean; researcherId: string | null };
 

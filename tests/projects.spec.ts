@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { cleanAbstract, fromNih, fromNsf, matchAuthor, matchInstitution, relevance, titleCase } from '../src/lib/projects/map';
+import { cleanAbstract, fromNih, fromNsf, fromNsfPublication, matchAuthor, matchInstitution, pickPreprints, relevance, titleCase } from '../src/lib/projects/map';
 
 test('grant records never keep emails or phone numbers', () => {
   const grant = fromNsf({ id: '1', title: 'Dark matter', pdPIName: 'Ada Lee', coPDPI: ['Bo C Diaz bo@uni.edu'], awardeeName: 'Test University', abstractText: 'Write to ada@uni.edu or 305-555-0100.\r\n<br/>This award reflects NSF\'s statutory mission and more.' });
@@ -37,4 +37,18 @@ test('people are only linked to a profile when the name clearly matches', () => 
   expect(matchInstitution('Miami Dade College', index)).toBeNull();
   expect(matchAuthor('Kevin P Knudson', [{ id: 'https://openalex.org/A1', display_name: 'Kevin P. Knudson', works_count: 9 }])).toBe('A1');
   expect(matchAuthor('Kevin Knudson', [{ id: 'A2', display_name: 'Karl Knudson' }])).toBeNull();
+});
+
+test('preprints: small teams near you, no reviews, at most two', () => {
+  const nearby = new Map([['I1', { name: 'Test University', distanceKm: 10 }]]);
+  const work = (id: string, title: string, cited: number, institution = 'I1') => ({ id: `https://openalex.org/${id}`, display_name: title, cited_by_count: cited, publication_date: '2026-03-02', authorships: [{ author: { display_name: 'Jane Doe' }, institutions: [{ id: `https://openalex.org/${institution}` }] }] });
+  const picked = pickPreprints([work('W1', 'A review of cosmology', 90), work('W2', 'Dark energy fits in $3$ dimensions', 9), work('W3', 'Cosmology from lensing', 1), work('W4', 'Cosmology elsewhere', 50, 'I9'), work('W5', 'More data', 2)], 'cosmology', nearby, 2);
+  expect(picked.map((p) => p.id)).toEqual(['W3', 'W2']);
+  expect(picked[1].title).toBe('Dark energy fits in 3 dimensions');
+  expect(picked[0]).toMatchObject({ author: 'Jane Doe', others: false, institution: 'Test University', date: 'Mar 2026' });
+});
+
+test('an NSF publication line gives its title, venue, year and DOI', () => {
+  expect(fromNsfPublication('Physical Review D~2026~113~Han, Muxin~https://doi.org/10.1103/kbw3-m49g~Spinfoam path integral~N~1~1~OSTI~2026-05-11')).toMatchObject({ title: 'Spinfoam path integral', venue: 'Physical Review D', year: 2026, doi: '10.1103/kbw3-m49g' });
+  expect(fromNsfPublication('N~2025~1~A~N~Untitled work')).toMatchObject({ venue: null, doi: null, url: null });
 });

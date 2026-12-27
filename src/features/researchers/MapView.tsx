@@ -27,9 +27,10 @@ type Props = ListProps & {
   filterId: string | null; // set only by clicking a pin
   onFilter: (next: string | null) => void;
   onOpenProfile: (researcher: ResearcherSummary) => void;
+  linked?: { name: string; lat: number; lng: number } | null; // a grant's university, opened from a project page
 };
 
-export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea, focusId, filterId, onFilter, onOpenProfile, ...list }: Props) {
+export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea, focusId, filterId, onFilter, onOpenProfile, linked, ...list }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const [ready, setReady] = useState(false);
@@ -78,7 +79,7 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     // One lost tile is normal, so warn only when the map truly cannot load: counted per round, judged once the map is idle.
     const TILES_FAILED = 'Map tiles could not be loaded. The list still works.';
-    const ownSources = ['circle', 'you', 'universities', 'arc', 'arc-end']; // local data, says nothing about the network
+    const ownSources = ['circle', 'you', 'universities', 'arc', 'arc-end', 'linked']; // local data, says nothing about the network
     let loaded = false;
     let showing = false;
     let arrived = 0;
@@ -107,11 +108,13 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
       map.addSource('universities', { type: 'geojson', data: empty });
       map.addSource('arc', { type: 'geojson', data: empty });
       map.addSource('arc-end', { type: 'geojson', data: empty });
+      map.addSource('linked', { type: 'geojson', data: empty });
       map.addLayer({ id: 'circle-fill', type: 'fill', source: 'circle', paint: { 'fill-color': COLOR.highlight, 'fill-opacity': 0.14 } });
       map.addLayer({ id: 'circle-line', type: 'line', source: 'circle', paint: { 'line-color': COLOR.cobalt, 'line-width': 1.5 } });
       map.addLayer({ id: 'you', type: 'circle', source: 'you', paint: { 'circle-color': COLOR.blue, 'circle-radius': 6, 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 2 } });
       map.addLayer({ id: 'arc', type: 'line', source: 'arc', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': COLOR.cobalt, 'line-width': 2.5 } });
       map.addLayer({ id: 'arc-ring', type: 'circle', source: 'arc-end', paint: { 'circle-opacity': 0, 'circle-stroke-color': COLOR.cobalt, 'circle-stroke-width': 2, 'circle-stroke-opacity': 0, 'circle-radius-transition': { duration: 0 }, 'circle-stroke-opacity-transition': { duration: 0 } } });
+      map.addLayer({ id: 'linked', type: 'circle', source: 'linked', paint: { 'circle-color': COLOR.cobalt, 'circle-radius': 11, 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 3 } });
       map.addLayer({ id: 'pins', type: 'circle', source: 'universities', paint: { 'circle-color': COLOR.cobalt, 'circle-radius': ['case', ['get', 'on'], 17, 14], 'circle-stroke-color': COLOR.white, 'circle-stroke-width': 2 } });
       // Count labels use whichever font the chosen map style already loads.
       const font = map.getStyle().layers.map((l) => (l.layout as Record<string, unknown> | undefined)?.['text-font']).find(Array.isArray) as string[] | undefined;
@@ -149,8 +152,28 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
 
   const selectedUni = list.researchers.find((r) => r.id === list.selectedId)?.institution.id ?? focusId;
   const target = groups.find((g) => g.id === (filterId ?? selectedUni)); // where the arc lands
-  const targetLng = target?.lng;
-  const targetLat = target?.lat;
+  // A project page's university. If researchers are pinned there, that pin's spot is used so it is not marked twice.
+  const pinned = linked && groups.find((g) => linked.name.toLowerCase().startsWith(g.name.toLowerCase()) || distanceInKilometers({ latitude: g.lat, longitude: g.lng }, { latitude: linked.lat, longitude: linked.lng }) < 2);
+  const spotLng = pinned?.lng ?? linked?.lng;
+  const spotLat = pinned?.lat ?? linked?.lat;
+  // Until a researcher or pin is picked, the arc lands on that university.
+  const opening = linked && !filterId && !list.selectedId && !focusId ? { lng: spotLng!, lat: spotLat! } : null;
+  const targetLng = opening?.lng ?? target?.lng;
+  const targetLat = opening?.lat ?? target?.lat;
+
+  // Marks and names that university, and frames it together with your area.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !linked || spotLng === undefined || spotLat === undefined) return;
+    (map.getSource('linked') as GeoJSONSource).setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [spotLng, spotLat] } });
+    const label = new maplibregl.Popup({ offset: 20, closeOnClick: false, focusAfterOpen: false }).setLngLat([spotLng, spotLat]).setText(linked.name).addTo(map);
+    // After the search circle has been fitted, so this view wins. On phones the map sits under the list, so it is scrolled to.
+    const timer = window.setTimeout(() => {
+      fitArc(spotLng, spotLat);
+      if (window.matchMedia('(max-width: 820px)').matches) container.current?.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' });
+    }, 0);
+    return () => { window.clearTimeout(timer); label.remove(); };
+  }, [ready, linked, spotLng, spotLat, fitArc]);
 
   // Draws the arc to the chosen university, then a ring where it lands (all at once for reduced motion).
   useEffect(() => {
