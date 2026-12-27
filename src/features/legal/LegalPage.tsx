@@ -13,7 +13,7 @@ export function Fact({ value, missing }: { value: string; missing: string }) {
 export const Email = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
 export default function LegalPage({ title, summary, sections }: { title: string; summary: React.ReactNode; sections: Section[] }) {
-  const draft = !OPERATOR.name || !OPERATOR.state || !OPERATOR.effective;
+  const draft = !OPERATOR.name || !OPERATOR.guardian || !OPERATOR.state || !OPERATOR.effective; // no effective date until the drafts are approved
   return (
     <main className={styles.page}>
       {/* Title and the short version */}

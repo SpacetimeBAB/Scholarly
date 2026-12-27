@@ -9,7 +9,7 @@ const SECTIONS: Section[] = [
   {
     id: 'agreement',
     title: 'The agreement',
-    body: <p>These terms are an agreement between you and <Fact value={OPERATOR.name} missing="operator's full name" />, who runs Scholarly. By using Scholarly you agree to them and to the <Link href="/privacy">Privacy Policy</Link>. If you don’t agree, please don’t use it.</p>,
+    body: <p>These terms are an agreement between you and <Fact value={OPERATOR.name} missing="operator's full name" />, who runs Scholarly, together with <Fact value={OPERATOR.guardian} missing="parent or guardian's full name" /> as parent or guardian. In these terms, “we” means Scholarly and the two of them. By using Scholarly you agree to them and to the <Link href="/privacy">Privacy Policy</Link>. If you don’t agree, please don’t use it.</p>,
   },
   {
     id: 'who-can-use',

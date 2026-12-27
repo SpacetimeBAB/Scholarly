@@ -42,13 +42,13 @@ const SECTIONS: Section[] = [
         <ul>
           <li>Your research areas and the optional note about what interests you.</li>
           <li>Your profile paper: name, schools, goal, abstract, keywords, skills, projects, classes and reading, and any pictures you add.</li>
-          <li>Drafts of emails to researchers (the message only, not their email address) and your notes on papers.</li>
+          <li>Drafts of emails to researchers (the subject and message, never their email address) and your notes on papers.</li>
           <li>Phrases you highlight in a paper to ask about, if explanations are available.</li>
         </ul>
         <h3>What you do</h3>
         <ul>
           <li>Which papers you’ve read, so we can recommend others.</li>
-          <li>A record of actions such as searching, opening a researcher’s profile, copying an email draft or publishing your paper, with the date and research area. It reveals words on the home page.</li>
+          <li>A record of actions such as searching, opening a researcher’s profile, copying or opening an email draft or publishing your paper, with the date and research area. It reveals words on the home page.</li>
         </ul>
         <h3>Your rough location, only if you choose to give it</h3>
         <p>You can share your location or type a ZIP code or city. We turn it into an area about 3 miles wide and keep that area, its place name and when you agreed. We never save your exact coordinates or ZIP code with your account. What you type into the place search can appear for a short time in our host’s request logs. “Change” lets you pick another place or remove the saved one.</p>
@@ -103,7 +103,7 @@ const SECTIONS: Section[] = [
           <li><strong>OpenAlex</strong> (research data): our server sends it your research areas, search words and questions, researcher names you search for, IDs of papers you’ve read, and profile keywords or highlighted terms used for recommendations. We don’t send your name, email or account.</li>
           <li><strong>NSF and NIH</strong> (public grant databases): our server sends a research area and a US state.</li>
           <li><strong>MapTiler</strong> (maps): when you open the map, your browser contacts it directly, so it receives your IP address and the map area you view.</li>
-          <li><strong>Google</strong>: only if you choose to sign in with Google{BUILT.gmailSend && ' or send an email through Gmail'}.</li>
+          <li><strong>Google</strong>: only if you choose to sign in with Google, open a draft in Gmail{BUILT.gmailSend && ' or send an email through Gmail'}.</li>
           {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you.</li>}
         </ul>
         <p>Paper files that open inside Scholarly are fetched by our server, so the paper’s website doesn’t see you. If you follow a link to another site, that site’s own policy applies.</p>
@@ -122,7 +122,11 @@ const SECTIONS: Section[] = [
         <p>Scholarly’s use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. We don’t use it for ads or to train AI, and no person reads it.</p>
       </>
     ) : (
-      <p>Scholarly doesn’t send email for you. You copy your draft into your own mail app. We don’t ask for or save researchers’ email addresses.</p>
+      <>
+        <p>Scholarly doesn’t send email for you. You send your draft yourself, for example by copying it into your own mail app.</p>
+        <p>If you use “Open in Gmail”, a new Gmail tab opens with the address you typed, the subject and the message. They go from your browser to Google inside the link, and you press Send there. We don’t ask Google for any permission or read anything from your Gmail.</p>
+        <p>We never save the researcher’s email address. Your subject and message are saved as drafts, as described above.</p>
+      </>
     ),
   },
   {
