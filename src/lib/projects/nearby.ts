@@ -33,6 +33,7 @@ export async function findNearbyProjects(area: string, origin: Point): Promise<N
   let found: Array<ListedGrant & { distanceKm: number }> = [];
   let radiusMiles = RADIUS_STEPS_MILES[0];
   let closeCount = 0;
+  let answered = false; // whether any database replied for any state
 
   for (const [step, miles] of RADIUS_STEPS_MILES.entries()) {
     const radiusKm = miles * KM_PER_MILE;
@@ -41,7 +42,7 @@ export async function findNearbyProjects(area: string, origin: Point): Promise<N
     for (let i = 0; i < wanted.length; i += STATES_AT_ONCE) {
       await Promise.all(wanted.slice(i, i + STATES_AT_ONCE).map(async (state) => {
         const results = await Promise.allSettled(SOURCES.map((source) => grantsInState(source, area, state)));
-        results.forEach((result, n) => { if (result.status === 'rejected') failed.add(SOURCES[n]); });
+        results.forEach((result, n) => { if (result.status === 'rejected') failed.add(SOURCES[n]); else answered = true; });
         byState.set(state, results.flatMap((result) => (result.status === 'fulfilled' ? result.value : [])));
       }));
     }
@@ -57,7 +58,8 @@ export async function findNearbyProjects(area: string, origin: Point): Promise<N
       .filter((grant) => { const key = grant.title.toLowerCase(); return titles.has(key) ? false : Boolean(titles.add(key)); });
     radiusMiles = miles;
     if (step === 0) closeCount = found.length;
-    if (found.length >= ENOUGH || failed.size === SOURCES.length) break;
+    // Stops when there is enough, or when nothing at all is answering.
+    if (found.length >= ENOUGH || (!answered && failed.size === SOURCES.length)) break;
   }
   if (failed.size === SOURCES.length && found.length === 0) throw new Error('Grant data is temporarily unavailable.');
 

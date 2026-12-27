@@ -26,9 +26,12 @@ const workId = (work?: Work) => work?.id?.split('/').pop() ?? null;
 // NSF lists the papers on the grant itself
 async function fromNsfGrant(number: string): Promise<ProjectPublication[]> {
   const reply = await request<{ response?: { award?: Array<{ publicationResearch?: string[]; publicationConference?: string[] }> } }>('NSF', `${NSF_URL}/${number}.json?printFields=id,publicationResearch,publicationConference`);
-  const award = reply.response?.award?.[0];
-  const listed = [...(award?.publicationResearch ?? []), ...(award?.publicationConference ?? [])]
-    .flatMap((line) => fromNsfPublication(line) ?? [])
+  if (!reply.response?.award) throw new Error('NSF unavailable'); // a notice must not be cached as "no papers"
+  const award = reply.response.award[0];
+  const lines = [...(award?.publicationResearch ?? []), ...(award?.publicationConference ?? [])];
+  // NSF can list one paper twice.
+  const papers = new Map(lines.flatMap((line) => fromNsfPublication(line) ?? []).map((paper) => [(paper.doi ?? paper.title).toLowerCase(), paper]));
+  const listed = [...papers.values()]
     .sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
     .slice(0, MOST_LISTED);
   // A DOI holding "|" or "," would break the lookup filter, so it is only linked to the publisher.
@@ -58,5 +61,5 @@ async function fromNihGrant(id: string): Promise<ProjectPublication[]> {
 // Fetches the papers a grant produced (cached for a day)
 export function grantPublications(id: string): Promise<ProjectPublication[]> {
   const [source, number] = id.split('-');
-  return unstable_cache(() => (source === 'nsf' ? fromNsfGrant(number) : fromNihGrant(id)), ['projects-publications-v1', id], { revalidate: 86400 })();
+  return unstable_cache(() => (source === 'nsf' ? fromNsfGrant(number) : fromNihGrant(id)), ['projects-publications-v2', id], { revalidate: 86400 })();
 }

@@ -22,8 +22,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Malformed JSON.' }, { status: 400 });
   }
   if (body?.consent !== true) return NextResponse.json({ error: 'Location consent is required.' }, { status: 400 });
-  // Quotes are removed because the area is searched as one quoted phrase.
-  const area = typeof body.topic === 'string' ? body.topic.replace(/["\\]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase() : '';
+  // Quotes are removed because the area is searched as one quoted phrase; "|" would mean "or" to OpenAlex.
+  const area = typeof body.topic === 'string' ? body.topic.replace(/["\\|]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase() : '';
   if (area.length < 2 || area.length > 100) return NextResponse.json({ error: 'Topic must be between 2 and 100 characters.' }, { status: 400 });
   const located = await resolveRequestLocation(body);
   if ('response' in located) return located.response;

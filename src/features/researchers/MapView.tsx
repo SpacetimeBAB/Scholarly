@@ -153,7 +153,12 @@ export default function MapView({ origin, customSpot, onSearchAt, onBackToMyArea
   const selectedUni = list.researchers.find((r) => r.id === list.selectedId)?.institution.id ?? focusId;
   const target = groups.find((g) => g.id === (filterId ?? selectedUni)); // where the arc lands
   // A project page's university. If researchers are pinned there, that pin's spot is used so it is not marked twice.
-  const pinned = linked && groups.find((g) => linked.name.toLowerCase().startsWith(g.name.toLowerCase()) || distanceInKilometers({ latitude: g.lat, longitude: g.lng }, { latitude: linked.lat, longitude: linked.lng }) < 2);
+  // A longer name only counts nearby, so another campus ("Indiana University Indianapolis") is not sent to the main one.
+  const pinned = linked && groups.find((g) => {
+    const km = distanceInKilometers({ latitude: g.lat, longitude: g.lng }, { latitude: linked.lat, longitude: linked.lng });
+    const name = linked.name.toLowerCase();
+    return km < 2 || name === g.name.toLowerCase() || (km < 15 && name.startsWith(g.name.toLowerCase()));
+  });
   const spotLng = pinned?.lng ?? linked?.lng;
   const spotLat = pinned?.lat ?? linked?.lat;
   // Until a researcher or pin is picked, the arc lands on that university.

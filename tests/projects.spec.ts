@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { cleanAbstract, fromNih, fromNsf, fromNsfPublication, matchAuthor, matchInstitution, pickPreprints, relevance, titleCase } from '../src/lib/projects/map';
+import { cleanAbstract, fromNih, fromNsf, fromNsfPublication, matchAuthor, matchInstitution, pickPreprints, relevance, titleCase, unwrapLines } from '../src/lib/projects/map';
 
 test('grant records never keep emails or phone numbers', () => {
   const grant = fromNsf({ id: '1', title: 'Dark matter', pdPIName: 'Ada Lee', coPDPI: ['Bo C Diaz bo@uni.edu'], awardeeName: 'Test University', abstractText: 'Write to ada@uni.edu or 305-555-0100.\r\n<br/>This award reflects NSF\'s statutory mission and more.' });
@@ -13,6 +13,7 @@ test('conferences, travel and training awards are not listed as research', () =>
   expect(fromNsf({ ...base, title: 'Conference: Big Data 2027' })).toBeNull();
   expect(fromNsf({ ...base, title: 'NSF Student Travel Grant for a meeting' })).toBeNull();
   expect(fromNih({ appl_id: 2, core_project_num: 'T32GM000001', project_title: 'Training in genetics', organization: { org_name: 'X' }, principal_investigators: [{ first_name: 'A', last_name: 'B' }] })).toBeNull();
+  expect(fromNih({ appl_id: 5, core_project_num: 'R25NS000001', project_title: 'Physician-Scientist Program', organization: { org_name: 'X' }, principal_investigators: [{ first_name: 'A', last_name: 'B' }] })).toBeNull();
 });
 
 test('NIH records put the contact lead first and fix capitals', () => {
@@ -28,6 +29,22 @@ test('a title match ranks above a passing mention', () => {
   expect(relevance({ title: 'A cosmological constant', abstract: '' }, 'cosmology')).toBe(2);
   expect(relevance({ title: 'X', abstract: 'cosmology and cosmology' }, 'cosmology')).toBe(1);
   expect(relevance({ title: 'X', abstract: 'some cosmology' }, 'cosmology')).toBe(0);
+});
+
+test('a short area only matches as a whole word', () => {
+  expect(relevance({ title: 'Brain training', abstract: 'brain training' }, 'ai')).toBe(0);
+  expect(relevance({ title: 'AI for weather', abstract: '' }, 'ai')).toBe(2);
+});
+
+test('hard-wrapped NIH abstracts become paragraphs', () => {
+  const grant = fromNih({ appl_id: 4, project_title: 'Cells', organization: { org_name: 'X' }, principal_investigators: [{ first_name: 'A', last_name: 'B' }], abstract_text: 'PROJECT SUMMARY\nWe study how cells\nrespond to stress, including Caspase-\nActivated DNase.\n Aim 1: measure it.\n\nLast part.' });
+  expect(grant?.abstract.split('\n')).toEqual(['We study how cells respond to stress, including Caspase-Activated DNase.', 'Aim 1: measure it.', 'Last part.']);
+  expect(unwrapLines('One line.')).toBe('One line.');
+});
+
+test('different middle initials are different people', () => {
+  expect(matchAuthor('John A Smith', [{ id: 'A1', display_name: 'John B. Smith' }])).toBeNull();
+  expect(matchAuthor('John A Smith', [{ id: 'A2', display_name: 'John Smith' }])).toBe('A2');
 });
 
 test('people are only linked to a profile when the name clearly matches', () => {
