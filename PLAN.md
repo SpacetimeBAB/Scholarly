@@ -56,9 +56,9 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Gmail send scope check; Turnstile; Google OAuth branding
 
 ## Phase 3: Legal
-- [ ] Terms of Service
-- [ ] Privacy Policy (must cover the free-text note, location geohash, local storage, minors)
-- [ ] Cookie notice
+- [ ] Terms of Service (drafted at /terms; waits on Fermin Branger's approval and an effective date)
+- [ ] Privacy Policy (drafted at /privacy; same approval; covers the note, location geohash, local storage, minors)
+- [x] Cookie notice (a section of the Privacy Policy; no banner, since only sign-in cookies are set)
 
 ## Later
 - [ ] Home scroll sections (his wireframe pending)
