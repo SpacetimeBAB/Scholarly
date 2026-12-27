@@ -134,3 +134,29 @@ export async function nearestPlaceLabel(latitude: number, longitude: number): Pr
   }
   return nearest?.label ?? 'Current area';
 }
+
+// Whether the closest place to a point is in the United States (grant databases only cover US research)
+export function isInUs(latitude: number, longitude: number): boolean {
+  let nearest: Place | null = null;
+  let best = Infinity;
+  for (const place of loadPlaces().places) {
+    const distance = distanceInKilometers({ latitude, longitude }, place);
+    if (distance < best) { nearest = place; best = distance; }
+  }
+  return nearest?.us ?? false;
+}
+
+// The US states that have a place inside the circle, for asking the grant databases state by state
+export function usStatesWithin(latitude: number, longitude: number, radiusKm: number): string[] {
+  const states = new Set<string>();
+  for (const place of loadPlaces().places) {
+    if (place.us && !states.has(place.countryNames[0]) && distanceInKilometers({ latitude, longitude }, place) <= radiusKm) states.add(place.countryNames[0]);
+  }
+  return [...states].sort();
+}
+
+// Finds a US city by name and state, for a grant whose ZIP code is not in the index
+export function findUsPlace(city: string, state: string): { latitude: number; longitude: number } | null {
+  const name = fold(city.trim());
+  return loadPlaces().places.find((place) => place.us && place.countryNames[0] === state && keysOf(place).name === name) ?? null;
+}

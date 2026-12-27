@@ -63,6 +63,13 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Signed-out areas move into an account that has none saved yet. A signed-out paper still asks "Is this paper yours?".
 - Two different drafts: ask which to keep and back up the other on the device (coordinator's call, Dec 22; not yet confirmed by Jeremías). Areas changed in two places are combined.
 
+## Nearby research (his, Dec 26)
+- The Dashboard shows what is being researched nearby, from active grants, in place of the people list. Real grant titles for now; short easy lines come once Haiku is connected, cached so each is made once.
+- Each row: grant title, then "University of Miami · Dr. Name · 19 mi" (the lead if several). Clicking opens a short project page in the researcher profile look: summary and goal, people (clickable), where.
+- Little nearby: widen the distance and say so. Outside the US (no grant data): keep the nearby people list.
+- Later, not now: professors claim projects and post what help they want.
+- Starting values, easy to change (Claude's picks): 60, 120, then 300 miles until 5 are found; passing mentions, conferences, travel, training and equipment awards are left out; clearest match first, then closest.
+
 ## Researchers and Papers
 - "Still at university": affiliation seen on a paper in the last 2 years, shown as a "verified recently" badge.
 - Photos only where reuse rights are clear (for example Wikimedia Commons, with attribution), otherwise initials.

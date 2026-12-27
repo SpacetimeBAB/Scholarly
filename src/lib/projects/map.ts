@@ -1,0 +1,129 @@
+// Pure helpers that turn raw NSF and NIH grant records into one shape (no network here, so unit specs can test them).
+import type { ProjectSource } from './types';
+
+export type NsfAward = {
+  id?: string; title?: string; abstractText?: string; pdPIName?: string; coPDPI?: string[];
+  awardeeName?: string; awardeeCity?: string; awardeeStateCode?: string; awardeeZipCode?: string;
+  startDate?: string; expDate?: string;
+};
+export type NihProject = {
+  appl_id?: number; core_project_num?: string | null; project_title?: string; abstract_text?: string | null;
+  organization?: { org_name?: string; org_city?: string; org_state?: string; org_zipcode?: string };
+  principal_investigators?: Array<{ first_name?: string; last_name?: string; is_contact_pi?: boolean }>;
+  geo_lat_lon?: { lat?: number; lon?: number } | null;
+  project_start_date?: string | null; project_end_date?: string | null; project_detail_url?: string | null;
+};
+
+// One grant before it has a distance. Plain JSON, so it can be cached.
+export type Grant = {
+  id: string; source: ProjectSource; title: string; abstract: string; institution: string;
+  city: string; state: string; zip: string; latitude: number | null; longitude: number | null;
+  startDate: string; endDate: string; url: string; people: Array<{ name: string; lead: boolean }>;
+};
+
+const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+const PHONE = /(\+?1[-. ]?)?\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/g;
+
+// Removes emails and phone numbers: they are never shown or kept.
+export const withoutContacts = (text: string) => text.replace(EMAIL, '').replace(PHONE, '').replace(/[ \t]+/g, ' ').trim();
+
+// Splits an abstract into paragraphs and drops the standard lines every grant carries.
+export function cleanAbstract(raw: string): string {
+  return withoutContacts(raw
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/This award reflects NSF['’]s statutory mission[\s\S]*$/i, '')
+    .replace(/^\s*(project\s+)?(abstract|summary)(\s*\/\s*(abstract|summary))?\s*:?\s*\n/i, ''));
+}
+
+// Conferences, travel, training slots and equipment are funding, not research someone could help with.
+const NOT_RESEARCH_TITLE = /^(conference|travel|workshop|symposium)\b|\b(student travel|travel (grant|support|award))\b/i;
+const NOT_RESEARCH_CODE = /^(R13|U13|T\d\d|S10)/;
+
+// NIH writes universities in capitals ("UNIVERSITY OF MIAMI"); this puts them back in normal case.
+export function titleCase(text: string): string {
+  const small = new Set(['of', 'at', 'the', 'and', 'for', 'in', 'on']);
+  if (text !== text.toUpperCase()) return text;
+  const caps = new Set(['va', 'suny', 'cuny', 'ut', 'md', 'usa']);
+  return text.toLowerCase().replace(/[a-z]+(['’][a-z]+)?/g, (word, _, offset: number) => (caps.has(word) ? word.toUpperCase() : offset > 0 && small.has(word) ? word : word[0].toUpperCase() + word.slice(1)));
+}
+
+const cleanName = (name: string) => withoutContacts(name).replace(/\s+/g, ' ');
+
+export function fromNsf(award: NsfAward): Grant | null {
+  const title = withoutContacts(award.title ?? '');
+  const lead = cleanName(award.pdPIName ?? '');
+  if (!/^\d+$/.test(award.id ?? '') || !title || !lead || !award.awardeeName || NOT_RESEARCH_TITLE.test(title)) return null;
+  const others = (award.coPDPI ?? []).map(cleanName).filter((name) => name && name !== lead);
+  return {
+    id: `nsf-${award.id}`, source: 'NSF', title, abstract: cleanAbstract(award.abstractText ?? ''),
+    institution: award.awardeeName, city: titleCase(award.awardeeCity ?? ''), state: award.awardeeStateCode ?? '', zip: award.awardeeZipCode ?? '',
+    latitude: null, longitude: null, startDate: award.startDate ?? '', endDate: award.expDate ?? '',
+    url: `https://www.nsf.gov/awardsearch/showAward?AWD_ID=${award.id}`,
+    people: [{ name: lead, lead: true }, ...others.map((name) => ({ name, lead: false }))],
+  };
+}
+
+export function fromNih(project: NihProject): Grant | null {
+  const title = withoutContacts(project.project_title ?? '');
+  const organization = project.organization;
+  const people = [...(project.principal_investigators ?? [])]
+    .sort((a, b) => Number(Boolean(b.is_contact_pi)) - Number(Boolean(a.is_contact_pi)))
+    .map((person) => cleanName(`${person.first_name ?? ''} ${person.last_name ?? ''}`).trim())
+    .filter(Boolean)
+    .map((name, i) => ({ name: titleCase(name), lead: i === 0 }));
+  if (!project.appl_id || !title || !organization?.org_name || people.length === 0) return null;
+  if (NOT_RESEARCH_TITLE.test(title) || NOT_RESEARCH_CODE.test(project.core_project_num ?? '')) return null;
+  return {
+    id: `nih-${project.appl_id}`, source: 'NIH', title, abstract: cleanAbstract(project.abstract_text ?? ''),
+    institution: titleCase(organization.org_name), city: titleCase(organization.org_city ?? ''), state: organization.org_state ?? '', zip: organization.org_zipcode ?? '',
+    latitude: project.geo_lat_lon?.lat ?? null, longitude: project.geo_lat_lon?.lon ?? null,
+    startDate: project.project_start_date ?? '', endDate: project.project_end_date ?? '',
+    url: project.project_detail_url?.startsWith('https://reporter.nih.gov/') ? project.project_detail_url : `https://reporter.nih.gov/project-details/${project.appl_id}`,
+    people,
+  };
+}
+
+// Some area names are not how grants are written, so these are searched as the words researchers use.
+const SEARCH_WORDS: Record<string, string> = {
+  'cognitive psychology': 'cognition', 'developmental psychology': 'child development', 'neuroscience of behavior': 'behavioral neuroscience',
+  econometrics: 'econometric', 'development economics': 'economic development', 'political science': 'political',
+  'nuclear energy': 'nuclear reactor', 'food science': 'food safety', 'computational linguistics': 'natural language', phonetics: 'speech',
+};
+export const searchWords = (area: string) => SEARCH_WORDS[area] ?? area;
+
+// How clearly a grant is about the area: 2 = in the title, 1 = mentioned more than once, 0 = only in passing.
+export function relevance(grant: Pick<Grant, 'title' | 'abstract'>, area: string): number {
+  // The ending is trimmed so "cosmology" also counts "cosmological", and "genetics" counts "genetic".
+  const word = area.toLowerCase();
+  const stem = word.replace(/(ies|ics|es|s|y)$/, '');
+  const term = stem.length >= 5 ? stem : word;
+  if (grant.title.toLowerCase().includes(term)) return 2;
+  return grant.abstract.toLowerCase().split(term).length > 2 ? 1 : 0;
+}
+
+const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\bthe\b/g, '').replace(/\s+/g, ' ').trim();
+
+// The university in our index that a grant's institution name refers to (an exact name, or the longest one it starts with).
+export function matchInstitution<T extends { name: string }>(name: string, index: T[]): T | null {
+  const wanted = fold(name);
+  let best: T | null = null;
+  let length = 0;
+  for (const entry of index) {
+    const candidate = fold(entry.name);
+    if ((wanted === candidate || wanted.startsWith(`${candidate} `)) && candidate.length > length) { best = entry; length = candidate.length; }
+  }
+  return best;
+}
+
+// Which OpenAlex author a grant's person is: same last name, and the same first name. No clear answer means none.
+export function matchAuthor(name: string, authors: Array<{ id?: string; display_name?: string; works_count?: number }>): string | null {
+  const parts = (value: string) => { const words = fold(value).split(' '); return { first: words[0], last: words[words.length - 1] }; };
+  const wanted = parts(name);
+  const same = authors.filter((author) => {
+    const found = parts(author.display_name ?? '');
+    return found.last === wanted.last && found.first === wanted.first;
+  });
+  // Split records of one person: the one with the most papers is the real profile.
+  const picked = same.sort((a, b) => (b.works_count ?? 0) - (a.works_count ?? 0))[0];
+  return picked?.id?.split('/').pop() ?? null;
+}

@@ -135,6 +135,11 @@ test('the coarse place saved on the account is used on a new browser', async ({ 
     asked.push(route.request().method() === 'DELETE' ? { removed: true } : route.request().postDataJSON());
     return route.fulfill({ json: { recommendations: [] } });
   });
+  // The Dashboard searches projects; forgetting a place still goes to the recommendations endpoint.
+  await page.route((url) => url.pathname === '/api/projects', (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: { projects: [], radiusMiles: 300, closeCount: 0, missing: [] } });
+  });
   await page.goto('/dashboard');
   await expect(page.getByText('Near: New York, NY')).toBeVisible();
   await expect.poll(() => asked[0]).toMatchObject({ geohash: 'dr5ru', persist: false });

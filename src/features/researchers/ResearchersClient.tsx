@@ -26,7 +26,8 @@ import styles from './Researchers.module.css';
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <p className={styles.pad} aria-busy="true">Loading map…</p> }); // MapLibre only loads on the client
 
-export default function ResearchersClient() {
+// `linked` is a person opened from a project page: their id when known, else just the name to search for.
+export default function ResearchersClient({ linked }: { linked?: { id: string | null; name: string } }) {
   const prefs = usePreferences();
   const router = useRouter();
   const [view, setView] = useState<View>('people');
@@ -37,8 +38,8 @@ export default function ResearchersClient() {
   const [searchRadius, setSearchRadius] = useState(DEFAULT_MILES); // follows the slider once it rests
   const [spot, setSpot] = useState<string | null>(null); // "Search this area" point; never saved
   const [filterId, setFilterId] = useState<string | null>(null); // university pin filter; kept while a profile is open
-  const [nameText, setNameText] = useState('');
-  const [found, setFound] = useState<AuthorMatch | null>(null); // picked by name; shown over either view
+  const [nameText, setNameText] = useState(linked?.name ?? '');
+  const [found, setFound] = useState<AuthorMatch | null>(linked?.id ? { id: linked.id, name: linked.name, affiliation: '', works: 0 } : null); // picked by name; shown over either view
   const [paging, setPaging] = useState({ key: '', shown: PAGE_SIZE });
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
   const { state, resolve, retry } = useRanked(active, prefs.location, spot, kmFromMiles(searchRadius));
@@ -97,7 +98,7 @@ export default function ResearchersClient() {
   const [searched, setSearched] = useState(searching);
   if (searched !== searching) {
     setSearched(searching);
-    if (found) clearName();
+    if (found && searched !== 'null@undefined') clearName(); // not when saved areas are only just being read in
   }
 
   // Picks what the panel shows: no area, no place, first load, or the two views (which handle empty and error).
@@ -121,7 +122,7 @@ export default function ResearchersClient() {
     <main className={dash.page}>
       <div className={styles.top}>
         <ResearchingMenu prefs={prefs} onEdit={() => router.push('/dashboard')} />
-        <NameSearch value={nameText} onChange={setNameText} onPick={openFound} onClear={clearName} />
+        <NameSearch startOpen={Boolean(linked && !linked.id)} value={nameText} onChange={setNameText} onPick={openFound} onClear={clearName} />
         <ViewSwitch view={view} onChange={(v) => { clearName(); if (v === 'people') revealRow(selectedId); setFocusId(null); setOpenedId(null); setView(v); }} />
       </div>
       {prefs.location && (
