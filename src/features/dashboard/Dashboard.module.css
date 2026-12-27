@@ -76,3 +76,5 @@
 .locate form { width: 100%; }
 .titleLink { display: block; color: inherit; text-decoration: none; }
 .titleLink:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.subheading { font-size: 15px; font-weight: 600; margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.preprints { margin-top: 12px; }

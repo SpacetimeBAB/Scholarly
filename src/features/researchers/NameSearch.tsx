@@ -30,10 +30,10 @@ function useMatches(query: string, attempt: number) {
   return { answer: answer?.query === query ? answer : null, retry: () => { setAnswer(null); } };
 }
 
-type Props = { value: string; onChange: (value: string) => void; onPick: (match: AuthorMatch) => void; onClear: () => void };
+type Props = { value: string; onChange: (value: string) => void; onPick: (match: AuthorMatch) => void; onClear: () => void; startOpen?: boolean };
 
-export default function NameSearch({ value, onChange, onPick, onClear }: Props) {
-  const [typing, setTyping] = useState(false); // only typing opens the list, not a name already picked
+export default function NameSearch({ value, onChange, onPick, onClear, startOpen = false }: Props) {
+  const [typing, setTyping] = useState(startOpen); // only typing opens the list, not a name already picked (or a name handed over by a project page)
   const [active, setActive] = useState(-1);
   const [attempt, setAttempt] = useState(0);
   const typed = value.trim();

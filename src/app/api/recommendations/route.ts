@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
-import { decodeGeohash, distanceInKilometers, encodeGeohash } from '../../../lib/recommendations/geohash';
+import { distanceInKilometers } from '../../../lib/recommendations/geohash';
 import { authorMergeKeys, interestKeywords, MATCH_SCORE_CONFIG, normalizeTopic, rankRecommendations, topicFilterForInterest, type RecommendationCandidate } from '../../../lib/recommendations/matching';
 import { getInstitutionIndex, openAlexId, type IndexedInstitution } from '../../../lib/recommendations/institution-index';
 import type { Institution } from '../../../lib/recommendations/types';
-import type { ResolvedLocation } from '../../../lib/recommendations/location';
-import { resolvePlaceId } from '../../../lib/places';
-import { nearestPlaceLabel } from '../../../lib/places';
+import { resolveRequestLocation } from '../../../lib/recommendations/request-location';
 import { debugEnabled, fetchOpenAlex, openAlexFailureResponse, OpenAlexError, type OpenAlexFailureKind } from '../../../lib/openalex/client';
-import { isAllowedOrigin, isValidGeohash, requireApiAccess, requireApiUser } from '../../../lib/api/guard';
+import { isAllowedOrigin, requireApiAccess, requireApiUser } from '../../../lib/api/guard';
 import { checkRateLimit } from '../../../lib/rate-limit';
 import { settleBatches } from '../../../lib/recommendations/batches';
 import { createRequestTiming } from '../../../lib/api/timing';
@@ -387,31 +385,10 @@ export async function POST(request: NextRequest) {
   }
   const radiusKm = Math.min(Math.max(Number(body.radiusKm) || 50, 5), MAX_RADIUS_KM);
 
-  let userLocation: ResolvedLocation | null = null;
-  if (isValidGeohash(body.geohash)) {
-    const decoded = decodeGeohash(body.geohash);
-    userLocation = { ...decoded, geohash: body.geohash.toLowerCase(), label: await nearestPlaceLabel(decoded.latitude, decoded.longitude), source: 'city' };
-  } else if (body.placeId !== undefined && (typeof body.placeId !== 'string' || body.placeId.length > 40)) {
-    return NextResponse.json({ error: 'Place id is invalid.' }, { status: 400 });
-  } else if (body.placeId?.trim()) {
-    userLocation = await resolvePlaceId(body.placeId.trim());
-    if (!userLocation) return NextResponse.json({ error: 'Place not found.' }, { status: 404 });
-  } else if (body.latitude !== undefined && body.longitude !== undefined
-    && Number.isFinite(body.latitude) && Number.isFinite(body.longitude)
-    && body.latitude >= -90 && body.latitude <= 90 && body.longitude >= -180 && body.longitude <= 180) {
-    userLocation = {
-      latitude: body.latitude,
-      longitude: body.longitude,
-      geohash: encodeGeohash(body.latitude, body.longitude, 5),
-      label: await nearestPlaceLabel(body.latitude, body.longitude),
-      source: 'city',
-    };
-  } else if (body.geohash !== undefined) {
-    return NextResponse.json({ error: 'Geohash is invalid.' }, { status: 400 });
-  }
-  if (!userLocation) {
-    return NextResponse.json({ error: 'Provide a valid city, ZIP code, or location permission.' }, { status: 400 });
-  }
+  // Turns whatever was sent (saved area, picked place or device position) into a coarse location.
+  const located = await resolveRequestLocation(body);
+  if ('response' in located) return located.response;
+  const userLocation = located.location;
 
   const storedGeohash = userLocation.geohash;
   const rawTopic = typeof body.topic === 'string' ? body.topic.trim() : '';

@@ -1,0 +1,71 @@
+import { test, expect } from '@playwright/test';
+import { cleanAbstract, fromNih, fromNsf, fromNsfPublication, matchAuthor, matchInstitution, pickPreprints, relevance, titleCase, unwrapLines } from '../src/lib/projects/map';
+
+test('grant records never keep emails or phone numbers', () => {
+  const grant = fromNsf({ id: '1', title: 'Dark matter', pdPIName: 'Ada Lee', coPDPI: ['Bo C Diaz bo@uni.edu'], awardeeName: 'Test University', abstractText: 'Write to ada@uni.edu or 305-555-0100.\r\n<br/>This award reflects NSF\'s statutory mission and more.' });
+  expect(grant?.people).toEqual([{ name: 'Ada Lee', lead: true }, { name: 'Bo C Diaz', lead: false }]);
+  expect(grant?.abstract).toBe('Write to or .');
+  expect(cleanAbstract('Project Abstract/Summary\nWe study cells.')).toBe('We study cells.');
+});
+
+test('conferences, travel and training awards are not listed as research', () => {
+  const base = { id: '1', pdPIName: 'Ada Lee', awardeeName: 'Test University' };
+  expect(fromNsf({ ...base, title: 'Conference: Big Data 2027' })).toBeNull();
+  expect(fromNsf({ ...base, title: 'NSF Student Travel Grant for a meeting' })).toBeNull();
+  expect(fromNih({ appl_id: 2, core_project_num: 'T32GM000001', project_title: 'Training in genetics', organization: { org_name: 'X' }, principal_investigators: [{ first_name: 'A', last_name: 'B' }] })).toBeNull();
+  expect(fromNih({ appl_id: 5, core_project_num: 'R25NS000001', project_title: 'Physician-Scientist Program', organization: { org_name: 'X' }, principal_investigators: [{ first_name: 'A', last_name: 'B' }] })).toBeNull();
+});
+
+test('NIH records put the contact lead first and fix capitals', () => {
+  const grant = fromNih({ appl_id: 3, project_title: 'Gene study', organization: { org_name: 'UNIVERSITY OF MIAMI SCHOOL OF MEDICINE' }, principal_investigators: [{ first_name: 'Bo', last_name: 'Diaz' }, { first_name: 'Ada', last_name: 'Lee', is_contact_pi: true }] });
+  expect(grant?.people[0]).toEqual({ name: 'Ada Lee', lead: true });
+  expect(grant?.institution).toBe('University of Miami School of Medicine');
+  expect(titleCase('McGill University')).toBe('McGill University');
+  expect(titleCase('MIAMI VA HEALTH CARE SYSTEM')).toBe('Miami VA Health Care System');
+});
+
+test('a title match ranks above a passing mention', () => {
+  expect(relevance({ title: 'Cosmology now', abstract: '' }, 'cosmology')).toBe(2);
+  expect(relevance({ title: 'A cosmological constant', abstract: '' }, 'cosmology')).toBe(2);
+  expect(relevance({ title: 'X', abstract: 'cosmology and cosmology' }, 'cosmology')).toBe(1);
+  expect(relevance({ title: 'X', abstract: 'some cosmology' }, 'cosmology')).toBe(0);
+});
+
+test('a short area only matches as a whole word', () => {
+  expect(relevance({ title: 'Brain training', abstract: 'brain training' }, 'ai')).toBe(0);
+  expect(relevance({ title: 'AI for weather', abstract: '' }, 'ai')).toBe(2);
+});
+
+test('hard-wrapped NIH abstracts become paragraphs', () => {
+  const grant = fromNih({ appl_id: 4, project_title: 'Cells', organization: { org_name: 'X' }, principal_investigators: [{ first_name: 'A', last_name: 'B' }], abstract_text: 'PROJECT SUMMARY\nWe study how cells\nrespond to stress, including Caspase-\nActivated DNase.\n Aim 1: measure it.\n\nLast part.' });
+  expect(grant?.abstract.split('\n')).toEqual(['We study how cells respond to stress, including Caspase-Activated DNase.', 'Aim 1: measure it.', 'Last part.']);
+  expect(unwrapLines('One line.')).toBe('One line.');
+});
+
+test('different middle initials are different people', () => {
+  expect(matchAuthor('John A Smith', [{ id: 'A1', display_name: 'John B. Smith' }])).toBeNull();
+  expect(matchAuthor('John A Smith', [{ id: 'A2', display_name: 'John Smith' }])).toBe('A2');
+});
+
+test('people are only linked to a profile when the name clearly matches', () => {
+  const index = [{ name: 'University of Miami' }, { name: 'University of California' }, { name: 'University of California, Berkeley' }];
+  expect(matchInstitution('University of Miami School of Medicine', index)?.name).toBe('University of Miami');
+  expect(matchInstitution('University of California, Berkeley', index)?.name).toBe('University of California, Berkeley');
+  expect(matchInstitution('Miami Dade College', index)).toBeNull();
+  expect(matchAuthor('Kevin P Knudson', [{ id: 'https://openalex.org/A1', display_name: 'Kevin P. Knudson', works_count: 9 }])).toBe('A1');
+  expect(matchAuthor('Kevin Knudson', [{ id: 'A2', display_name: 'Karl Knudson' }])).toBeNull();
+});
+
+test('preprints: small teams near you, no reviews, at most two', () => {
+  const nearby = new Map([['I1', { name: 'Test University', distanceKm: 10 }]]);
+  const work = (id: string, title: string, cited: number, institution = 'I1') => ({ id: `https://openalex.org/${id}`, display_name: title, cited_by_count: cited, publication_date: '2026-03-02', authorships: [{ author: { display_name: 'Jane Doe' }, institutions: [{ id: `https://openalex.org/${institution}` }] }] });
+  const picked = pickPreprints([work('W1', 'A review of cosmology', 90), work('W2', 'Dark energy fits in $3$ dimensions', 9), work('W3', 'Cosmology from lensing', 1), work('W4', 'Cosmology elsewhere', 50, 'I9'), work('W5', 'More data', 2)], 'cosmology', nearby, 2);
+  expect(picked.map((p) => p.id)).toEqual(['W3', 'W2']);
+  expect(picked[1].title).toBe('Dark energy fits in 3 dimensions');
+  expect(picked[0]).toMatchObject({ author: 'Jane Doe', others: false, institution: 'Test University', date: 'Mar 2026' });
+});
+
+test('an NSF publication line gives its title, venue, year and DOI', () => {
+  expect(fromNsfPublication('Physical Review D~2026~113~Han, Muxin~https://doi.org/10.1103/kbw3-m49g~Spinfoam path integral~N~1~1~OSTI~2026-05-11')).toMatchObject({ title: 'Spinfoam path integral', venue: 'Physical Review D', year: 2026, doi: '10.1103/kbw3-m49g' });
+  expect(fromNsfPublication('N~2025~1~A~N~Untitled work')).toMatchObject({ venue: null, doi: null, url: null });
+});

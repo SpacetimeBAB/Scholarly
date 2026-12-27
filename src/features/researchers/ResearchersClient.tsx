@@ -26,10 +26,14 @@ import styles from './Researchers.module.css';
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <p className={styles.pad} aria-busy="true">Loading map…</p> }); // MapLibre only loads on the client
 
-export default function ResearchersClient() {
+// From a project page: `linked` is a person (their id when known, else just the name to search for),
+// and `university` is the grant's university to show on the map.
+type Props = { linked?: { id: string | null; name: string }; university?: { name: string; lat: number; lng: number } | null };
+
+export default function ResearchersClient({ linked, university = null }: Props) {
   const prefs = usePreferences();
   const router = useRouter();
-  const [view, setView] = useState<View>('people');
+  const [view, setView] = useState<View>(university ? 'map' : 'people');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null); // university opened from a profile
   const [openedId, setOpenedId] = useState<string | null>(null); // profile opened from the map, to bring into view
@@ -37,8 +41,8 @@ export default function ResearchersClient() {
   const [searchRadius, setSearchRadius] = useState(DEFAULT_MILES); // follows the slider once it rests
   const [spot, setSpot] = useState<string | null>(null); // "Search this area" point; never saved
   const [filterId, setFilterId] = useState<string | null>(null); // university pin filter; kept while a profile is open
-  const [nameText, setNameText] = useState('');
-  const [found, setFound] = useState<AuthorMatch | null>(null); // picked by name; shown over either view
+  const [nameText, setNameText] = useState(linked?.name ?? '');
+  const [found, setFound] = useState<AuthorMatch | null>(linked?.id ? { id: linked.id, name: linked.name, affiliation: '', works: 0 } : null); // picked by name; shown over either view
   const [paging, setPaging] = useState({ key: '', shown: PAGE_SIZE });
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
   const { state, resolve, retry } = useRanked(active, prefs.location, spot, kmFromMiles(searchRadius));
@@ -97,7 +101,7 @@ export default function ResearchersClient() {
   const [searched, setSearched] = useState(searching);
   if (searched !== searching) {
     setSearched(searching);
-    if (found) clearName();
+    if (found && searched !== 'null@undefined') clearName(); // not when saved areas are only just being read in
   }
 
   // Picks what the panel shows: no area, no place, first load, or the two views (which handle empty and error).
@@ -114,14 +118,14 @@ export default function ResearchersClient() {
   } else if (view === 'people') {
     body = <PeopleView {...list} area={active.label} from={spot ? 'your custom spot' : prefs.location!.label} customSpot={spot !== null} reveal={openedId !== null} onOpenMap={(universityId) => { setFocusId(universityId); setView('map'); }} />;
   } else {
-    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} filterId={filterId} onFilter={setFilterId} onOpenProfile={openProfile} />;
+    body = <MapView {...list} origin={spot ?? prefs.location!.geohash} customSpot={spot !== null} onSearchAt={setSpot} onBackToMyArea={() => setSpot(null)} focusId={focusId} filterId={filterId} onFilter={setFilterId} onOpenProfile={openProfile} linked={university} />;
   }
 
   return (
     <main className={dash.page}>
       <div className={styles.top}>
         <ResearchingMenu prefs={prefs} onEdit={() => router.push('/dashboard')} />
-        <NameSearch value={nameText} onChange={setNameText} onPick={openFound} onClear={clearName} />
+        <NameSearch startOpen={Boolean(linked && !linked.id)} value={nameText} onChange={setNameText} onPick={openFound} onClear={clearName} />
         <ViewSwitch view={view} onChange={(v) => { clearName(); if (v === 'people') revealRow(selectedId); setFocusId(null); setOpenedId(null); setView(v); }} />
       </div>
       {prefs.location && (

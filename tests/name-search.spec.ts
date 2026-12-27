@@ -1,11 +1,16 @@
 import { test, expect } from '@playwright/test';
 
-// The name search and "Show 3 more", with every research answer faked.
+// The name search, Nearby research and "Show 3 more", with every research answer faked.
 const PREFS = { onboarded: true, interests: [{ id: 'x', field: 'Biology', subfield: 'Genetics', label: 'Genetics' }], activeId: 'x', note: '', location: { geohash: '9q9hv', label: 'Palo Alto, CA' }, drafts: {}, terms: [], reads: [], ai: { day: '2026-12-27', used: 0 }, byoKey: null };
 const institution = { id: 'I1', name: 'Test University', lat: 37.4, lng: -122.1 };
 const nearby = Array.from({ length: 10 }, (_, i) => ({ id: `A${i + 1}`, name: `Nearby Person ${i + 1}`, institution, topics: [], matchScore: 1, matchReasons: [], distanceKm: 5, recentWorks: 2, affiliationLastSeenYear: 2026 }));
 
+const projects = Array.from({ length: 10 }, (_, i) => ({ id: `nsf-${i + 1}`, source: 'NSF', title: `Grant ${i + 1}`, institution: 'Test University', lead: 'Ada Lee', distanceKm: 31 }));
+
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/projects', (route) => route.fulfill({ json: { location: PREFS.location, projects, radiusMiles: 120, closeCount: 2, missing: [] } }));
+  await page.route('**/api/projects/*/publications', (route) => route.fulfill({ json: { publications: [{ title: 'Gene paper', year: 2026, venue: 'Cell', workId: 'W7', url: null, free: true }, { title: 'Closed paper', year: 2025, venue: null, workId: null, url: 'https://doi.org/10.1/x', free: false }] } }));
+  await page.route('**/api/projects/*', (route) => route.fulfill({ json: { id: 'nsf-1', source: 'NSF', title: 'Grant 1', summary: ['We study genes.'], institution: 'Test University', city: 'Palo Alto', state: 'CA', latitude: 37.4, longitude: -122.1, startYear: 2025, ends: 'May 2027', active: true, url: 'https://www.nsf.gov/awardsearch/showAward?AWD_ID=1', people: [{ name: 'Far Away', lead: true, researcherId: 'A99' }, { name: 'Bo Diaz', lead: false, researcherId: null }] } }));
   await page.addInitScript((prefs) => localStorage.setItem('scholarly.preferences.v1', JSON.stringify(prefs)), PREFS);
   await page.route('**/api/recommendations', (route) => route.fulfill({ json: { recommendations: nearby } }));
   await page.route('**/api/papers/**', (route) => route.fulfill({ json: { results: [] } }));
@@ -38,7 +43,7 @@ test('changing the location closes a profile opened by name', async ({ page }) =
   await expect(page.getByRole('combobox', { name: 'Search researchers by name' })).toHaveValue('');
 });
 
-test('the Dashboard shows three more researchers at a time', async ({ page }) => {
+test('the Dashboard shows three more projects at a time', async ({ page }) => {
   await page.goto('/dashboard');
   const rows = page.locator('section[aria-labelledby="nearby-title"] li');
   await expect(rows).toHaveCount(5);
@@ -46,4 +51,42 @@ test('the Dashboard shows three more researchers at a time', async ({ page }) =>
   await expect(rows).toHaveCount(8);
   await page.getByRole('button', { name: 'Show 2 more' }).click();
   await expect(rows).toHaveCount(10);
+});
+
+test('a project opens with its summary, and its people open their profiles', async ({ page }) => {
+  await page.goto('/dashboard');
+  await expect(page.getByText('Only 2 within 60 miles, showing projects up to 120 miles away.')).toBeVisible();
+  await expect(page.getByText('Test University · Dr. Ada Lee · 19 mi').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Grant 1', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Grant 1' })).toBeVisible();
+  await expect(page.getByText('We study genes.')).toBeVisible();
+  await page.getByRole('link', { name: /Far Away/ }).click();
+  await expect(page.getByRole('heading', { name: 'Far Away' })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: /Bo Diaz/ }).click();
+  await expect(page.getByRole('combobox', { name: 'Search researchers by name' })).toHaveValue('Bo Diaz');
+  await expect(page.getByRole('option', { name: /Elsewhere/ })).toBeVisible();
+});
+
+test('outside the US the Dashboard lists researchers instead', async ({ page }) => {
+  await page.unroute('**/api/projects');
+  await page.route('**/api/projects', (route) => route.fulfill({ json: { location: PREFS.location, outsideUs: true } }));
+  await page.goto('/dashboard');
+  await expect(page.getByText('Nearby Person 1')).toBeVisible();
+});
+
+test('a project lists its publications and shows its university on the map', async ({ page }) => {
+  await page.goto('/projects/nsf-1');
+  await expect(page.getByRole('link', { name: 'Read Gene paper in Papers' })).toHaveAttribute('href', '/papers?id=W7&q=Gene%20paper');
+  await expect(page.getByRole('link', { name: 'Closed paper at the publisher' })).toHaveAttribute('href', 'https://doi.org/10.1/x');
+  await page.getByRole('link', { name: 'Show on map →' }).click();
+  await expect(page.getByRole('radio', { name: 'Map' })).toBeChecked();
+});
+
+test('two preprints fill in when grants are few', async ({ page }) => {
+  await page.unroute('**/api/projects');
+  await page.route('**/api/projects', (route) => route.fulfill({ json: { location: PREFS.location, projects: projects.slice(0, 2), radiusMiles: 300, closeCount: 2, missing: [], preprints: [{ id: 'W9', title: 'Fresh preprint', author: 'Jane Doe', others: true, institution: 'Test University', date: 'Mar 2026', distanceKm: 16 }] } }));
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'New preprints nearby' })).toBeVisible();
+  await expect(page.getByText('Test University · Jane Doe et al. · 10 mi · Mar 2026')).toBeVisible();
 });
