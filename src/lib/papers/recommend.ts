@@ -44,6 +44,23 @@ export function signalsOf(body: unknown): Signals | null {
   return { area, reads, words, seen: list(raw.seen).filter(isId), ...(bridge.length >= 2 && bridge.toLowerCase() !== area.toLowerCase() ? { bridge } : {}) };
 }
 
+const plain = (text: string) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+
+// Which of the student's areas a paper belongs to, whatever the dropdown says; '' when it is none of them.
+export function areaOfPaper(paper: { title: string; abstract: string; subjects?: string[] }, interests: Interest[], activeId: string | null): string {
+  // The active area only breaks a tie between areas that match equally well
+  const areas = [...interests].sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId));
+  const places = [paper.title, (paper.subjects ?? []).join(' | '), paper.abstract].map(plain);
+  // The area's name as a phrase: in the title first, then OpenAlex's labels, then the summary
+  for (const place of places) {
+    const found = areas.find((area) => place.includes(plain(area.label)));
+    if (found) return found.id;
+  }
+  // Otherwise every word of the name somewhere ("Quantum physics": a quantum paper filed under physics)
+  const everything = places.join('');
+  return areas.find((area) => plain(area.label).trim().split(' ').every((word) => everything.includes(` ${word} `)))?.id ?? '';
+}
+
 // Builds what the recommendations are asked from, for the area being researched.
 export function signalsFor(interest: Interest, prefs: Preferences, keywords: string[]): Signals {
   // A note belongs to the area its paper was read in.

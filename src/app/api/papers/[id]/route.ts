@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
-import { mapWork, normalizeWorkId, WORK_SELECT, type Work } from '../../../../lib/papers/mapper';
+import { mapWork, normalizeWorkId, subjectsOf, WORK_SELECT, type Work } from '../../../../lib/papers/mapper';
 import { pickReadablePdf } from '../../../../lib/papers/reader';
 import { requireApiAccess } from '../../../../lib/api/guard';
 
@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
       select: WORK_SELECT,
     }, { next: { revalidate: 86400 } });
     const work = await response.json() as Work;
-    const paper = mapWork(work, 0, 6000); // the reader shows the whole abstract
+    const paper = { ...mapWork(work, 0, 6000), subjects: subjectsOf(work) }; // the reader shows the whole abstract
     return NextResponse.json({ paper, readable: Boolean(pickReadablePdf(work)) });
   } catch (error) {
     if (error instanceof OpenAlexError && error.status === 404) return NextResponse.json({ error: 'Paper not found.' }, { status: 404 });

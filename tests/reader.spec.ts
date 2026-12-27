@@ -3,7 +3,7 @@ import { wordText } from '../src/features/home/place';
 import { MAX_WORDS } from '../src/features/home/vocabulary';
 import { isReaderHost, pickReadablePdf, readablePdfs, toArxivPdf } from '../src/lib/papers/reader';
 import { isTerm } from '../src/storage/preferences';
-import { mix, signalsFor, signalsOf, withBridge } from '../src/lib/papers/recommend';
+import { areaOfPaper, mix, signalsFor, signalsOf, withBridge } from '../src/lib/papers/recommend';
 import { emptyPreferences, makeInterest, paperNoteKey } from '../src/storage/preferences';
 import { buildCsp } from '../src/lib/security/csp';
 
@@ -79,4 +79,15 @@ test('the connecting paper is fourth, and never a repeat', () => {
   const list = (...ids: string[]) => ids.map((id) => ({ id, title: id }) as Parameters<typeof withBridge>[0][number]);
   expect(withBridge(list('W1', 'W2', 'W3', 'W4'), list('W2', 'W9', 'W8'), ['W9']).map((p) => p.id)).toEqual(['W1', 'W2', 'W3', 'W8', 'W4']);
   expect(withBridge(list('W1'), [], []).map((p) => p.id)).toEqual(['W1']);
+});
+
+test('a read paper is filed under its own area, not the one in the dropdown', () => {
+  const areas = [makeInterest('Social sciences', 'Sociology'), makeInterest('Physics', 'Particle physics'), makeInterest('Physics', 'Quantum physics')];
+  const [sociology, particle, quantum] = areas.map((a) => a.id);
+  const about = (title: string, subjects: string[] = [], abstract = '') => areaOfPaper({ title, subjects, abstract }, areas, sociology);
+  expect(about('OmniJet: a model for particle physics')).toBe(particle);
+  expect(about('Review', ['Particle physics theoretical and experimental studies'])).toBe(particle);
+  expect(about('Entangled states', ['Quantum many-body systems', 'Atomic Physics', 'Physics and Astronomy'])).toBe(quantum);
+  expect(about('A digital ethnography', ['Focus Groups', 'Sociology and Political Science'])).toBe(sociology);
+  expect(about('Cleavage of viral proteins', ['Bacteriophages', 'Virology'])).toBe(''); // none of theirs
 });
