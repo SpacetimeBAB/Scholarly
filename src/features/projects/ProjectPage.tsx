@@ -4,16 +4,14 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { decodeGeohash, distanceInKilometers } from '../../lib/recommendations/geohash';
-import type { ProjectDetail, ProjectPerson } from '../../lib/projects/types';
+import type { ProjectDetail } from '../../lib/projects/types';
 import { usePreferences } from '../../storage/usePreferences';
-import { initials, miles } from '../researchers/helpers';
+import { miles } from '../researchers/helpers';
 import dash from '../dashboard/Dashboard.module.css';
 import styles from '../researchers/Researchers.module.css';
 import own from './Project.module.css';
+import PersonRow from './PersonRow';
 import Publications from './Publications';
-
-// Where a person's name leads: their profile when we know who they are, else the name search filled in with their name.
-const profileHref = (person: ProjectPerson) => `/researchers?${new URLSearchParams(person.researcherId ? { person: person.researcherId, name: person.name } : { name: person.name })}`;
 
 export default function ProjectPage({ id }: { id: string }) {
   const prefs = usePreferences();
@@ -69,19 +67,11 @@ export default function ProjectPage({ id }: { id: string }) {
 
             <div className={styles.profileGrid}>
               <div className={styles.column}>
-                {/* The people on the project, each opening their profile */}
+                {/* The people on the project: each opens a profile, or the profiles they might be */}
                 <section>
                   <h2 className={styles.sub}>People working on it</h2>
                   <ul className={styles.paperList}>
-                    {project.people.map((person) => (
-                      <li key={person.name}>
-                        <Link href={profileHref(person)} className={own.person}>
-                          <span className={own.avatar} aria-hidden="true">{initials(person.name)}</span>
-                          <span><span className={styles.paperTitle}>{person.name}</span><span className={own.role}>{person.lead ? 'Lead' : 'Team'}</span></span>
-                          <span className={own.go}>{person.researcherId ? 'View profile →' : 'Find profile →'}</span>
-                        </Link>
-                      </li>
-                    ))}
+                    {project.people.map((person) => <PersonRow key={person.name} person={person} />)}
                   </ul>
                 </section>
                 <section className={styles.locationCard}>
