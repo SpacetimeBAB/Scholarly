@@ -6,6 +6,8 @@ export const READER_PDF_HOSTS = [
   'arxiv.org', 'www.arxiv.org', 'export.arxiv.org', 'www.biorxiv.org', 'www.medrxiv.org',
   'europepmc.org', 'www.ncbi.nlm.nih.gov', 'pmc.ncbi.nlm.nih.gov',
   'journals.plos.org', 'www.frontiersin.org', 'peerj.com', 'elifesciences.org', 'zenodo.org', 'hal.science', 'escholarship.org', 'quantum-journal.org',
+  // Preprint servers run by a known organisation that screens each paper before posting it
+  'chemrxiv.org', 'www.researchsquare.com', 'www.preprints.org', 'www.techrxiv.org', 'essopenarchive.org', 'eartharxiv.org', 'engrxiv.org', 'eprint.iacr.org', 'mpra.ub.uni-muenchen.de',
   // University and research-lab repositories
   'philsci-archive.pitt.edu', 'philarchive.org', 'ora.ox.ac.uk', 'eprints.gla.ac.uk', 'www.repository.cam.ac.uk', 'discovery.ucl.ac.uk', 'dspace.mit.edu', 'www.osti.gov', 'ir.cwi.nl',
 ];
