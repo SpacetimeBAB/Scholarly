@@ -6,7 +6,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const DIALOG = 'What fields excite you?';
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'student@example.com' };
+const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'student@example.com', user_metadata: { age_ok: true } };
 const session = { access_token: `${part({ alg: 'HS256' })}.${part({ sub: 'u1', exp: 4102444800 })}.sig`, refresh_token: 'r1', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user };
 
 // Signs the browser in and fakes the account's "already asked" flag. Returns the saves made to it.

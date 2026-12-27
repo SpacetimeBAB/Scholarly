@@ -21,7 +21,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>Scholarly is for people 13 and older. If you’re under 13, please don’t use it or send us any information. If you’re under 18, read this with a parent or guardian.</p>
-        {BUILT.ageCheck && <p>When you sign up, we check that you’re 13 or older.</p>}
+        {BUILT.ageCheck && <p>To make an account, we ask for your birth month and year to check that you’re 13 or older. We save only that you passed, not the date. If the answer is under 13, we don’t keep the account, and a cookie stops that browser from trying again for 24 hours.</p>}
         <p>If you think a child under 13 has given us information, email <Email /> and we’ll delete it.</p>
       </>
     ),
@@ -135,7 +135,7 @@ const SECTIONS: Section[] = [
     title: 'Cookies and browser storage',
     body: (
       <>
-        <p><strong>Cookies.</strong> We set cookies only to sign you in and keep you signed in. We don’t use advertising or analytics cookies, so there’s no cookie pop-up to click through.</p>
+        <p><strong>Cookies.</strong> We set cookies to sign you in and keep you signed in{BUILT.ageCheck && ', and, after an under-13 answer to the age question, one that lasts 24 hours'}. We don’t use advertising or analytics cookies, so there’s no cookie pop-up to click through.</p>
         <p><strong>Browser storage.</strong> The site also saves your choices and work in your browser’s local storage, such as your research areas, drafts, profile paper, and which home page words you’ve seen. It’s what lets you use Scholarly without an account.</p>
         <p>You can block or clear both in your browser’s settings. Without cookies you can’t stay signed in, and clearing storage erases anything not saved to an account. We don’t track you across other websites, so there is nothing for a “Do Not Track” signal to change.</p>
       </>
@@ -150,11 +150,11 @@ const SECTIONS: Section[] = [
           <li>Use Scholarly without an account, and never share your location.</li>
           <li>Edit or delete your profile paper, note and drafts, and turn a share link off at any time.</li>
           {BUILT.accountDeletion
-            ? <li>Delete your account and the information saved to it with the delete account button.</li>
+            ? <li>Delete your account and the information saved to it with “Delete account” at the bottom of your Profile page. It happens at once and also removes that account’s copy from the browser you’re using.</li>
             : <li>To delete your account and the information saved to it, email <Email /> from your account’s address.</li>}
           <li>Ask for a copy of your information, or ask us to correct it, by emailing <Email />.</li>
         </ul>
-        <p>We’ll reply within 30 days. We keep account information until you delete it or your account. Deleting doesn’t clear what’s in your browser. Short-term logs expire on their own, and a used personal link name stays reserved as described above.</p>
+        <p>We’ll reply within 30 days. We keep account information until you delete it or your account. Deleting doesn’t clear copies in your other browsers, or work you did while signed out. Short-term logs expire on their own, and a used personal link name stays reserved as described above.</p>
       </>
     ),
   },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Inter, Newsreader } from "next/font/google";
 import AccountSync from "../features/account/AccountSync";
+import AgeGate from "../features/account/AgeGate";
 import ProgressSync from "../features/progress/ProgressSync";
 import "../styles/globals.css";
 
@@ -22,6 +23,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${inter.variable} ${serif.variable}`}>
       <body>
         {children}
+        {/* Asks a signed-in account for its age if it hasn't answered */}
+        <AgeGate />
         {/* Saves a signed-in student's interests and profile draft to their account */}
         <AccountSync />
         {/* Keeps each student's progress (the deciphering homepage) with their account */}

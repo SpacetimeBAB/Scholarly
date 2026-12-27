@@ -37,13 +37,13 @@ export default defineConfig({
   projects: [
     {
       name: 'unit',
-      testMatch: /(ai|places|projects|reader|progress|preferences|profile|researchers|accountSync|semantic)\.spec\.ts/,
+      testMatch: /(age|ai|places|projects|reader|progress|preferences|profile|researchers|accountSync|semantic)\.spec\.ts/,
       use: { storageState: { cookies: [], origins: [] } },
     },
     // Needs the dev server but no test account.
     { name: 'login', testMatch: /(login|ask|papers-suggest|legal)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
     // Also faked: first-login onboarding.
-    { name: 'onboarding', testMatch: /(onboarding|account-sync|papers-grid|name-search)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
+    { name: 'onboarding', testMatch: /(onboarding|account-sync|papers-grid|name-search|age-gate)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,

@@ -98,3 +98,9 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Logo (Dec 23): the Map Arc mark alone, with no wordmark. White on blue for the favicon and app icons, black and white in exported profiles.
 - About uses `public/images/Jeremias-Branger.png`; story text is a placeholder until he writes it.
 - Out of scope: professor accounts ("scientist LinkedIn").
+
+## Age check and account deletion (his picks and approved plan, Dec 27)
+- Accounts are 13+. Ask birth month and year, never a checkbox; keep only that they passed (`age_ok` on the account). Turning 13 counts once the birth month has ended.
+- Email sign-up asks in the form. Google and existing accounts are asked once, with a "You entered … Is that right?" step.
+- Under 13: delete any account, block retries in that browser for 24 hours, and say "Sorry, you can't have a Scholarly account."
+- "Delete account" sits at the bottom of Profile: type "delete", then it happens at once and removes that account's copy in the browser. A used `/@name` stays reserved.
