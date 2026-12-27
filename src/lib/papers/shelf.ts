@@ -3,10 +3,11 @@ import { NextResponse } from 'next/server';
 import { fetchOpenAlex, OpenAlexError } from '../openalex/client';
 import { mapWork, WORK_SELECT, type Paper, type Work } from './mapper';
 
-export async function shelf(filter: string): Promise<Paper[]> {
+// `sort` is most cited unless a search asks for best match.
+export async function shelf(filter: string, sort = 'cited_by_count:desc'): Promise<Paper[]> {
   const response = await fetchOpenAlex('works', 'works', {
     filter: `${filter},is_retracted:false,has_abstract:true,language:en`,
-    sort: 'cited_by_count:desc',
+    sort,
     'per-page': '8',
     select: WORK_SELECT,
   }, { next: { revalidate: 604800 } });

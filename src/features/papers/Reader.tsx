@@ -4,6 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
+import { areaOfPaper } from '../../lib/papers/recommend';
 import { addRead, DRAFT_MAX, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { morph, reducedMotion } from '../../ui/morph';
@@ -162,11 +163,11 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
       if (spent < READ_AFTER_MS) return;
       window.clearInterval(timer);
       recordProgress('paper_read', id);
-      // Remembered so related papers can be recommended
-      try { updatePreferences((p) => addRead(p, { id, title: heading.slice(0, 200), area: p.activeId ?? '', at: new Date().toISOString() })); } catch { /* storage blocked */ }
+      // Remembered, under the paper's own area, so related papers can be recommended
+      try { updatePreferences((p) => addRead(p, { id, title: heading.slice(0, 200), area: areaOfPaper(paper!, p.interests, p.activeId), at: new Date().toISOString() })); } catch { /* storage blocked */ }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [onScreen, id, heading]);
+  }, [onScreen, id, heading, paper]);
 
   // Offers the "Questions?" field under whatever is highlighted inside the paper.
   useEffect(() => {

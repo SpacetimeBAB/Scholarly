@@ -10,6 +10,8 @@ export type Paper = {
   links: PaperLinks;
   citedBy: number;
   topic?: string;
+  /** The paper's own topic, subfield and field names. Only the reader is sent these. */
+  subjects?: string[];
   interestMatch: number;
 };
 
@@ -24,7 +26,7 @@ export type Work = {
   open_access?: { oa_url?: string | null };
   doi?: string | null;
   abstract_inverted_index?: Record<string, number[]>;
-  primary_topic?: { display_name?: string };
+  primary_topic?: { display_name?: string; subfield?: { display_name?: string }; field?: { display_name?: string } };
   topics?: Array<{ display_name?: string; subfield?: { display_name?: string } }>;
   cited_by_count?: number;
   authorships?: Array<{ author?: { display_name?: string } }>;
@@ -67,6 +69,10 @@ export function reconstructAbstract(index: Record<string, number[]> | undefined,
 
 // The fields asked of OpenAlex for a paper. Asking the same way lets one answer serve the reader, its PDF and the shelves.
 export const WORK_SELECT = 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index';
+
+// What OpenAlex says a paper is about, narrowest first.
+export const subjectsOf = ({ primary_topic: topic }: Work): string[] =>
+  [topic?.display_name, topic?.subfield?.display_name, topic?.field?.display_name].filter((name): name is string => Boolean(name));
 
 export function mapWork(work: Work, interestMatch = 0, abstractLength = 1200): Paper {
   const locations = work.locations ?? (work.primary_location ? [work.primary_location] : []);
