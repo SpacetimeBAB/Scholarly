@@ -2,8 +2,9 @@
 
 // Who runs Scholarly. An empty value shows as a highlighted blank and marks the pages as a draft.
 export const OPERATOR = {
-  name: '', // full legal name of the person who runs the site
-  state: '', // US state whose law applies
+  name: 'Jeremías Branger', // full legal name of the person who runs the site
+  guardian: 'Fermin Branger', // parent or guardian named in the Terms
+  state: 'Florida', // US state whose law applies
   effective: '', // the date the pages go live, e.g. 'January 15, 2027'
 };
 
