@@ -92,6 +92,14 @@ export default function ResearchersClient() {
   const openFound = (match: AuthorMatch) => { setFound(match); setNameText(match.name); recordProgress('profile', match.id); };
   const clearName = () => { setFound(null); setNameText(''); };
 
+  // Changing the research area or location closes a profile opened by name, so the new results can be seen.
+  const searching = `${prefs.activeId}@${prefs.location?.geohash}`;
+  const [searched, setSearched] = useState(searching);
+  if (searched !== searching) {
+    setSearched(searching);
+    if (found) clearName();
+  }
+
   // Picks what the panel shows: no area, no place, first load, or the two views (which handle empty and error).
   let body: React.ReactNode;
   if (found) {

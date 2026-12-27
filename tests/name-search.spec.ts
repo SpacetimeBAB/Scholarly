@@ -28,6 +28,16 @@ test('a name opens that profile, and clearing returns to the nearby list', async
   await expect(page.getByText('Nearby Person 1').first()).toBeVisible();
 });
 
+test('changing the location closes a profile opened by name', async ({ page }) => {
+  await page.goto('/researchers');
+  await page.getByRole('combobox', { name: 'Search researchers by name' }).pressSequentially('far');
+  await page.getByRole('option', { name: /Elsewhere/ }).click();
+  await expect(page.getByRole('heading', { name: 'Far Away' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Far Away' })).toBeHidden();
+  await expect(page.getByRole('combobox', { name: 'Search researchers by name' })).toHaveValue('');
+});
+
 test('the Dashboard shows three more researchers at a time', async ({ page }) => {
   await page.goto('/dashboard');
   const rows = page.locator('section[aria-labelledby="nearby-title"] li');
