@@ -1,29 +1,30 @@
 'use client';
 
-// Onboarding: pick big fields (or add your own), then subfields, then an optional note about what excites the student.
+// Onboarding: pick big fields (or add your own), then subfields, then an optional note, then (first time) a location.
 // The first pick is required: at least one area, with no way to skip.
 // A first-time signed-in student is then invited to start their profile.
 // Editing opens in a modal; the first pick is a card on the Welcome screen's Earth.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Modal from '../../ui/Modal';
 import { useSync } from '../account/syncStore';
 import { makeInterest, updatePreferences, type Preferences } from '../../storage/preferences';
+import LocationPicker from './LocationPicker';
+import { fetchNear, type Source } from './nearbyApi';
 import { TAXONOMY } from './taxonomy';
 import styles from './Onboarding.module.css';
 
 const NOTE_MAX = 300;
 const CUSTOM_MAX = 60;
 
-export default function Onboarding({ open, editing, prefs, onDone, onClose, onInvite, onLogin }: {
+export default function Onboarding({ open, editing, prefs, onDone, onClose, onInvite }: {
   open: boolean; editing: boolean; prefs: Preferences; onDone: () => void; onClose: () => void;
   onInvite?: () => void; // tells the Welcome screen the profile invite is showing
-  onLogin?: () => void; // "I have an account", for signed-out students
 }) {
   // When editing, start from what the student already saved so nothing is lost.
   const saved = editing ? prefs.interests : [];
   const signedIn = Boolean(useSync().account);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [invite, setInvite] = useState(false); // the "start your profile" screen
   const [hasProfilePage, setHasProfilePage] = useState(false);
   const [fields, setFields] = useState<string[]>(() => [...new Set(saved.filter((i) => i.subfield).map((i) => i.field))]);
@@ -31,6 +32,12 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
   const [note, setNote] = useState(editing ? prefs.note : '');
   const [customs, setCustoms] = useState<string[]>(() => saved.filter((i) => !i.subfield).map((i) => i.label)); // interests the student typed themselves
   const [draft, setDraft] = useState('');
+  const [locating, setLocating] = useState(false); // the picked location is being looked up
+  const [locateError, setLocateError] = useState<string | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const finished = useRef(false); // the questions are over: a late answer to the location prompt is ignored
+  useEffect(() => () => request.current?.abort(), []);
+  const askPlace = !editing && !prefs.location; // only the first time, and only if no place is known yet
 
   const toggle = <T,>(list: T[], item: T, same: (a: T, b: T) => boolean) => (list.some((x) => same(x, item)) ? list.filter((x) => !same(x, item)) : [...list, item]);
 
@@ -40,12 +47,15 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
     void fetch('/profile', { method: 'HEAD' }).then((response) => setHasProfilePage(response.ok), () => {});
   }, [open, editing]);
 
+  // Only subfields of fields that are still selected are kept.
+  const chosen = () => [...subs.filter((s) => fields.includes(s.field)).map((s) => makeInterest(s.field, s.sub)), ...customs.map((c) => makeInterest(c, null))];
+
   // Saves the choices (AccountSync copies them to the account), then shows the profile invite (first time only) or closes.
   const finish = () => {
+    finished.current = true;
     try {
       updatePreferences((p) => {
-        // Only subfields of fields that are still selected are kept.
-        const interests = [...subs.filter((s) => fields.includes(s.field)).map((s) => makeInterest(s.field, s.sub)), ...customs.map((c) => makeInterest(c, null))];
+        const interests = chosen();
         const activeId = interests.find((i) => i.id === p.activeId)?.id ?? interests[0]?.id ?? null;
         return { ...p, onboarded: true, interests, activeId, note: note.trim() };
       });
@@ -57,6 +67,27 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
     else onClose();
   };
 
+  // Location step: our server turns the pick into a coarse place (and finds researchers there, ready for the Dashboard).
+  const locate = async (source: Source) => {
+    if (finished.current) return; // e.g. "Allow" pressed after "No thanks"
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setLocating(true); setLocateError(null);
+    try {
+      const { location } = await fetchNear(source, chosen()[0].label, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!location) throw new Error('Could not save your location.');
+      try { updatePreferences((p) => ({ ...p, location: { geohash: location.geohash, label: location.label } })); } catch { /* storage blocked: held until the page closes */ }
+      finish();
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      setLocating(false);
+      setLocateError(e instanceof Error ? e.message : 'Could not save your location.');
+    }
+  };
+  const noThanks = () => { request.current?.abort(); finish(); };
+
   // Adds a typed interest (no duplicates, trimmed).
   const addCustom = () => {
     const text = draft.trim().replace(/\s+/g, ' ');
@@ -64,8 +95,14 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
     setDraft('');
   };
   // Step 2 only exists when fields were picked; typed interests alone go straight to the note.
-  const next = () => setStep((s) => (s === 1 && fields.length === 0 ? 3 : ((s + 1) as 1 | 2 | 3)));
-  const back = () => setStep((s) => (s === 3 && fields.length === 0 ? 1 : ((s - 1) as 1 | 2 | 3)));
+  const next = () => setStep((s) => (s === 1 && fields.length === 0 ? 3 : ((s + 1) as 2 | 3 | 4)));
+  const back = () => {
+    request.current?.abort();
+    setLocating(false);
+    setStep((s) => (s === 3 && fields.length === 0 ? 1 : ((s - 1) as 1 | 2 | 3)));
+  };
+  // The note is the last step when there is no location to ask for.
+  const afterNote = () => (askPlace ? setStep(4) : finish());
 
   const chosenFields = TAXONOMY.filter((t) => fields.includes(t.field));
 
@@ -83,7 +120,7 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
         </div>
       ) : (
       <div className={`${styles.body} ${editing ? '' : styles.onEarth}`}>
-        <p className={styles.step}>Step {step} of 3</p>
+        <p className={styles.step}>Step {step} of {askPlace || step === 4 ? 4 : 3}</p>
         {step === 1 && (
           <>
             <h2 className={styles.title}>What fields excite you?</h2>
@@ -128,21 +165,30 @@ export default function Onboarding({ open, editing, prefs, onDone, onClose, onIn
         )}
         {step === 3 && (
           <>
-            <h2 className={styles.title}>Anything else on your mind?</h2>
-            <label className="sr-only" htmlFor="note">What excites you</label>
+            <h2 className={styles.title}>Anything specific you’re interested in?</h2>
+            <label className="sr-only" htmlFor="note">What you’re interested in</label>
             <textarea id="note" name="note" autoComplete="off" className={styles.note} value={note} maxLength={NOTE_MAX} rows={4} placeholder={signedIn ? 'Optional. Only you can see it.' : 'Optional. Saved on this device only.'} onChange={(e) => setNote(e.target.value)} />
           </>
         )}
+        {step === 4 && (
+          <>
+            <h2 className={styles.title}>Allow location for recommendations?</h2>
+            <div className={styles.place}><LocationPicker onPick={locate} busy={locating} /></div>
+            {locating && <p role="status" className={styles.lead}>Finding your area…</p>}
+            {locateError && <p role="alert" className={styles.error}>{locateError}</p>}
+          </>
+        )}
         <div className={styles.actions}>
-          {step === 1 && onLogin && <button type="button" className={styles.haveAccount} onClick={onLogin}>I have an account</button>}
-          {step !== 2 && (editing || step === 3) && <button type="button" className={styles.ghost} onClick={editing ? onClose : finish}>{editing ? 'Cancel' : 'Skip'}</button>}
+          {(editing || step === 3) && step !== 2 && <button type="button" className={styles.ghost} onClick={editing ? onClose : afterNote}>{editing ? 'Cancel' : 'Skip'}</button>}
           {step > 1 && <button type="button" className={styles.ghost} onClick={back}>Back</button>}
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={(step === 1 && fields.length + customs.length === 0) || (step === 2 && subs.filter((s) => fields.includes(s.field)).length === 0)}
-            onClick={() => (step === 3 ? finish() : next())}
-          >{step === 3 ? 'Done' : 'Next'}</button>
+          {step === 4
+            ? <button type="button" className={styles.ghost} onClick={noThanks}>No thanks</button>
+            : <button
+              type="button"
+              className={styles.primary}
+              disabled={(step === 1 && fields.length + customs.length === 0) || (step === 2 && subs.filter((s) => fields.includes(s.field)).length === 0)}
+              onClick={() => (step === 3 ? afterNote() : next())}
+            >{step === 3 && !askPlace ? 'Done' : 'Next'}</button>}
         </div>
       </div>
       )}

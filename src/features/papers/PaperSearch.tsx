@@ -2,6 +2,7 @@
 
 // PaperSearch: results for "Looking for something specific?", matched by words, five at a time.
 import { useEffect, useEffectEvent, useState } from 'react';
+import { useReportLoading } from '../dashboard/loadingStore';
 import type { Paper } from '../../lib/papers/mapper';
 import { recordProgress } from '../../storage/progress';
 import PaperCard from './PaperCard';
@@ -25,6 +26,7 @@ export default function PaperSearch({ query, areaId, onClear }: { query: string;
   const [shown, setShown] = useState(PAGE);
   const [attempt, setAttempt] = useState(0);
   const { papers, loading, error } = state;
+  useReportLoading('papers', loading); // the onboarding mist waits for this
 
   // Counts once per research area, like other searches. Switching area doesn't search again.
   const countSearch = useEffectEvent(() => { if (areaId) recordProgress('search', areaId); });

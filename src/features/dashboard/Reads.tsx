@@ -7,10 +7,12 @@ import { usePreferences } from '../../storage/usePreferences';
 import { paperHref } from '../papers/PaperCard';
 import { useRecommended } from '../papers/useShelf';
 import styles from './Dashboard.module.css';
+import { useReportLoading } from './loadingStore';
 
 export default function Reads({ interest }: { interest: Interest | null }) {
   const { papers: found, error, retry } = useRecommended(interest, usePreferences());
   const papers = found?.slice(0, 3);
+  useReportLoading('reads', Boolean(interest && !found && !error)); // the onboarding mist waits for this
 
   return (
     <section className={styles.block} aria-labelledby="reads-title">

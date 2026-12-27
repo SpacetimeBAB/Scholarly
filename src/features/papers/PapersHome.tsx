@@ -7,12 +7,14 @@ import type { Recommended } from '../../lib/papers/recommend';
 import type { Interest, Preferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
 import { morph } from '../../ui/morph';
+import { useReportLoading } from '../dashboard/loadingStore';
 import Onboarding from '../dashboard/Onboarding';
 import ResearchingMenu from '../dashboard/ResearchingMenu';
 import { Switch } from '../researchers/ViewSwitch';
-import PaperCard, { OpenPaper } from './PaperCard';
+import PaperCard, { OpenPaper, paperHref } from './PaperCard';
 import Reader from './Reader';
 import PaperSearch from './PaperSearch';
+import SearchField from './SearchField';
 import { useFoundational, useRecommended } from './useShelf';
 import styles from './Papers.module.css';
 
@@ -23,6 +25,7 @@ type Loaded = { papers: Recommended[] | null; error: string | null; retry: () =>
 
 function Grid({ label, shelf: { papers, error, retry }, empty }: { label: string; shelf: Loaded; empty: string }) {
   const [all, setAll] = useState(false);
+  useReportLoading('papers', !papers && !error); // the onboarding mist waits for this
   return (
     <section className={styles.shelf} aria-label={label} aria-busy={!papers && !error}>
       {error && <p role="alert" className={styles.error}>{error} <button type="button" className={styles.linkButton} onClick={retry}>Try again</button></p>}
@@ -67,7 +70,8 @@ export default function PapersHome({ query, view, aiReady }: { query: string; vi
   if (openId && paper?.id !== openId) { setPaper({ id: openId, title: params.get('q') ?? '' }); setSettled(false); }
   const closing = Boolean(paper) && !openId;
 
-  const openPaper = (href: string, from: HTMLElement) => {
+  // A paper picked from the search suggestions has no cover to grow out of.
+  const openPaper = (href: string, from: HTMLElement | null) => {
     cover.current = from;
     shelfScroll.current = window.scrollY;
     setHeld(prefs);
@@ -128,7 +132,7 @@ export default function PapersHome({ query, view, aiReady }: { query: string; vi
       <div className={styles.menuRow}><ResearchingMenu prefs={prefs} onEdit={() => setEditing(true)} /></div>
       <div className={`panel ${styles.home}`}>
         <form role="search" className={styles.search} onSubmit={(e) => { e.preventDefault(); const value = text.trim(); if (value.length >= 2) search(value); }}>
-          <input className={styles.searchInput} type="search" name="q" value={text} maxLength={100} autoComplete="off" onChange={(e) => setText(e.target.value)} placeholder="Looking for something specific?" aria-label="Search papers" />
+          <SearchField value={text} onChange={setText} onSearch={(value) => { setText(value); search(value); }} onPick={(found) => openPaper(paperHref(found), null)} />
           <button type="submit" className={styles.primary} disabled={text.trim().length < 2}>Search</button>
         </form>
         {query ? <PaperSearch key={query} query={query.slice(0, 100)} areaId={prefs.activeId} onClear={() => { setText(''); search(''); }} />

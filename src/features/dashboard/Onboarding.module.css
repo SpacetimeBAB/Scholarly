@@ -28,4 +28,7 @@
 .onEarth { max-height: calc(100dvh - 104px); text-align: center; }
 .onEarth .chips, .onEarth .custom { justify-content: center; }
 .onEarth .actions { background: var(--panel); }
-.haveAccount { margin-right: auto; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--blue); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* The location step, centred on the card */
+.place { width: min(360px, 100%); margin: 0 auto; }
+.place > div { align-items: stretch; margin: 0; }
+.error { font-size: 14px; color: var(--error); }

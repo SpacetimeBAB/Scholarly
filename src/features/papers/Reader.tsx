@@ -7,6 +7,7 @@ import type { Paper } from '../../lib/papers/mapper';
 import { addRead, DRAFT_MAX, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { morph, reducedMotion } from '../../ui/morph';
+import { useReportLoading } from '../dashboard/loadingStore';
 import AskField, { type Picked } from './AskField';
 import AskPanel from './AskPanel';
 import Notes, { saveNote } from './Notes';
@@ -132,6 +133,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
   const [picked, setPicked] = useState<Picked | null>(null); // the live highlight
   const body = useRef<HTMLDivElement>(null);
   const { paper, readable, error } = state;
+  useReportLoading('papers', !paper && !error); // a paper link can be the first page a student sees
 
   // Fetches the paper's details.
   useEffect(() => {
