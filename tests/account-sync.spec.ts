@@ -384,6 +384,49 @@ test('Open in Gmail carries the address, subject and message, and only the addre
   await expect(dialog.getByRole('button', { name: 'Open in Gmail' })).toBeDisabled();
 });
 
+// Needs the app started with sending switched on: NEXT_PUBLIC_GMAIL_SEND=1 and any NEXT_PUBLIC_GOOGLE_CLIENT_ID.
+test('Send asks first, sends through Gmail once, and says when it was refused', async ({ page }) => {
+  test.skip(process.env.NEXT_PUBLIC_GMAIL_SEND !== '1', 'sending is switched off');
+  const sent: string[] = [];
+  let status = 200;
+  // Google's script and Gmail are both stand-ins: nothing leaves the test.
+  await page.route('https://accounts.google.com/gsi/client', (route) => route.fulfill({ contentType: 'text/javascript',
+    body: "window.google={accounts:{oauth2:{initTokenClient:(o)=>({requestAccessToken:()=>o.callback({access_token:'t',scope:o.scope})})}}};" }));
+  await page.route('https://gmail.googleapis.com/**', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    sent.push(Buffer.from(route.request().postDataJSON().raw, 'base64url').toString('utf8'));
+    return route.fulfill({ status, headers: cors, json: {} });
+  });
+  await signedIn(page, new Map<string, Row>([['research', researchRow()]]));
+  await openDraft(page);
+  const dialog = page.getByRole('dialog');
+  const send = dialog.getByRole('button', { name: 'Send', exact: true });
+  await expect(send).toBeDisabled();
+  await dialog.getByRole('textbox', { name: 'To' }).fill('ray@example.edu');
+  await dialog.getByRole('textbox', { name: 'Subject' }).fill('Your optics paper');
+  await dialog.getByRole('textbox', { name: 'Your message' }).fill('Hello Dr. Ray.');
+  await send.click();
+  await expect(dialog.getByText('Send this email to ray@example.edu?', { exact: false })).toBeVisible();
+  expect(sent).toHaveLength(0);
+  if (process.env.SHOT) for (const [width, height] of [[1280, 800], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await dialog.getByRole('button', { name: 'Yes, send' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOT}-send-${width}.png`, animations: 'disabled' });
+  }
+  await dialog.getByRole('button', { name: 'Yes, send' }).click();
+  await expect(dialog.getByText('Sent.', { exact: true })).toBeVisible();
+  await expect(send).toBeDisabled();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain('To: ray@example.edu');
+
+  status = 403;
+  await dialog.getByRole('textbox', { name: 'Subject' }).fill('Again');
+  await send.click();
+  await dialog.getByRole('button', { name: 'Yes, send' }).click();
+  await expect(dialog.getByText('Nothing was sent.', { exact: false })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Your message' })).toHaveValue('Hello Dr. Ray.');
+});
+
 test('signed out, the composer says the draft is on this device only', async ({ page }) => {
   await page.route((url) => url.pathname.startsWith('/auth/v1/'), (route) => route.fulfill({ headers: cors, json: {} }));
   await page.addInitScript((value) => window.localStorage.setItem('scholarly.preferences.v1', value),

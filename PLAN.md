@@ -20,7 +20,9 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Name search on Researchers: top row, suggestions with affiliation and paper count, opens anyone's profile worldwide (`/api/researchers/suggest`); covered by `tests/name-search.spec.ts`
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [x] Email composer: To and Subject boxes, "Open in Gmail" (Dec 27)
-- [ ] Researchers follow-ups: sending email from inside Scholarly via Gmail (off until Google approves), AI talking points (after a provider), photos/websites
+- [x] Send from inside Scholarly via Gmail: built, switched off (`NEXT_PUBLIC_GMAIL_SEND`)
+  - [ ] Try it with a real account, record Google's demo, get `gmail.send` approved, then switch on
+- [ ] Researchers follow-ups: AI talking points (after a provider), photos/websites
 - [ ] After launch: claimed professor accounts (own photo and posts). `profileContent()` in `src/features/researchers/helpers.ts` is where they plug in.
 - [x] Dashboard "Anything on your mind?" searches real papers by meaning (OpenAlex `search.semantic`, `/api/ask`). Results show 3 at a time and open at `/papers?id=…&q=…`, a page with the paper's details until the reader is built (it links to the original). When OpenAlex turns a free search by meaning away, the student chooses: try again after a countdown, or match words (the results say so).
 - [x] Papers: search, foundational and recommended shelves, in-app reader for open-access PDFs (pdf.js), abstract and publisher link otherwise, private notes, highlight "Questions?" field, covers that open into the reader

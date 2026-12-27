@@ -29,7 +29,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## Email
 - In-app composer: send through the student's own Gmail sign-in, or keep a local draft. The student types the recipient address.
-- Now (Dec 27): To, Subject and message boxes, with "Open in Gmail" (a new Gmail tab, filled in; the student presses Send there; no Google permission or review) and "Copy draft". Sending from inside Scholarly comes later and stays off until Google approves it.
+- Now (Dec 27): To, Subject and message boxes, with "Open in Gmail" (a new Gmail tab, filled in; the student presses Send there; no Google permission or review) and "Copy draft". Sending from inside Scholarly ("Send", with an "are you sure?" step) is built and stays off until Google approves it (`NEXT_PUBLIC_GMAIL_SEND`). When it is on, "Open in Gmail" stays beside it, for school accounts that block Send.
 - The address is never saved. The subject saves with the draft.
 - Gmail send scope is believed "sensitive", not "restricted": confirm against Google's scope table before launch.
 

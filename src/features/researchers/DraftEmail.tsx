@@ -1,16 +1,18 @@
 'use client';
 
-// DraftEmail: modal for writing an email to a researcher and opening it in Gmail or copying it. Talking points come from their real paper titles.
-// One draft per researcher, saved with the student's account (this browser only when signed out); Scholarly sends nothing itself (the student presses Send in Gmail), and the address they type is never saved.
+// DraftEmail: modal for writing an email to a researcher, then sending it, opening it in Gmail or copying it. Talking points come from their real paper titles.
+// One draft per researcher, saved with the student's account (this browser only when signed out); sending goes from the student's own Gmail (never Scholarly's server), and the address they type is never saved.
 import { useState } from 'react';
 import { DRAFT_MAX, SUBJECT_MAX, dropBackup, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { usePreferences } from '../../storage/usePreferences';
+import { gmailSendClientId } from '../../lib/gmail-config';
 import Modal from '../../ui/Modal';
 import { sync } from '../account/engine';
 import { useSync } from '../account/syncStore';
 import { GMAIL_URL_MAX, gmailComposeUrl, talkingPoints, type Publication } from './helpers';
 import SaveStatus from './SaveStatus';
+import SendGmail from './SendGmail';
 import styles from './Researchers.module.css';
 
 export default function DraftEmail({ open, researcherId, name, publications, onClose }: {
@@ -66,12 +68,14 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
 
   const gmailUrl = gmailComposeUrl({ to, subject, body: text });
   const tooLong = gmailUrl.length > GMAIL_URL_MAX;
+  const canSend = gmailSendClientId() !== null; // off until Google approves
+  const openStyle = canSend ? styles.secondary : styles.primary;
 
   return (
     <Modal open={open} title={`Draft an email to ${name}`} onClose={close}>
       <div className={styles.modalBody}>
         <h2 className={styles.heading}>Draft to {name}</h2>
-        <p className={styles.muted}>Open in Gmail fills in your email, and you press Send there. Scholarly never saves the address.</p>
+        <p className={styles.muted}>{canSend ? 'Send goes from your own Gmail. Open in Gmail lets you check it there first.' : 'Open in Gmail fills in your email, and you press Send there.'} Scholarly never saves the address.</p>
         {points.length > 0 && (
           <div>
             <p className={styles.label}>Talking points from their papers</p>
@@ -88,11 +92,12 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
         {tooLong && <p role="status" className={styles.muted}>This draft is too long to open in Gmail. Use Copy draft instead.</p>}
         {notice && <p role="status" className={styles.muted}>{notice}</p>}
         {deleted && <p role="status" className={styles.muted}>Draft deleted. <button type="button" className={styles.linkButton} onClick={() => change(deleted)}>Undo</button></p>}
+        {canSend && <SendGmail email={{ to, subject, body: text }} onSent={() => recordProgress('email', researcherId)} />}
         <div className={`${styles.row} ${styles.actions}`}>
           {/* Opens Gmail in a new tab; a disabled button until there is a message that fits */}
           {text.trim() && !tooLong
-            ? <a className={styles.primary} href={gmailUrl} target="_blank" rel="noopener noreferrer" onClick={() => recordProgress('email', researcherId)}>Open in Gmail</a>
-            : <button type="button" className={styles.primary} disabled>Open in Gmail</button>}
+            ? <a className={openStyle} href={gmailUrl} target="_blank" rel="noopener noreferrer" onClick={() => recordProgress('email', researcherId)}>Open in Gmail</a>
+            : <button type="button" className={openStyle} disabled>Open in Gmail</button>}
           <button type="button" className={styles.secondary} onClick={copy} disabled={!text.trim()}>Copy draft</button>
           <button type="button" className={styles.ghost} onClick={close}>Close</button>
           {(text || subject) && <button type="button" className={styles.ghost} onClick={remove}>Delete draft</button>}
