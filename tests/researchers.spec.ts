@@ -109,6 +109,8 @@ test('university pins sit on campus', async () => {
   expect(at('Florida International University').lng).toBeCloseTo(-80.374, 2);
   expect(at('Barry University').lat).toBeCloseTo(25.879, 2);
   expect(at('Columbia University').lat).toBeCloseTo(40.808, 2);
+  // Wikidata has this one at another university's town, so it keeps its own city
+  expect(at('Universidade Federal de Ouro Preto').lat).toBeCloseTo(-20.39, 1);
 });
 
 test('several topics are OR-ed inside one OpenAlex filter', () => {

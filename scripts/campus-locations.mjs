@@ -9,6 +9,21 @@ const CONFIG = {
   maxMoveKm: 80,
 };
 
+// Universities whose Wikidata point was checked against OpenStreetMap and is the wrong place or a side campus.
+// They keep OpenAlex's point. Keyed by OpenAlex ID.
+const KEEP_CITY_POINT = new Set([
+  'I10824318', // Universidade Federal de Ouro Preto
+  'I75059550', // Zhejiang Gongshang University
+  'I190242452', // Guangdong Pharmaceutical University
+  'I4210111188', // Universidade Paulista
+  'I4210149885', // Taishan Medical University
+  'I3130074995', // Technical University of Applied Sciences Würzburg-Schweinfurt
+  'I132286405', // Kadir Has University
+  'I35357665', // China University of Technology
+  'I172780181', // University of the Punjab
+  'I14245010', // University of Kragujevac
+]);
+
 // Every Wikidata item with a ROR ID: its coordinates, IPEDS ID and headquarters coordinates
 const QUERY = `SELECT ?ror ?coord ?ipeds ?hq WHERE { ?item wdt:P6782 ?ror.
   OPTIONAL { ?item wdt:P625 ?coord } OPTIONAL { ?item wdt:P1771 ?ipeds } OPTIONAL { ?item p:P159/pq:P625 ?hq } }`;
@@ -98,7 +113,8 @@ async function loadWikidata() {
 // Returns a lookup from a university to its campus point, or null to keep OpenAlex's point
 export async function loadCampusLocator() {
   const [ipeds, wikidata] = await Promise.all([loadIpeds(), loadWikidata()]);
-  return function locate({ name, lat, lng, ror, country }) {
+  return function locate({ id, name, lat, lng, ror, country }) {
+    if (KEEP_CITY_POINT.has(id)) return null;
     const near = (point) => Number.isFinite(point?.lat) && Number.isFinite(point?.lng) && kilometers({ lat, lng }, point) < CONFIG.maxMoveKm;
     const item = wikidata.get(ror?.split('/').pop());
     if (country === 'US') {
