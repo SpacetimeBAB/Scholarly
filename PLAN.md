@@ -47,6 +47,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 ## Phase 2: Supabase, security, real tests
 - [x] Next.js 16.3.3 → 16.5.3 for its security fixes (Dec 23)
+- [x] University map pins and distances use real campus locations (IPEDS and Wikidata), not city centers (PR 39; pins not yet viewed on the live map)
 - [ ] Read-only audit: schema, RLS, advisors, secrets, rate limits
 - [ ] Migrations (need Jeremías's approval first; never run SQL on the live DB)
 - [x] Account sync of research areas, note and profile draft (`student_saves`)
