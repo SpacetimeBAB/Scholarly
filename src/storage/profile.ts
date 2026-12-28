@@ -155,8 +155,8 @@ export function backupPaper(storage: Pick<Storage, 'setItem'>, owner: string, pa
   storage.setItem(keyFor(BACKUP_KEY, owner), JSON.stringify(paper));
 }
 
-/** The copies of one account's paper that sign-out may remove once the account has them. */
-export const paperKeys = (owner: string) => [PROFILE_KEY, FIGURES_KEY].map((base) => keyFor(base, owner)); // not the backup: it's only here
+/** Everything holding one account's paper in this browser. */
+export const paperKeys = (owner: string) => [PROFILE_KEY, FIGURES_KEY, BACKUP_KEY].map((base) => keyFor(base, owner));
 
 // ---- whose paper is it ----
 type FullStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
