@@ -126,18 +126,6 @@ export function relevance(grant: Pick<Grant, 'title' | 'abstract'>, area: string
 
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\bthe\b/g, '').replace(/\s+/g, ' ').trim();
 
-// The university in our index that a grant's institution name refers to (an exact name, or the longest one it starts with).
-export function matchInstitution<T extends { name: string }>(name: string, index: T[]): T | null {
-  const wanted = fold(name);
-  let best: T | null = null;
-  let length = 0;
-  for (const entry of index) {
-    const candidate = fold(entry.name);
-    if ((wanted === candidate || wanted.startsWith(`${candidate} `)) && candidate.length > length) { best = entry; length = candidate.length; }
-  }
-  return best;
-}
-
 export type AuthorHit = {
   id?: string; display_name?: string; works_count?: number;
   last_known_institutions?: Array<{ id?: string }> | null;
@@ -149,8 +137,8 @@ const TINY = 0.1; // a record with under a tenth of the biggest one's papers is 
 
 // Decides which OpenAlex profile a grant's person is. Sure only when one record with their name (ignoring
 // tiny duplicates) is at the university and still works there; if not, returns the choices for the student.
-// `more` says the search had results we did not see, so we can't be sure.
-export function matchAuthor(name: string, institutionId: string, authors: AuthorHit[], more = false): { researcherId: string | null; matches: ProfileMatch[] } {
+// Several ids mean we don't know which campus, so we are never sure. `more` says the search had results we did not see, so we can't be sure.
+export function matchAuthor(name: string, institutionIds: string[], authors: AuthorHit[], more = false): { researcherId: string | null; matches: ProfileMatch[] } {
   const parts = (value: string) => { const words = fold(value).split(' '); return { first: words[0], last: words[words.length - 1], middle: words.length > 2 ? words[1][0] : '' }; };
   const wanted = parts(name);
   const short = (id?: string) => id?.split('/').pop() ?? '';
@@ -159,9 +147,9 @@ export function matchAuthor(name: string, institutionId: string, authors: Author
     // Two different middle initials are two different people.
     return short(author.id) && found.last === wanted.last && found.first === wanted.first && (!found.middle || !wanted.middle || found.middle === wanted.middle);
   }).sort((a, b) => (b.works_count ?? 0) - (a.works_count ?? 0));
-  const here = (author: AuthorHit) => (author.last_known_institutions ?? []).some((i) => short(i.id) === institutionId);
+  const here = (author: AuthorHit) => (author.last_known_institutions ?? []).some((i) => institutionIds.includes(short(i.id)));
   const real = same.filter((author) => (author.works_count ?? 0) >= (same[0].works_count ?? 0) * TINY);
-  if (!more && real.length === 1 && here(real[0])) return { researcherId: short(real[0].id), matches: [] };
+  if (institutionIds.length === 1 && !more && real.length === 1 && here(real[0])) return { researcherId: short(real[0].id), matches: [] };
   return {
     researcherId: null,
     matches: same.filter(here).slice(0, MOST_MATCHES).map((author) => ({

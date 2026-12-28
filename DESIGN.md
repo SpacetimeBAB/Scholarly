@@ -8,7 +8,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 3. **No handwriting fonts anywhere.** (Caveat and `--font-hand` are removed.)
 4. **Unified white panels with hairline dividers.** One surface split by `1px` hairlines, never stacks of bordered cards.
 5. **Frosted glass only** on the floating pill navs and modals. The one exception is the onboarding mist (below). Nothing else is translucent or blurred.
-6. Researchers are called "researchers" or "professors" by context. Never store or show emails or phone numbers. Photos only with usage rights, otherwise initials.
+6. Researchers are called "researchers" or "professors" by context. Never store emails or phone numbers, or show phone numbers; the only address shown is a researcher's public work address in the To box of the email composer (his yes, Dec 28). Photos only with usage rights, otherwise initials.
 7. Keep users on the site: no outbound links unless necessary (https, `target="_blank" rel="noopener noreferrer"`).
 8. Scramble animation only while something loads or a menu opens. Never when hovering between items.
 9. Two more exceptions to rule 5, on public pages (his ask, Dec 28): the frosted strip behind the nav once the page scrolls, and Home's faint blurred background lines.
