@@ -126,7 +126,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
               <button type="button" className={styles.google} onClick={() => void withGoogle()} disabled={!google}>Continue with Google</button>
               {!google && <p className={styles.note}>Google sign-in isn’t set up yet.</p>}
               {/* Agreement line: signing up, or a first Google sign-in, accepts these */}
-              <p className={styles.agree}>By continuing, you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</p>
+              <p className={styles.agree}>By continuing, you agree to the <Link href="/terms">Terms</Link>. The <Link href="/privacy">Privacy Policy</Link> explains what we do with your information.</p>
             </>
           )}
         </>
