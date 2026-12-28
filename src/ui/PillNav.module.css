@@ -9,6 +9,10 @@
 }
 .logo, .account, .profile, .pill { pointer-events: auto; }
 
+/* The frosted strip behind the public nav, there only once the page has scrolled */
+.backing { position: absolute; z-index: -1; inset: -12px -16px auto; height: 66px; border-bottom: 1px solid var(--hairline); background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px); opacity: 0; transition: opacity 200ms var(--ease-out); }
+.backing[data-on] { opacity: 1; }
+
 .logo {
   display: inline-flex;
   border: 0;

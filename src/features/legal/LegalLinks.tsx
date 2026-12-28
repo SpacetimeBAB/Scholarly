@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import styles from './Legal.module.css';
 
-export default function LegalLinks({ corner = false }: { corner?: boolean }) {
+export default function LegalLinks() {
   return (
-    <nav className={`${styles.links} ${corner ? styles.corner : ''}`} aria-label="Legal">
+    <nav className={styles.links} aria-label="Legal">
       <Link href="/privacy">Privacy</Link>
       <span aria-hidden="true">·</span>
       <Link href="/terms">Terms</Link>

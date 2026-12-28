@@ -7,6 +7,7 @@ export type Box = { left: number; top: number; right: number; bottom: number };
 // Space kept empty around each word: about one bar to each side, and a full row above and below
 export const GAP_X = 40;
 export const GAP_Y = 22;
+const BOTTOM_FADE = 96; // past here a word would be too faint to read
 
 export const grow = (box: Box, x: number, y: number): Box => ({ left: box.left - x, top: box.top - y, right: box.right + x, bottom: box.bottom + y });
 export const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -70,7 +71,10 @@ export function placeWords(paper: HTMLElement, field: string | null, count: numb
   });
   ruler.remove();
 
-  const screen: Box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight - 8 };
+  // Measured from the first screen itself, so it still works after the visitor has scrolled down Home.
+  // The bottom of the paper fades out (Hero.module.css), so no word goes there.
+  const page = paper.parentElement!.getBoundingClientRect();
+  const screen: Box = { left: 0, top: page.top, right: window.innerWidth, bottom: page.bottom - BOTTOM_FADE };
   // The part of the screen where this bar is not cut off
   const visibleArea = (bar: HTMLElement): Box => {
     let area = screen;
