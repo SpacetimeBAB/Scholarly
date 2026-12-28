@@ -38,6 +38,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - The profile is never added silently (his rule, Dec 28): a visible sentence the student can edit, with their share link, or saying the PDF is attached. Gmail links can't carry files, so "Open in Gmail" reminds them to attach it.
 - Claude's picks, easy to change: drafts saved while there was an outline still get a reminder about unfilled blanks; in-app Send is off while blanks or the PDF line remain; addresses come from their papers first, then NSF.
 - A paper's address is used only if the paper is from the last 5 years (2021 or later in 2026), otherwise the box stays empty (his yes, Dec 28).
+- The same five years apply to NSF grant records, by the grant's start date (PR review, Dec 28).
 
 ## Login (wireframe: `Scholarly 2.pdf`)
 - Centered white card over a swaying Earth globe with paper icons flying off; Log in / Sign up toggle; "Join a web of scholars"; email and password; Google sign-in; Cloudflare Turnstile.

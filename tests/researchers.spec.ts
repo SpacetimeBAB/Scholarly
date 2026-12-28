@@ -207,7 +207,8 @@ test('an NSF address needs the full name and the university domain, and only one
   expect(emailFromNsf([award('ada.ray@mit.edu')], 'Ada Ray', 'ufl.edu')).toBeNull();
   expect(emailFromNsf([award('al.ray@ufl.edu', 'Al')], 'Ada Ray', 'ufl.edu')).toBeNull();
   expect(emailFromNsf([award('ada.ray@ufl.edu'), award('ray2@ufl.edu')], 'Ada Ray', 'ufl.edu')).toBeNull();
-  expect(emailFromNsf([{ coPDPI: ['Ada Ray ada@ufl.edu'] }], 'Ada Ray', 'ufl.edu')?.email).toBe('ada@ufl.edu');
+  expect(emailFromNsf([{ coPDPI: ['Ada Ray ada@ufl.edu'], startDate: '09/01/2024' }], 'Ada Ray', 'ufl.edu')?.email).toBe('ada@ufl.edu');
+  expect(emailFromNsf([{ ...award('ada.ray@ufl.edu'), startDate: '09/01/2015' }], 'Ada Ray', 'ufl.edu')).toBeNull(); // too old
 });
 
 test('the suggested subject, paper titles, old blanks and profile sentence', () => {

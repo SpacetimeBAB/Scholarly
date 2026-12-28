@@ -39,7 +39,7 @@ function looksLikeTheirs(email: string, name: string): boolean {
 
 export type AuthorshipWork = { publication_year?: number; authorships?: Array<{ author?: { id?: string | null } | null; raw_affiliation_strings?: string[] | null }> };
 
-export const PAPER_YEARS = 5; // older papers may give an address they no longer use
+export const PAPER_YEARS = 5; // older papers and grants may give an address they no longer use
 
 // An address printed in their own affiliation line, newest paper first (works arrive newest first).
 export function emailFromPapers(works: AuthorshipWork[], authorId: string, name: string, domain: string, now = new Date()): FoundEmail | null {
@@ -60,7 +60,8 @@ export function emailFromPapers(works: AuthorshipWork[], authorId: string, name:
 export type NsfAward = { piFirstName?: string; piLastName?: string; piEmail?: string; coPDPI?: string[]; startDate?: string };
 
 // The address on an NSF grant held by someone with their first and last name at their university. Two different ones: neither.
-export function emailFromNsf(awards: NsfAward[], name: string, domain: string): FoundEmail | null {
+export function emailFromNsf(awards: NsfAward[], name: string, domain: string, now = new Date()): FoundEmail | null {
+  const oldest = now.getFullYear() - PAPER_YEARS;
   const parts = words(name);
   const same = (other: string) => { const o = words(other); return o.length > 1 && o[0] === parts[0] && o.at(-1) === parts.at(-1); };
   const found = new Map<string, number>();
@@ -69,6 +70,7 @@ export function emailFromNsf(awards: NsfAward[], name: string, domain: string): 
       // co-investigators arrive as "First Last address"
       ...(award.coPDPI ?? []).map((line) => ({ name: line.split(' ').slice(0, -1).join(' '), email: line.split(' ').at(-1) ?? '' }))];
     const year = Number(award.startDate?.slice(-4)) || 0;
+    if (year < oldest) continue;
     for (const p of people) {
       const email = clean(p.email);
       if (same(p.name) && atUniversity(email, domain)) found.set(email, Math.max(year, found.get(email) ?? 0));
@@ -76,5 +78,5 @@ export function emailFromNsf(awards: NsfAward[], name: string, domain: string): 
   }
   if (found.size !== 1) return null;
   const [[email, year]] = found;
-  return { email, source: 'nsf', year: year || null };
+  return { email, source: 'nsf', year };
 }
