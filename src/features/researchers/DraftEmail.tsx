@@ -43,6 +43,7 @@ export default function DraftEmail({ open, researcherId, name, publications, top
   const [notice, setNotice] = useState<string | null>(null);
   const [checking, setChecking] = useState(false); // the "before you open Gmail" reminder
   const box = useRef<HTMLTextAreaElement>(null);
+  const placed = useRef(false); // whether they have put the cursor in the message
 
   // Looks up their public work address
   useEffect(() => {
@@ -105,9 +106,10 @@ export default function DraftEmail({ open, researcherId, name, publications, top
     const blank = blanksIn(text).find((b) => at > b.start && at < b.end);
     if (blank) field.setSelectionRange(blank.start, blank.end);
   };
-  // Puts a paper title where they are writing
+  // Puts a paper title where they are writing, or at the end if they haven't clicked into the message yet
+  // (an untouched box reports the very start)
   const addTitle = (paper: Publication) => {
-    const field = box.current;
+    const field = placed.current ? box.current : null;
     change({ text: insertTitle(text, paper, field?.selectionStart ?? text.length, field?.selectionEnd ?? text.length).slice(0, DRAFT_MAX) });
   };
 
@@ -153,7 +155,7 @@ export default function DraftEmail({ open, researcherId, name, publications, top
               <div className={styles.write}>
                 <div className={styles.mirror} aria-hidden="true"><Mirror text={text} /></div>
                 <label htmlFor="draft-text" className="sr-only">Your message</label>
-                <textarea ref={box} id="draft-text" name="message" value={text} maxLength={DRAFT_MAX} onChange={(e) => change({ text: e.target.value })} onClick={pick} placeholder="Write your email here. The guide walks you through it." />
+                <textarea ref={box} id="draft-text" name="message" value={text} maxLength={DRAFT_MAX} onChange={(e) => change({ text: e.target.value })} onClick={pick} onFocus={() => { placed.current = true; }} placeholder="Write your email here. The guide walks you through it." />
               </div>
               <AttachProfile onLine={(line) => change({ text: addAboveSignOff(text, line).slice(0, DRAFT_MAX) })} />
             </div>

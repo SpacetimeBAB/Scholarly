@@ -559,3 +559,14 @@ test('typing while the share link loads is kept', async ({ page }) => {
   answer();
   await expect(message).toHaveValue(/^Typed while waiting\.\n\n.*\/p\/abc$/);
 });
+
+test('a paper title goes at the end of a saved draft that has not been clicked into', async ({ page }) => {
+  const row = researchRow();
+  (row.content as Record<string, unknown>).drafts = { A1: { name: 'Dr. Ada Ray', text: 'Dear Dr. Ray,\n\nI read', at: '2026-12-01T00:00:00.000Z' } };
+  await signedIn(page, new Map<string, Row>([['research', row]]));
+  await openDraft(page, null, [{ id: 'W1', title: 'Slow light', year: 2024, venue: null, citedBy: 0 }]);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox', { name: 'Your message' })).toHaveValue(/I read/);
+  await dialog.getByRole('button', { name: 'Slow light (2024)' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Your message' })).toHaveValue('Dear Dr. Ray,\n\nI read “Slow light” (2024)');
+});
