@@ -11,7 +11,7 @@ test('the story deciphers as the visitor scrolls and fills in by the end', async
   await expect(story.getByText('Scroll')).toHaveCSS('opacity', '1');
   await expect(story.locator('[data-on]').first()).toBeAttached();
   await page.locator('[data-stage="4"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await expect(story.getByText('You go to a conference and present your own work. Now you can read it.')).toHaveAttribute('data-on', 'true');
+  await expect(story.getByText('You go to a conference and present your own work. Now you’re a scholar.')).toHaveAttribute('data-on', 'true');
   await expect(story.locator('span[data-on] > span').last()).toHaveCSS('opacity', '1');
   await expect(story.getByText('Scroll')).toHaveCSS('opacity', '0');
 });

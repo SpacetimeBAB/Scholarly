@@ -14,7 +14,7 @@ const STEPS = [
   'You follow its references, and a few ideas start to open up.',
   'You keep up with new work in the field, and the same words keep coming back.',
   'You email a researcher with a question, and it starts to connect.',
-  'You go to a conference and present your own work. Now you can read it.',
+  'You go to a conference and present your own work. Now you’re a scholar.',
 ];
 const LAST = STEPS.length - 1;
 
