@@ -16,7 +16,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] 13+ check (Dec 27): email sign-up asks birth month and year; Google and older accounts are asked once at `/login/age`; under 13 deletes the account and blocks that browser for 24 hours
 - [x] "Delete account" at the bottom of Profile (needs `SUPABASE_SERVICE_ROLE_KEY`; not yet tried on the live project)
 - [x] "I agree" box with parent permission; deleting asks for a fresh sign-in (Dec 28)
-- [ ] Migration `202612280001` (retired @names kept scrambled): waiting for his approval, not applied
+- [x] Migration `202612280001` (retired @names kept scrambled): approved and applied to the live project Dec 28
 - [x] Profile page is sign-in only; coarse location saves to the account; pictures show progress
 - [x] Motion he picked (Dec 23): arc to the chosen researcher on the map; "students" turns into "scholars" on Home; "scholars" softly appears on the login card
 - [x] Home no longer jumps while loading: the text above the headline is drawn once it has all arrived
