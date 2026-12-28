@@ -81,7 +81,12 @@ test('grant spellings of a university are recognized', () => {
   expect(found('Univ of North Carolina Chapel Hill')).toEqual(['University of North Carolina at Chapel Hill']);
   expect(found('University of Illinois at Urbana-Champaign')).toEqual(['University of Illinois Urbana-Champaign']);
   expect(found('Washington University')).toEqual(['Washington University in St. Louis']);
-  expect(found('Louisiana State Univ HSC Shreveport')).toEqual(['Louisiana State University in Shreveport']);
+  // A health science center we don't list is never taken for the undergraduate campus in the same city
+  expect(found('Louisiana State Univ HSC Shreveport')).toEqual([]);
+  expect(found('LSU Health Sciences Center')).toEqual([]);
+  expect(found('State University of New York at Albany')).toEqual(['University at Albany, State University of New York']);
+  expect(found('State University of New York College at Nowhere')).toEqual([]);
+  expect(found('Texas Tech University Health Scis Center')).toEqual(['Texas Tech University Health Sciences Center']);
   expect(found('University of Miami School of Medicine')).toEqual(['University of Miami']);
   expect(found('Mayo Clinic Rochester')).toEqual([]);
   // Every listed id still exists after the university list is rebuilt
