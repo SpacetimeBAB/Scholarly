@@ -483,7 +483,7 @@ test('signed out, the composer says the draft is on this device only', async ({ 
   await expect(page.getByRole('dialog').getByText('Saved on this device only').first()).toBeVisible();
 });
 
-test('a new draft starts from the outline, fills a public address, and checks before leaving for Gmail', async ({ page }) => {
+test('a new draft starts empty, fills a public address, and checks before leaving for Gmail', async ({ page }) => {
   const rows = new Map<string, Row>([['research', researchRow()]]);
   await signedIn(page, rows);
   await page.context().route('https://mail.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'gmail' }));
@@ -495,14 +495,18 @@ test('a new draft starts from the outline, fills a public address, and checks be
   await expect(dialog.getByRole('textbox', { name: 'To' })).toHaveValue('ray@example.edu');
   await expect(dialog.getByText('Public address from their paper (2025).', { exact: false })).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: 'Subject' })).toHaveValue('High school student: a question about your work on Optics');
-  await expect(message).toHaveValue(/^Good morning Dr\. Ray,\n\nMy name is \[your name\]/);
+  // Nothing is written for them
+  await expect(message).toHaveValue('');
+  await expect(dialog.getByText('Show you read their work')).toBeVisible();
   // Opening the composer alone saves nothing
-  expect(JSON.stringify(rows.get('research')?.content)).not.toContain('your name');
-
-  // Tapping another of their papers swaps the title in the email
-  await expect(message).toHaveValue(/I read your paper “Bending light in thin films” \(2025\)/);
+  expect(rows.get('research')?.content.drafts ?? {}).toEqual({});
+  // Tapping one of their papers puts only its title in
+  await message.fill('I read ');
+  await message.press('End');
   await dialog.getByRole('button', { name: 'Slow light in cold gases (2024)' }).click();
-  await expect(message).toHaveValue(/I read your paper “Slow light in cold gases” \(2024\)/);
+  await expect(message).toHaveValue('I read “Slow light in cold gases” (2024)');
+  await message.fill('Dear Dr. Ray,\n\nMy name is [your name].\n\nThank you for your time,');
+
   // The profile link arrives as a visible sentence above the sign-off, which they can edit
   await dialog.getByRole('button', { name: 'Attach my profile paper' }).click();
   await dialog.getByRole('button', { name: /Add a link to it/ }).click();
@@ -516,7 +520,7 @@ test('a new draft starts from the outline, fills a public address, and checks be
   await dialog.getByRole('button', { name: 'Attach my profile paper' }).click();
   await dialog.getByRole('button', { name: /Save it as a PDF/ }).click();
   await dialog.getByRole('button', { name: 'Open in Gmail' }).click();
-  await expect(dialog.getByText('blanks are still in your email', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('1 blank is still in your email', { exact: false })).toBeVisible();
   await expect(dialog.getByText('Gmail won’t add it for you', { exact: false })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-reminder.png`, animations: 'disabled' });
   const opened = page.context().waitForEvent('page');

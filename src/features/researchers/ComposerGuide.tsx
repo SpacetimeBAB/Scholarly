@@ -6,8 +6,8 @@ import { GUIDE } from './compose';
 import type { Publication } from './helpers';
 import styles from './Composer.module.css';
 
-export default function ComposerGuide({ step, onStep, papers, onPaper }: {
-  step: number | null; onStep: (index: number) => void; papers: Publication[]; onPaper: (paper: Publication) => void;
+export default function ComposerGuide({ papers, onPaper }: {
+  papers: Publication[]; onPaper: (paper: Publication) => void;
 }) {
   const [tab, setTab] = useState<'guide' | 'example'>('guide');
   const titles = papers.filter((p, i) => p.title.trim() && papers.findIndex((o) => o.title.trim().toLowerCase() === p.title.trim().toLowerCase()) === i).slice(0, 3);
@@ -22,16 +22,14 @@ export default function ComposerGuide({ step, onStep, papers, onPaper }: {
           <ol className={styles.steps}>
             {GUIDE.map((g, i) => (
               <li key={g.title}>
-                <button type="button" aria-expanded={step === i} onClick={() => onStep(i)}>
-                  <strong>{i + 1}. {g.title}</strong>
-                  {step === i && <span>{g.tip}</span>}
-                </button>
+                <strong>{i + 1}. {g.title}</strong>
+                <span>{g.tip}</span>
               </li>
             ))}
           </ol>
           {titles.length > 0 && (
             <div className={styles.titles}>
-              <p>From their papers, tap to add:</p>
+              <p>From their papers. Tap to put a title in your email:</p>
               <ul>{titles.map((p) => <li key={p.id}><button type="button" className={styles.pill} onClick={() => onPaper(p)}>{p.title}{p.year ? ` (${p.year})` : ''}</button></li>)}</ul>
             </div>
           )}

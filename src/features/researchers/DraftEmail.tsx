@@ -1,7 +1,8 @@
 'use client';
 
 // DraftEmail: the large composer for writing to a researcher. The email is on a wide page, a writing guide sits beside it,
-// and it can be sent, opened in Gmail or copied. No AI: the outline, subject and paper titles come from the researcher's own data.
+// and it can be sent, opened in Gmail or copied. No AI, and no
+// ready-made text: the student writes it, and the subject and paper titles come from the researcher's own data.
 // One draft per researcher, saved with the student's account (this browser only when signed out). The address is looked up
 // when this opens, never saved, and sending goes from the student's own Gmail (never Scholarly's server).
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import { sync } from '../account/engine';
 import { useSync } from '../account/syncStore';
 import AttachProfile from './AttachProfile';
 import ComposerGuide from './ComposerGuide';
-import { GUIDE, addAboveSignOff, blanksIn, outline, paragraphAt, promisesPdf, suggestSubject, withPaper, wordCount } from './compose';
+import { addAboveSignOff, blanksIn, insertTitle, promisesPdf, suggestSubject, wordCount } from './compose';
 import { GMAIL_URL_MAX, gmailComposeUrl, type Publication } from './helpers';
 import SaveStatus from './SaveStatus';
 import SendGmail from './SendGmail';
@@ -28,20 +29,18 @@ export default function DraftEmail({ open, researcherId, name, publications, top
   open: boolean; researcherId: string; name: string; publications: Publication[]; topic?: string; onClose: () => void;
 }) {
   const stored = usePreferences().drafts[researcherId];
-  const starter = outline(name, publications);
   const suggestion = suggestSubject(topic);
   const [unsaved, setUnsaved] = useState<Draft | null>(null); // held on screen if the browser can't store it
   const [deleted, setDeleted] = useState<Draft | null>(null); // the draft just deleted, for Undo
   const [ownSubject, setOwnSubject] = useState<string | null>(null); // once they edit it, an empty box stays empty
-  // A new draft starts from the outline and the suggested subject; nothing is saved until they change something
-  const text = unsaved?.text ?? stored?.text ?? starter;
+  // A new draft is empty apart from the suggested subject; nothing is saved until they change something
+  const text = unsaved?.text ?? stored?.text ?? '';
   const subject = unsaved?.subject ?? ownSubject ?? stored?.subject ?? suggestion;
   const [typedTo, setTypedTo] = useState<string | null>(null); // the address: held only while this window is open
   const [lookup, setLookup] = useState<Lookup>({ status: 'loading' });
   const [typed, setTyped] = useState(false); // keeps the status up after they erase everything
   const { account, research: saving } = useSync();
   const [notice, setNotice] = useState<string | null>(null);
-  const [step, setStep] = useState<number | null>(null); // the guide step being worked on
   const [checking, setChecking] = useState(false); // the "before you open Gmail" reminder
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -98,27 +97,18 @@ export default function DraftEmail({ open, researcherId, name, publications, top
     catch { setNotice('Could not copy. Select the text and copy it yourself.'); }
   };
 
-  // Choosing a guide step puts the cursor in its paragraph
-  const goTo = (index: number) => {
-    setStep(index);
-    const field = box.current;
-    if (!field) return;
-    const paragraphs = text.split(/(\n\s*\n)/);
-    if (paragraphs.length <= index * 2) return;
-    const start = paragraphs.slice(0, index * 2).join('').length;
-    const blank = blanksIn(text).find((b) => b.start >= start && b.start < start + paragraphs[index * 2].length);
-    field.focus({ preventScroll: true });
-    field.setSelectionRange(blank?.start ?? start, blank?.end ?? start);
-  };
-  const follow = () => setStep(Math.min(GUIDE.length - 1, paragraphAt(text, box.current?.selectionStart ?? 0)));
-  // Clicking a blank selects all of it, so typing replaces it
+  // Clicking a blank in an older draft selects all of it, so typing replaces it
   const pick = () => {
     const field = box.current;
-    if (!field) return;
+    if (!field || field.selectionStart !== field.selectionEnd) return;
     const at = field.selectionStart;
-    const blank = field.selectionStart === field.selectionEnd ? blanksIn(text).find((b) => at > b.start && at < b.end) : undefined;
+    const blank = blanksIn(text).find((b) => at > b.start && at < b.end);
     if (blank) field.setSelectionRange(blank.start, blank.end);
-    follow();
+  };
+  // Puts a paper title where they are writing
+  const addTitle = (paper: Publication) => {
+    const field = box.current;
+    change({ text: insertTitle(text, paper, field?.selectionStart ?? text.length, field?.selectionEnd ?? text.length).slice(0, DRAFT_MAX) });
   };
 
   const blanks = blanksIn(text).length;
@@ -159,17 +149,16 @@ export default function DraftEmail({ open, researcherId, name, publications, top
                 <input id="draft-subject" name="subject" type="text" className={styles.subject} value={subject} maxLength={SUBJECT_MAX} onChange={(e) => change({ subject: e.target.value })} autoComplete="off" />
                 {subject === suggestion && <span className={styles.tag}>Suggested · edit freely</span>}
               </div>
-              {/* The textarea sits on a copy of its text that paints the blanks and the current paragraph */}
+              {/* The textarea sits on a copy of its text that tints any blanks left in an older draft */}
               <div className={styles.write}>
-                <div className={styles.mirror} aria-hidden="true"><Mirror text={text} step={step} /></div>
+                <div className={styles.mirror} aria-hidden="true"><Mirror text={text} /></div>
                 <label htmlFor="draft-text" className="sr-only">Your message</label>
-                <textarea ref={box} id="draft-text" name="message" value={text} maxLength={DRAFT_MAX} onChange={(e) => { change({ text: e.target.value }); setStep(Math.min(GUIDE.length - 1, paragraphAt(e.target.value, e.target.selectionStart))); }} onClick={pick} onKeyUp={follow} />
+                <textarea ref={box} id="draft-text" name="message" value={text} maxLength={DRAFT_MAX} onChange={(e) => change({ text: e.target.value })} onClick={pick} placeholder="Write your email here. The guide walks you through it." />
               </div>
-              {!text && <button type="button" className={`${styles.pill} ${styles.restart}`} onClick={() => change({ text: starter, subject: subject || suggestion })}>Start from the outline</button>}
               <AttachProfile onLine={(line) => change({ text: addAboveSignOff(text, line).slice(0, DRAFT_MAX) })} />
             </div>
           </div>
-          <ComposerGuide step={step} onStep={goTo} papers={publications} onPaper={(paper) => change({ text: withPaper(text, paper, publications).slice(0, DRAFT_MAX) })} />
+          <ComposerGuide papers={publications} onPaper={addTitle} />
         </div>
 
         <footer className={styles.foot}>
@@ -209,10 +198,8 @@ export default function DraftEmail({ open, researcherId, name, publications, top
   );
 }
 
-// The same lines as the textarea, drawn underneath it: blanks are tinted and the current paragraph has a soft band.
-function Mirror({ text, step }: { text: string; step: number | null }) {
-  // which paragraph each line belongs to
-  const paragraph = text.split('\n').map((_, i, lines) => { const upTo = lines.slice(0, i + 1).join('\n'); return paragraphAt(upTo, upTo.length); });
+// The same lines as the textarea, drawn underneath it with any blanks tinted.
+function Mirror({ text }: { text: string }) {
   return text.split('\n').map((line, i) => {
     const marked: React.ReactNode[] = [];
     let end = 0;
@@ -221,7 +208,6 @@ function Mirror({ text, step }: { text: string; step: number | null }) {
       end = blank.end;
     }
     marked.push(line.slice(end));
-    const current = line.trim() !== '' && step !== null && Math.min(GUIDE.length - 1, paragraph[i]) === step;
-    return <div key={i} className={current ? styles.current : undefined}>{line ? marked : '\u200b'}</div>;
+    return <div key={i}>{line ? marked : '\u200b'}</div>;
   });
 }

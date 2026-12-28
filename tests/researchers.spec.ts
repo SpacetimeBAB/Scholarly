@@ -1,4 +1,4 @@
-import { addAboveSignOff, blanksIn, lastName, outline, promisesPdf, suggestSubject, withPaper } from '../src/features/researchers/compose';
+import { addAboveSignOff, blanksIn, insertTitle, promisesPdf, suggestSubject } from '../src/features/researchers/compose';
 import { emailFromNsf, emailFromPapers, universityDomain } from '../src/lib/researchers/email';
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, arcPoints, circleRing, gmailComposeUrl, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
@@ -210,17 +210,16 @@ test('an NSF address needs the full name and the university domain, and only one
   expect(emailFromNsf([{ coPDPI: ['Ada Ray ada@ufl.edu'] }], 'Ada Ray', 'ufl.edu')?.email).toBe('ada@ufl.edu');
 });
 
-test('the outline, suggested subject, blanks and profile sentence', () => {
+test('the suggested subject, paper titles, old blanks and profile sentence', () => {
   const paper = { id: 'W1', title: 'Bending light', year: 2025, venue: null, citedBy: 0 };
-  const other = { ...paper, id: 'W2', title: 'Slow light', year: 2024 };
-  const draft = outline('Ada Ray Jr.', [paper]);
-  expect(draft.startsWith('Good morning Dr. Ray,')).toBe(true);
-  expect(lastName('Ada Ray, PhD')).toBe('Ray');
   expect(suggestSubject(undefined)).toBe('High school student: a question about your research');
-  expect(blanksIn(draft).length).toBeGreaterThan(5);
+  // only the title goes in, where the cursor is
+  expect(insertTitle('', paper, 0)).toBe('“Bending light” (2025)');
+  expect(insertTitle('I read today.', paper, 6)).toBe('I read “Bending light” (2025) today.');
+  expect(insertTitle('I read it.', paper, 7, 9)).toBe('I read “Bending light” (2025).');
+  expect(blanksIn('My name is [your name].')).toHaveLength(1);
   expect(blanksIn('As shown in [1] and [2].')).toEqual([]);
-  expect(withPaper(draft, other, [paper, other])).toContain('“Slow light” (2024)');
-  expect(withPaper(draft, other, [paper, other])).not.toContain('Bending light');
+  const draft = 'Dear Dr. Ray,\n\nHello.\n\nThank you for your time,\nSam';
   expect(addAboveSignOff(draft, 'My profile.')).toContain('My profile.\n\nThank you for your time,');
   expect(addAboveSignOff('Hello', 'My profile.')).toBe('Hello\n\nMy profile.');
   expect(promisesPdf('I’ve attached my Scholarly profile as a PDF, so you can see.')).toBe(true);

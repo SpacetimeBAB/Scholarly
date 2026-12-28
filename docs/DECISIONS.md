@@ -32,10 +32,11 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - "Open in Gmail" (a new Gmail tab, filled in; the student presses Send there) and "Copy draft". Sending from inside Scholarly ("Send", with an "are you sure?" step) is built and stays off until Google approves it (`NEXT_PUBLIC_GMAIL_SEND`). When it is on, "Open in Gmail" stays beside it, for school accounts that block Send.
 - The address is never saved. The subject saves with the draft.
 - Gmail send scope is believed "sensitive", not "restricted": confirm against Google's scope table before launch.
-- Redesign (his ask and approved mockup, Dec 28): as large as the reader over a slightly blurred page; To filled with the researcher's public address when known; a suggested subject; a guide beside the email (six steps, their paper titles, an invented example); a starter outline with blanks; "Attach my profile paper". No AI.
+- Redesign (his ask and approved mockup, Dec 28): as large as the reader over a slightly blurred page; To filled with the researcher's public address when known; a suggested subject; a guide beside the email (six steps, their paper titles, an invented example); "Attach my profile paper". No AI.
+- The message starts empty (his change, Dec 28): a ready-made outline would lead to generic, spam-like emails. The guide and the read-only example show how; nothing puts them into the draft. Tapping a paper inserts only its title.
 - The guide follows the structure of a cold-email template a friend gave him. It is in our own words; nothing from the friend's email is used.
 - The profile is never added silently (his rule, Dec 28): a visible sentence the student can edit, with their share link, or saying the PDF is attached. Gmail links can't carry files, so "Open in Gmail" reminds them to attach it.
-- Claude's picks, easy to change: the same reminder lists blanks still unfilled; in-app Send is off while blanks or the PDF line remain; addresses come from their papers first, then NSF.
+- Claude's picks, easy to change: drafts saved while there was an outline still get a reminder about unfilled blanks; in-app Send is off while blanks or the PDF line remain; addresses come from their papers first, then NSF.
 - A paper's address is used only if the paper is from the last 5 years (2021 or later in 2026), otherwise the box stays empty (his yes, Dec 28).
 
 ## Login (wireframe: `Scholarly 2.pdf`)
