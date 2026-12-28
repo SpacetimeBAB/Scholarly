@@ -7,6 +7,7 @@ import { getSupabaseClient } from '../../../lib/supabase/client';
 import { subscribePreferences } from '../../storage/preferences';
 import { subscribeProfile } from '../../storage/profile';
 import type { SaveKind } from '../../storage/accountSync';
+import { signUpDone } from './age';
 import { changed, switchAccount, sync, syncAll } from './engine';
 import { setSync, signedOutState } from './syncStore';
 
@@ -41,7 +42,8 @@ export default function AccountSync() {
     try {
       const { data } = getSupabaseClient().auth.onAuthStateChange((_event, session) => {
         // Deferred: Supabase can't be called from inside this callback.
-        window.setTimeout(() => void switchAccount(session?.user.id ?? null), 0);
+        // An account that hasn't passed the age check saves nothing yet, so it counts as signed out.
+        window.setTimeout(() => void switchAccount(session && signUpDone(session.user) ? session.user.id : null), 0);
       });
       stopAuth = () => data.subscription.unsubscribe();
     } catch {

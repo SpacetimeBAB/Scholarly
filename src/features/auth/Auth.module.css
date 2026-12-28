@@ -37,13 +37,20 @@
 .field { display: flex; flex-direction: column; gap: var(--space-1); color: var(--ink-soft); font-size: 13px; text-align: left; }
 .field input { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--cobalt); border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; }
 
+/* "When were you born?": month and year side by side */
+.born { display: grid; grid-template-columns: 3fr 2fr; gap: var(--space-2); margin: 0; padding: 0; border: 0; text-align: left; }
+.born legend { margin-bottom: var(--space-1); padding: 0; color: var(--ink-soft); font-size: 13px; }
+.born select { min-width: 0; min-height: 44px; padding: 0 var(--space-2); border: 1px solid var(--cobalt); border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; }
+
 .error { margin: 0; color: var(--error); font-size: 13px; text-align: left; }
 .error:empty { position: absolute; }
 .sent, .note { margin: 0; color: var(--ink-soft); }
 .sent { font-size: 15px; overflow-wrap: anywhere; }
 .note { margin-top: calc(-1 * var(--space-2)); font-size: 12px; }
 .agree { margin: 0; color: var(--ink-soft); font-size: 12px; }
-.agree a { color: var(--blue); text-underline-offset: 2px; }
+.agree a, .agreeBox a { color: var(--blue); text-underline-offset: 2px; }
+.agreeBox { display: flex; gap: var(--space-2); align-items: flex-start; min-height: 40px; color: var(--ink); font-size: 13px; text-align: left; cursor: pointer; }
+.agreeBox input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--cobalt); }
 
 .primary, .google { min-height: 44px; border-radius: var(--radius-pill); font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color 150ms var(--ease-out), transform 160ms var(--ease-out); }
 .primary { border: 0; background: var(--cobalt); color: var(--panel); }

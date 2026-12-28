@@ -2,8 +2,11 @@
 
 // The white card on the globe: Sign up / Log in, password reset, and Google sign-in.
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
+import { ageBlock, blockAge, isOldEnough, SORRY } from '../account/age';
+import Agree from './Agree';
+import BirthFields, { type Birth } from './BirthFields';
 import { emailLinkClient, rememberLinkEmail } from './emailLinks';
 import { authMessage } from './errors';
 import ScholarsWord from '../../ui/ScholarsWord';
@@ -21,6 +24,12 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(''); // "check your email" message once a link is on its way
   const [google, setGoogle] = useState(true); // false once Supabase says Google isn't switched on
+
+  const [born, setBorn] = useState<Birth>({ month: '', year: '' });
+  const [agreed, setAgreed] = useState(false);
+  const [refused, setRefused] = useState(false); // just answered under 13
+  const wasRefused = useSyncExternalStore(() => () => {}, () => ageBlock(document.cookie) !== null, () => false);
+  const blocked = mode === 'signup' && (refused || wasRefused); // no new account from this browser for a day
 
   // Asks Supabase whether Google sign-in is set up, so the button never leads to a dead end.
   useEffect(() => {
@@ -43,6 +52,12 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError('');
+    // Under 13: nothing is sent anywhere.
+    if (mode === 'signup' && !isOldEnough(Number(born.month), Number(born.year))) {
+      blockAge();
+      setRefused(true);
+      return;
+    }
     setBusy(true);
     const { auth } = getSupabaseClient();
     const callback = `${window.location.origin}/auth/callback`;
@@ -53,7 +68,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
         if (failed) setError(authMessage(failed));
         else { rememberLinkEmail(email); setSent(`If ${email} has an account, a reset link is on its way.`); }
       } else if (mode === 'signup') {
-        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: back } });
+        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: back, data: { age_ok: true, terms_ok: new Date().toISOString() } } });
         if (failed) setError(authMessage(failed));
         else if (data.session) {
           const { error: notSaved } = await auth.setSession(data.session);
@@ -95,7 +110,9 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
         ? <h1 id="login-title" className={styles.title}>Reset your password</h1>
         : <h1 id="login-title" className={`${styles.title} ${styles.join}`}>Join a web of <ScholarsWord intro="appear" className={styles.scholars} /></h1>}
 
-      {sent ? (
+      {blocked ? (
+        <p className={styles.sent} role="status">{SORRY}</p>
+      ) : sent ? (
         <>
           <p className={styles.sent} role="status">{sent}</p>
           <button type="button" className={styles.quiet} onClick={() => switchTo('login')}>Back to log in</button>
@@ -113,6 +130,8 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
                 <input type="password" name="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required value={password} onChange={(event) => setPassword(event.target.value)} />
               </label>
             )}
+            {mode === 'signup' && <BirthFields value={born} onChange={setBorn} />}
+            {mode === 'signup' && <Agree checked={agreed} onChange={setAgreed} />}
             {mode === 'login' && <button type="button" className={`${styles.quiet} ${styles.forgot}`} onClick={() => switchTo('reset')}>Forgot password?</button>}
             <p className={styles.error} role="alert">{error}</p>
             <button type="submit" className={styles.primary} disabled={busy}>
@@ -125,8 +144,8 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
             <>
               <button type="button" className={styles.google} onClick={() => void withGoogle()} disabled={!google}>Continue with Google</button>
               {!google && <p className={styles.note}>Google sign-in isn’t set up yet.</p>}
-              {/* Agreement line: signing up, or a first Google sign-in, accepts these */}
-              <p className={styles.agree}>By continuing, you agree to the <Link href="/terms">Terms</Link>. The <Link href="/privacy">Privacy Policy</Link> explains what we do with your information.</p>
+              {/* Signing up has these in the "I agree" box; logging in just links them */}
+              {mode === 'login' && <p className={styles.agree}><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy Policy</Link></p>}
             </>
           )}
         </>

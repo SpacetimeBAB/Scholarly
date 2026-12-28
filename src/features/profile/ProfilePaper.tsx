@@ -13,6 +13,7 @@ import Modal from '../../ui/Modal';
 import { useSync } from '../account/syncStore';
 import Blank from './Blank';
 import ChoosePaper from './ChoosePaper';
+import DeleteAccount from './DeleteAccount';
 import Figures from './Figures';
 import { titleOf, toLatex } from './latex';
 import PaperView, { PrintSheet } from './PaperView';
@@ -219,6 +220,7 @@ function Editor() {
         <button type="button" onClick={() => void copyLatex()}>Copy as LaTeX</button>
         <button type="button" onClick={() => setDialog('clear')}>Start over</button>
       </div>
+      <DeleteAccount />
       <div className={styles.navShade} aria-hidden="true" />
 
       {/* The clean copy that "Download PDF" prints */}
