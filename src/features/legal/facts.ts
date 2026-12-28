@@ -13,7 +13,7 @@ export const BUILT: Record<'ageCheck' | 'agreeStep' | 'safetyFixes' | 'hashedHan
   agreeStep: true, // the box ticked at sign-up to agree to the Terms (and, under 18, to say a parent allows it)
   accountDeletion: true, // a delete-account button
   safetyFixes: true, // location rounded in the browser, sign-out clears it, wider share-page checks and report line, researcher removal list
-  hashedHandles: false, // @names no longer in use are stored only as scrambled codes (needs migration 202612280001 applied)
+  hashedHandles: true, // @names no longer in use are stored only as scrambled codes (needs migration 202612280001 applied)
   resend: true, // account emails sent through Resend
   gmailSend: false, // sending an email draft through the student's own Gmail
 };
