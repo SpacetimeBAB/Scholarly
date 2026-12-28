@@ -1,4 +1,4 @@
-import { addAboveSignOff, blanksIn, insertTitle, promisesPdf, suggestSubject } from '../src/features/researchers/compose';
+import { EXAMPLE, addAboveSignOff, blanksIn, copiesExample, insertTitle, promisesPdf, suggestSubject } from '../src/features/researchers/compose';
 import { emailFromNsf, emailFromPapers, universityDomain } from '../src/lib/researchers/email';
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, arcPoints, circleRing, gmailComposeUrl, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
@@ -224,4 +224,12 @@ test('the suggested subject, paper titles, old blanks and profile sentence', () 
   expect(addAboveSignOff(draft, 'My profile.')).toContain('My profile.\n\nThank you for your time,');
   expect(addAboveSignOff('Hello', 'My profile.')).toBe('Hello\n\nMy profile.');
   expect(promisesPdf('I’ve attached my Scholarly profile as a PDF, so you can see.')).toBe(true);
+});
+
+test('a copied example sentence is noticed, but greetings, thanks and everyday phrases are not', () => {
+  expect(copiesExample(EXAMPLE.body.join('\n\n'))).toBe(true);
+  expect(copiesExample('Hello. I HAVE spent two summers logging insects in our school garden!')).toBe(true);
+  expect(copiesExample(`${EXAMPLE.greeting}\n\n${EXAMPLE.signOff}\n${EXAMPLE.name}`)).toBe(false);
+  expect(copiesExample('My name is Alex, and I am a junior at Hill High School. Would you have 20 minutes to talk? I am free weekdays after school. Thank you for your time.')).toBe(false);
+  expect(copiesExample('')).toBe(false);
 });

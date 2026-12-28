@@ -1,13 +1,18 @@
 // Looks up a researcher's public work address for the email composer. Asked for when it opens; never saved or cached.
+// Only for accounts that have passed the age and Terms steps.
 import { NextRequest, NextResponse } from 'next/server';
-import { requireApiAccess } from '../../../../../lib/api/guard';
+import { signUpDone } from '../../../../../features/account/age';
+import { requireApiUser } from '../../../../../lib/api/guard';
 import { OpenAlexError } from '../../../../../lib/openalex/client';
 import { findEmail } from '../../../../../lib/researchers/find-email';
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // Tighter limits than other lookups, so addresses can't be collected in bulk
-  const auth = await requireApiAccess('researcher-email', 10, 5);
+  const auth = await requireApiUser('researcher-email', 10);
   if (auth.response) return auth.response;
+  // Read from the account itself, so an answer given a moment ago counts
+  const { data } = await auth.supabase.auth.getUser();
+  if (!signUpDone(data.user)) return NextResponse.json({ error: 'Finish signing up first.' }, { status: 403 });
   const { id } = await params;
   if (!/^A\d+$/.test(id)) return NextResponse.json({ error: 'Invalid researcher id.' }, { status: 400 });
   try {

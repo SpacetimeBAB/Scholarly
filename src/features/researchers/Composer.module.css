@@ -57,6 +57,7 @@
 .count { margin: 0; padding-top: 12px; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .messages, .check { flex-basis: 100%; font-size: 14px; }
 .messages p, .check p { margin: 0; }
+.nudge { color: var(--ink-soft); }
 .check { padding: var(--space-3) var(--space-4); border-radius: 12px; background: var(--select-tint); }
 .check ul { margin: var(--space-1) 0 var(--space-2); padding-left: 20px; }
 .row { display: flex; gap: var(--space-2); flex-wrap: wrap; }

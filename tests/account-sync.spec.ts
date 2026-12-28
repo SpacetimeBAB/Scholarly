@@ -479,8 +479,25 @@ test('signed out, the composer says the draft is on this device only', async ({ 
   await page.addInitScript((value) => window.localStorage.setItem('scholarly.preferences.v1', value),
     JSON.stringify({ ...researchRow().content, location: newYork }));
   await openDraft(page);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('With an account, we fill in a public address', { exact: false })).toBeVisible();
   await page.getByRole('textbox', { name: 'Your message' }).fill('Just here.');
-  await expect(page.getByRole('dialog').getByText('Saved on this device only').first()).toBeVisible();
+  await expect(dialog.getByText('Saved on this device only').first()).toBeVisible();
+  // Copying and sending ask for an account first, and the text stays theirs to read
+  for (const name of ['Copy draft', 'Open in Gmail']) {
+    await dialog.getByRole('button', { name }).click();
+    await expect(dialog.getByText('Sign up to send your email')).toBeVisible();
+    if (process.env.SHOT && name === 'Copy draft') for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: `${process.env.SHOT}-signup-${width}.png`, animations: 'disabled' });
+    }
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  }
+  await dialog.getByRole('link', { name: 'Open in Gmail' }).waitFor({ state: 'detached' });
+  await dialog.getByRole('button', { name: 'Copy draft' }).click();
+  await dialog.getByRole('link', { name: 'Sign up' }).click();
+  await expect(page).toHaveURL(/\/login\?mode=signup/);
+  expect(await page.evaluate(() => window.localStorage.getItem('scholarly.preferences.v1'))).toContain('Just here.');
 });
 
 test('a new draft starts empty, fills a public address, and checks before leaving for Gmail', async ({ page }) => {
@@ -500,6 +517,18 @@ test('a new draft starts empty, fills a public address, and checks before leavin
   await expect(dialog.getByText('Show you read their work')).toBeVisible();
   // Opening the composer alone saves nothing
   expect(rows.get('research')?.content.drafts ?? {}).toEqual({});
+  // Copying a sentence from the example brings a gentle warning, and rewording it clears it
+  const nudge = dialog.getByText('Some of this matches the example.', { exact: false });
+  await message.fill('I have spent two summers logging insects in our school garden.');
+  await expect(nudge).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Copy draft' })).toBeEnabled();
+  if (process.env.SHOT) for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${process.env.SHOT}-nudge-${width}.png`, animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await message.fill('I counted bees behind my house.');
+  await expect(nudge).toBeHidden();
   // Tapping one of their papers puts only its title in
   await message.fill('I read ');
   await message.press('End');

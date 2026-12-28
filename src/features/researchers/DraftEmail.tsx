@@ -5,6 +5,8 @@
 // ready-made text: the student writes it, and the subject and paper titles come from the researcher's own data.
 // One draft per researcher, saved with the student's account (this browser only when signed out). The address is looked up
 // when this opens, never saved, and sending goes from the student's own Gmail (never Scholarly's server).
+// Anyone can write a draft; filling in the address, copying and sending need an account.
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { DRAFT_MAX, SUBJECT_MAX, dropBackup, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
@@ -16,11 +18,12 @@ import { sync } from '../account/engine';
 import { useSync } from '../account/syncStore';
 import AttachProfile from './AttachProfile';
 import ComposerGuide from './ComposerGuide';
-import { addAboveSignOff, blanksIn, insertTitle, promisesPdf, suggestSubject, wordCount } from './compose';
+import { addAboveSignOff, blanksIn, copiesExample, insertTitle, promisesPdf, suggestSubject, wordCount } from './compose';
 import { GMAIL_URL_MAX, gmailComposeUrl, type Publication } from './helpers';
 import SaveStatus from './SaveStatus';
 import SendGmail from './SendGmail';
 import styles from './Composer.module.css';
+import { useMember } from './useMember';
 
 type Draft = { text: string; subject: string };
 type Lookup = { status: 'loading' } | { status: 'done'; found: FoundEmail | null };
@@ -42,23 +45,27 @@ export default function DraftEmail({ open, researcherId, name, publications, top
   const { account, research: saving } = useSync();
   const [notice, setNotice] = useState<string | null>(null);
   const [checking, setChecking] = useState(false); // the "before you open Gmail" reminder
+  const member = useMember();
+  const [asking, setAsking] = useState(false); // they pressed copy or send without an account
   const box = useRef<HTMLTextAreaElement>(null);
   const placed = useRef(false); // whether they have put the cursor in the message
 
   // Looks up their public work address
   useEffect(() => {
+    if (member !== 'member') return;
     const controller = new AbortController();
     fetch(`/api/researchers/${researcherId}/email`, { signal: controller.signal, cache: 'no-store' })
       .then(async (r) => (r.ok ? ((await r.json()) as { found?: FoundEmail | null }).found ?? null : null))
       .then((found) => setLookup({ status: 'done', found }))
       .catch(() => { if (!controller.signal.aborted) setLookup({ status: 'done', found: null }); });
     return () => controller.abort();
-  }, [researcherId]);
+  }, [researcherId, member]);
 
-  const found = lookup.status === 'done' ? lookup.found : null;
+  const found = member === 'member' && lookup.status === 'done' ? lookup.found : null;
   const to = typedTo ?? found?.email ?? '';
   const toNote = typedTo !== null && typedTo !== found?.email ? 'Scholarly never saves the address.'
     : found ? `Public address from ${found.source === 'nsf' ? 'an NSF grant record' : 'their paper'}${found.year ? ` (${found.year})` : ''}. Check it on their university page.`
+    : member === 'out' || member === 'unfinished' ? 'With an account, we fill in a public address when we can find one.'
     : lookup.status === 'loading' ? 'Looking for a public address…' : 'We couldn’t find a public address. Look on their university page.';
 
   // Saves the message and subject as the student types; AccountSync copies them to the account.
@@ -119,11 +126,14 @@ export default function DraftEmail({ open, researcherId, name, publications, top
     blanks > 0 && `${blanks} ${blanks === 1 ? 'blank is' : 'blanks are'} still in your email, like “[your name]”.`,
     pdf && 'Your email says your profile PDF is attached. Gmail won’t add it for you: attach the file with the paperclip before you press Send.',
   ].filter((r): r is string => typeof r === 'string');
+  const copied = copiesExample(text); // only a nudge: it never blocks sending
   const gmailUrl = gmailComposeUrl({ to, subject, body: text });
   const tooLong = gmailUrl.length > GMAIL_URL_MAX;
   const canSend = gmailSendClientId() !== null; // off until Google approves
   const openStyle = canSend ? styles.secondary : styles.primary;
   const opened = () => { setChecking(false); recordProgress('email', researcherId); };
+  const locked = member !== 'member';
+  const ask = () => setAsking(true);
   const gmailLink = (label: string, className: string) => <a className={className} href={gmailUrl} target="_blank" rel="noopener noreferrer" onClick={opened}>{label}</a>;
 
   return (
@@ -164,8 +174,9 @@ export default function DraftEmail({ open, researcherId, name, publications, top
         </div>
 
         <footer className={styles.foot}>
-          {(tooLong || notice || deleted) && (
+          {(tooLong || notice || deleted || copied) && (
             <div className={styles.messages}>
+              {copied && <p role="status" className={styles.nudge}>Some of this matches the example. Put it in your own words, so it sounds like you.</p>}
               {tooLong && <p role="status">This draft is too long to open in Gmail. Use Copy draft instead.</p>}
               {notice && <p role="status">{notice}</p>}
               {deleted && <p role="status">Draft deleted. <button type="button" className={styles.linkButton} onClick={() => change(deleted)}>Undo</button></p>}
@@ -182,15 +193,31 @@ export default function DraftEmail({ open, researcherId, name, publications, top
               </div>
             </div>
           )}
+          {/* Without an account the draft can be written and read, but not sent from here */}
+          {asking && (member === 'out' || member === 'unfinished') && (
+            <div className={styles.check} role="alert">
+              <p><strong>{member === 'out' ? 'Sign up to send your email' : 'Finish signing up to send your email'}</strong></p>
+              <p>{member === 'out' ? 'It’s free. Your draft stays in this browser, and we’ll ask if it’s yours once you’re in.' : 'One quick question first. Your draft is kept.'}</p>
+              <div className={styles.row}>
+                {member === 'out'
+                  ? <><Link href="/login?mode=signup" className={styles.primary}>Sign up</Link><Link href="/login?mode=login" className={styles.secondary}>Log in</Link></>
+                  : <Link href="/login/age?next=/researchers" className={styles.primary}>Continue</Link>}
+                <button type="button" className={styles.ghost} onClick={() => setAsking(false)}>Keep editing</button>
+              </div>
+            </div>
+          )}
           {/* Safety advice, right where a student is about to make contact */}
           <p className={styles.safety}>Tell a parent or teacher before you write. Bring one of them to any first call or meeting.</p>
           <p className={styles.count}>{blanks > 0 && `${blanks} ${blanks === 1 ? 'blank' : 'blanks'} left · `}{wordCount(text)} words</p>
-          {canSend && <SendGmail email={{ to, subject, body: text }} onSent={() => recordProgress('email', researcherId)}
+          {canSend && locked && <button type="button" className={styles.primary} onClick={ask} disabled={member === 'checking' || !text.trim()}>Send</button>}
+          {canSend && !locked && <SendGmail email={{ to, subject, body: text }} onSent={() => recordProgress('email', researcherId)}
             blocked={blanks > 0 ? 'Fill in the blanks before sending.' : pdf ? 'Send can’t attach your PDF. Use Open in Gmail, or take that line out.' : undefined} />}
-          <button type="button" className={styles.secondary} onClick={copy} disabled={!text.trim()}>Copy draft</button>
+          <button type="button" className={styles.secondary} onClick={locked ? ask : copy} disabled={member === 'checking' || !text.trim()}>Copy draft</button>
           {/* Opens Gmail in a new tab; a disabled button until there is a message that fits */}
-          {!text.trim() || tooLong
+          {!text.trim() || tooLong || member === 'checking'
             ? <button type="button" className={openStyle} disabled>Open in Gmail</button>
+            : locked
+              ? <button type="button" className={openStyle} onClick={ask}>Open in Gmail</button>
             : reminders.length > 0
               ? <button type="button" className={openStyle} onClick={() => setChecking(true)}>Open in Gmail</button>
               : gmailLink('Open in Gmail', openStyle)}

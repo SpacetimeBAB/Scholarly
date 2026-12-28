@@ -14,6 +14,29 @@ export const GUIDE = [
 export const suggestSubject = (topic: string | undefined) =>
   `High school student: a question about your ${topic ? `work on ${topic}` : 'research'}`.slice(0, 200);
 
+// The invented example shown beside the email: the student, school and paper are not real
+export const EXAMPLE = {
+  subject: 'High school student: a question about your pollinator counts',
+  greeting: 'Good afternoon Dr. Okafor,',
+  body: [
+    'My name is Sam Rivera, and I am a junior at Lakeview High School. I have spent two summers logging insects in our school garden and I can work with spreadsheets and a little Python.',
+    'I read your 2025 paper on night pollinators in city parks. I did not expect streetlights to change which moths visited.',
+    'I wondered whether warmer-colored bulbs would change that. Our garden has both kinds nearby, so I could help collect counts for a small comparison.',
+    'Would you have 20 minutes to talk? I am free weekdays after 3:30. If this is not a fit, I would be grateful for another name.',
+  ],
+  signOff: 'Thank you for your time,',
+  name: 'Sam Rivera',
+};
+
+// Spots a draft that copies the example: this many words in a row, ignoring capitals and punctuation.
+// Long enough that greetings, thanks and ordinary phrases don't count; the greeting and sign-off are never compared,
+// and a run has to sit inside one sentence of the example, so two ordinary sentences in the same order don't count.
+const COPY_RUN = 8;
+const words = (text: string) => text.toLowerCase().replace(/[’']/g, '').match(/[\p{L}\p{N}]+/gu) ?? [];
+const runs = (list: string[]) => list.slice(COPY_RUN - 1).map((_, i) => list.slice(i, i + COPY_RUN).join(' '));
+const EXAMPLE_RUNS = new Set(EXAMPLE.body.flatMap((paragraph) => paragraph.split(/[.?!](?:\s|$)/).flatMap((sentence) => runs(words(sentence)))));
+export const copiesExample = (text: string) => runs(words(text)).some((run) => EXAMPLE_RUNS.has(run));
+
 // Unfilled blanks like "[your name]", which drafts saved from the earlier outline can still hold. Numbered citations such as [1] are not blanks.
 const BLANK = /\[[a-z][^\]\n]{1,60}\]/g;
 export const blanksIn = (text: string) => [...text.matchAll(BLANK)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
