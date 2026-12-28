@@ -9,6 +9,15 @@ export const PAGE_SIZE = 5; // researchers shown per "Show more" step
 export const kmFromMiles = (mi: number) => Math.round(mi / MILES_PER_KM);
 export const VERIFY_WINDOW_YEARS = 2; // an affiliation seen on a paper within this many years counts as "verified recently"
 
+// Longest Gmail link we offer; longer ones risk being refused or cut off, so the student copies instead.
+export const GMAIL_URL_MAX = 8000;
+
+// Builds the link that opens a new Gmail message with the draft filled in (nothing is sent until the student presses Send there).
+export function gmailComposeUrl({ to, subject, body }: { to: string; subject: string; body: string }): string {
+  const fields = Object.entries({ to: to.trim(), su: subject, body }).filter(([, value]) => value);
+  return `https://mail.google.com/mail/?view=cm&fs=1${fields.map(([key, value]) => `&${key}=${encodeURIComponent(value)}`).join('')}`;
+}
+
 export type Publication = { id: string; title: string; year: number | null; venue: string | null; citedBy: number; tags?: string[] };
 
 // Rounds a distance in kilometres to whole miles for display.

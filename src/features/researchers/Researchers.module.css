@@ -146,9 +146,17 @@
 @keyframes pulse { 50% { opacity: 0.3; } }
 
 /* Draft modal */
+.field { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 12px; font: inherit; font-size: 16px; }
+label.label { margin: 0 0 -8px; } /* sits with its own box, not the one above */
+a.primary, a.secondary { display: inline-flex; align-items: center; text-decoration: none; }
+/* Send and its "are you sure?" question */
+.send { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.send p { margin: 0; overflow-wrap: anywhere; }
+.send p:empty { position: absolute; } /* the empty status line takes no room */
+.confirm { display: flex; flex-direction: column; gap: 8px; }
 .modalBody { display: flex; flex-direction: column; gap: 12px; padding: 24px; }
 .textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 12px; font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
-.textarea:focus-visible, .input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.textarea:focus-visible, .input:focus-visible, .field:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .points { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .chip:hover { background: var(--highlight-soft); }

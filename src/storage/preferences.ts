@@ -9,9 +9,10 @@ export type Interest = { id: string; field: string; subfield: string | null; lab
 // Only a coarse geohash and a place name are ever kept; raw coordinates and ZIPs are never stored.
 export type StoredLocation = { geohash: string; label: string };
 /** An email draft to one researcher. Empty text means it was deleted, so other devices delete it too. */
-export type Draft = { name: string; text: string; at: string };
+export type Draft = { name: string; text: string; at: string; subject?: string };
 export type Drafts = Record<string, Draft>;
 export const DRAFT_MAX = 5000;
+export const SUBJECT_MAX = 200;
 // Paper notes are kept with the email drafts (same saving, syncing and ownership rules), under this prefix.
 export const PAPER_NOTE_PREFIX = 'paper:';
 export const paperNoteKey = (paperId: string) => `${PAPER_NOTE_PREFIX}${paperId}`;
@@ -86,7 +87,8 @@ function draftsOf(value: unknown): Drafts {
   return Object.fromEntries(Object.entries(value as Record<string, Partial<Draft> | null>)
     .filter(([, d]) => typeof d?.text === 'string' && typeof d.at === 'string')
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([id, d]) => [id, { name: typeof d!.name === 'string' ? d!.name : '', text: d!.text as string, at: d!.at as string }]));
+    // An empty subject is left out, so older copies still compare equal.
+    .map(([id, d]) => [id, { name: typeof d!.name === 'string' ? d!.name : '', text: d!.text as string, at: d!.at as string, ...(typeof d!.subject === 'string' && d!.subject ? { subject: d!.subject } : {}) }]));
 }
 
 export function readPreferences(storage: StorageLike | null, now = new Date(), key = PREFERENCES_KEY): Preferences {
@@ -149,7 +151,8 @@ export function mergeDrafts(device: Drafts, account: Drafts): Drafts {
 }
 
 /** Drafts that would be lost when `kept` replaces them. */
-export const replacedDrafts = (from: Drafts, kept: Drafts) => Object.fromEntries(Object.entries(from).filter(([id, d]) => d.text && kept[id]?.text && kept[id].text !== d.text));
+export const replacedDrafts = (from: Drafts, kept: Drafts) => Object.fromEntries(Object.entries(from).filter(([id, d]) =>
+  d.text && kept[id]?.text && (kept[id].text !== d.text || (kept[id].subject ?? '') !== (d.subject ?? ''))));
 
 /** Both copies changed: keep every area from both. The note typed on this device wins, unless there is none. */
 export function mergeResearch(device: Research, account: Research): Research {

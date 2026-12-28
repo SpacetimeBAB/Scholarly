@@ -101,6 +101,12 @@ test('the newest draft per researcher wins, and a delete carries over', () => {
   expect([merged.a.text, merged.b.text]).toEqual(['', 'new']);
 });
 
+test('a subject is kept with its draft, and an empty one is left out', () => {
+  const kept = mergeDrafts({ a: { ...draft('hi', '2026-01-01'), subject: 'Question' }, b: { ...draft('yo', '2026-01-01'), subject: '' } }, {});
+  expect(kept.a.subject).toBe('Question');
+  expect('subject' in kept.b).toBe(false);
+});
+
 test('signed-out drafts are not moved without asking, and a no is remembered until they change', () => {
   const storage = memory([['scholarly.draft.A1', 'hello']]);
   adoptOldDrafts(storage);
