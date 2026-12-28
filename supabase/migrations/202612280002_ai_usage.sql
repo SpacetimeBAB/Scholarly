@@ -25,8 +25,8 @@ declare
   today date := (now() at time zone 'utc')::date;
 begin
   perform pg_advisory_xact_lock(hashtext('take_ai_answer')); -- one at a time, so two requests can't both take the last one
-  delete from public.ai_usage where day < today - 30; -- kept for 30 days
-  delete from public.ai_usage_total where day < today - 30;
+  delete from public.ai_usage where day <= today - 30; -- kept for 30 days
+  delete from public.ai_usage_total where day <= today - 30;
   if coalesce((select used from public.ai_usage where user_id = p_user and day = today), 0) >= p_user_limit then
     return 'user';
   end if;

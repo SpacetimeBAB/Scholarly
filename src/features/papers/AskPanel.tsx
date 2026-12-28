@@ -20,7 +20,9 @@ const fromWhat = (source: PaperSource) => (source === 'full' ? 'From the full pa
 
 // An email to us about a bad answer, filled in for the student to read and send. Long text is cut to fit a mail link.
 const reportText = (paperId: string, turn: Shown) => `Paper: ${window.location.origin}/papers?id=${paperId}\n\nQuestion: ${turn.label}\n\nAI answer: ${turn.answer}\n\nWhat was wrong: `;
-const reportLink = (paperId: string, turn: Shown) => `mailto:${CONTACT}?subject=${encodeURIComponent('Report an AI answer')}&body=${encodeURIComponent(reportText(paperId, { ...turn, label: turn.label.slice(0, 300), answer: turn.answer.slice(0, 1200) }))}`;
+// Cutting can split a symbol (math letters, emoji) in half, and a half can't go in a link: halves are dropped
+const whole = (text: string) => text.replace(/\p{Cs}/gu, '');
+const reportLink = (paperId: string, turn: Shown) => `mailto:${CONTACT}?subject=${encodeURIComponent('Report an AI answer')}&body=${encodeURIComponent(whole(reportText(paperId, { ...turn, label: turn.label.slice(0, 300), answer: turn.answer.slice(0, 1200) })))}`;
 
 export default function AskPanel({ paper, passage, typed, summarize, aiReady, onTaken, onClearPassage, onNote }: {
   paper: Paper; passage: string; typed: string; summarize: boolean; aiReady: boolean; onTaken: () => void; onClearPassage: () => void; onNote: (quote: string, question?: string) => string | null;
@@ -96,13 +98,13 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
   // A question typed on the paper, or the Summarize button above it, is carried out as soon as this panel has it.
   // With the AI off, signed out or used up, a student in trouble still gets the help message.
   useEffect(() => {
-    if (!typed || !needsSupport(typed) || (canAsk && !spent)) return;
+    if (!typed || !needsSupport(typed) || (canAsk && !spent && !busy)) return;
     const timer = window.setTimeout(() => { onTaken(); showSupport(typed); }, 0);
     return () => window.clearTimeout(timer);
   });
 
   useEffect(() => {
-    if ((!typed && !summarize) || !aiReady || member === 'checking' || (typed && needsSupport(typed) && (!canAsk || spent))) return;
+    if ((!typed && !summarize) || !aiReady || member === 'checking' || (typed && needsSupport(typed) && (!canAsk || spent || busy))) return;
     const timer = window.setTimeout(() => {
       onTaken();
       if (typed) setQuestion(typed);
@@ -170,7 +172,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
             {turn.ai && (
               <div className={styles.quoteActions}>
                 <a className={styles.linkButton} href={reportLink(paper.id, turn)}>Report this answer</a>
-                <button type="button" className={styles.linkButton} onClick={() => void navigator.clipboard.writeText(`To: ${CONTACT}\n\n${reportText(paper.id, turn)}`).then(() => setCopied(i))}>{copied === i ? 'Report copied' : 'Copy report'}</button>
+                <button type="button" className={styles.linkButton} onClick={() => void navigator.clipboard.writeText(`To: ${CONTACT}\n\n${reportText(paper.id, turn)}`).then(() => setCopied(i)).catch(() => setError(`Couldn’t copy. Email ${CONTACT} instead.`))}>{copied === i ? 'Report copied' : 'Copy report'}</button>
               </div>
             )}
           </div>

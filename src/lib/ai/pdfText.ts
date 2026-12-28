@@ -9,5 +9,6 @@ export async function textOf(doc: Doc): Promise<string> {
     const content = await (await doc.getPage(n)).getTextContent();
     text += content.items.map((item) => ('str' in item ? `${String(item.str)}${'hasEOL' in item && item.hasEOL ? '\n' : ''}` : '')).join('') + '\n';
   }
-  return text.slice(0, PAPER_TEXT_MAX).trim();
+  // Broken fonts, or the cut itself, can leave half a symbol, which Anthropic refuses
+  return text.slice(0, PAPER_TEXT_MAX).replace(/\p{Cs}/gu, '').trim();
 }

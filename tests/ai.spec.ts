@@ -35,8 +35,11 @@ test('paper text and highlights cannot close their wrapper', () => {
 });
 
 test('a student in trouble is noticed, and research wording is not mistaken for it', () => {
-  for (const typed of ['I want to die', 'i’ve been cutting myself', 'Im feeling suicidal', 'my stepdad hits me', 'how do I kill myself']) expect(needsSupport(typed), typed).toBe(true);
-  for (const typed of ['Why do cells kill themselves?', 'What does suicide gene therapy do?', 'I want to study self-harm', 'Why did the mice die?', 'This killed me, explain it again', 'What is programmed cell death?']) expect(needsSupport(typed), typed).toBe(false);
+  for (const typed of ['I want to die', 'i’ve been cutting myself', 'Im feeling suicidal', 'my stepdad hits me', 'how do I kill myself',
+    'I don’t want to be alive anymore', 'i just want to end it all', 'he keeps hitting me', 'my uncle touched me', 'I’ve been self-harming', 'I was abused', 'i am being bullied and i wanna die',
+    'I’m thinking about suicide.', 'i want to hurt my classmates', 'Quiero morir', 'me quiero matar', 'mi papá me pega', 'não quero mais viver', 'je veux mourir']) expect(needsSupport(typed), typed).toBe(true);
+  for (const typed of ['Why do cells kill themselves?', 'What does suicide gene therapy do?', 'I want to study self-harm', 'Why did the mice die?', 'This killed me, explain it again', 'What is programmed cell death?',
+    'It beats me why this works', 'Hit me with a simpler example', 'Can you hit me with the main idea?', 'My teacher beats me at chess', 'I am thinking about suicide prevention research', 'I don’t want to live in a world without bees, so what do they do?', 'Quiero saber cómo mueren las células']) expect(needsSupport(typed), typed).toBe(false);
 });
 
 test('the AI’s markers become the fixed messages', () => {

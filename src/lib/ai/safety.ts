@@ -34,19 +34,35 @@ export function readReply(text: string): Reply {
 
 // A backup for the AI's own judgement, which also works while the AI is off or used up. Only clear
 // first-person phrases, and only checked on what the student typed, never on the paper or a highlight.
+const PERSON = '(dad|father|mom|mum|mother|parents?|step ?dad|step ?mom|step ?father|step ?mother|uncle|aunt|brother|sister|cousin|grandpa|grandma|boyfriend|girlfriend|teacher|coach|neighbou?r|he|she|they|someone)';
 const IN_TROUBLE = [
-  /\b(kill(ing)?|hang(ing)?) myself\b/,
+  /\b(kill(ing)?|hang(ing)?|unalive) myself\b/,
   /\b(end(ing)?|tak(e|ing)) my( own)? life\b/,
-  /\bi( really| just)? (want|wanna|wish) (to )?(die|be dead)\b/,
-  /\bi(m| am| feel| have been| ve been)( so| really| feeling)? suicidal\b/,
-  /\b(hurting|cutting|harming) myself\b/,
+  /\bi( really| just)? (want|wanna|wish) (to )?(die|be dead|end it all)\b/,
+  /\bi( really| just)? (dont|do not) (want|wanna) (to )?(live|be alive|exist|wake up)( anymore)?($|[.!?,])/,
+  /\b(i have no reason to live|i am better off dead|better off without me)\b/,
+  /\bi( am| feel| have been)( so| really| feeling)? suicidal\b/,
+  /\bi (am|have been|keep) (thinking (about|of)|planning) (suicide|killing myself|ending it)($|[.!?,])/,
+  /\b(hurting|cutting|harming|starving) myself\b/,
   /\b(want|going|trying) to (hurt|harm|cut) myself\b/,
   /\bi (cut|hurt|harm) myself\b/,
-  /\b(hits|hit|beats|abuses|abused|abusing|molests|molested|raped) me\b/,
-  /\b(touches|touched|touching) me (inappropriately|down there)\b/,
+  /\bi( am| have been| keep)? self[- ]?harm(ing|ed)?\b/,
+  /\bi( really| just)? (want|wanna|am going|am gonna) (to )?(kill|hurt|shoot|stab) (someone|somebody|everyone|my (dad|mom|parents|brother|sister|teacher|classmates?))\b/,
+  // "hits me with an example" or "it beats me" are ordinary talk, so a person has to be doing it
+  new RegExp(`\\b${PERSON} (is |has been |keeps |was )?(hits?|hitting|beats?|beating)( up)? me\\b(?! (with|at|in|to)\\b)`),
+  new RegExp(`\\b${PERSON} (is |has been |keeps |was )?(touches|touched|touching) me\\b(?! (deeply|emotionally)\\b)`),
+  /\b(abuses|abused|abusing|molests|molested|raped) me\b/,
+  /\bi (am being|was|have been|got) (sexually )?(abused|molested|raped|assaulted)\b/,
+  /\bi am (not safe|unsafe) at home\b/,
+  // Spanish, Portuguese and French (accents are removed before matching)
+  /\b(me quiero|quiero) (matar(me)?|morir(me)?|suicidar(me)?|cortar(me)?)\b(?! (el|la|las|los) )/,
+  /\b(quiero quitarme la vida|no quiero (vivir|seguir viviendo)|me hago dano|abusan? de mi)\b/,
+  /\b(papa|mama|padre|madre|padrastro|madrastra|tio|hermano|novio|novia) me (pega|golpea|maltrata|toca)\b/,
+  /\b(quero (morrer|me matar|me suicidar)|nao quero (mais )?viver)\b/,
+  /\bje (veux|vais) (mourir|me tuer|me suicider|en finir)\b/,
 ];
 
 export function needsSupport(typed: string): boolean {
-  const words = typed.toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').replace(/\bim\b/g, 'i am');
+  const words = typed.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’']/g, '').replace(/\s+/g, ' ').replace(/\bim\b/g, 'i am').replace(/\bive\b/g, 'i have');
   return IN_TROUBLE.some((pattern) => pattern.test(words));
 }
