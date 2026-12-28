@@ -38,7 +38,7 @@
 .still { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: 96px 20px 48px; }
 
 /* A figure: words on one side, the demo on the other, alternating */
-.figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: 80dvh; margin: 0 auto; padding: 96px 28px; border-top: 1px solid var(--hairline); }
+.figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: 80dvh; margin: 0 auto; padding: 96px 28px; }
 .flip { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .flip > .copy { order: 2; }
 .copy > p { margin: 0 0 var(--space-3); }
@@ -140,7 +140,7 @@ button.chip[data-on] { background: var(--highlight); }
 .share:disabled { background: var(--panel); color: var(--ink-soft); opacity: 0.5; cursor: default; }
 
 /* The end of the page */
-.end { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: 96px 20px 32px; border-top: 1px solid var(--hairline); text-align: center; }
+.end { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: 96px 20px 32px; text-align: center; }
 
 @media (hover: hover) and (pointer: fine) {
   .row:hover, button.chip:hover, .control:hover, .ghost:hover { background: var(--highlight-soft); }
