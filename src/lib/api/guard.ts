@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { signUpDone } from '../../features/account/age';
 import { createSupabaseServerClient } from '../../../lib/supabase/server-client';
 import { getAuthUser } from '../auth/get-user';
 import { checkRateLimit } from '../rate-limit';
@@ -12,6 +13,16 @@ export async function requireApiUser(key: string, limit = 24) {
     return { supabase, user, response: NextResponse.json({ error: 'Too many requests.' }, { status: 429 }) };
   }
   return { supabase, user, response: null };
+}
+
+// Sharing and AI need an account that has passed the age and Terms steps.
+export async function requireCheckedUser(key: string, limit = 24) {
+  const auth = await requireApiUser(key, limit);
+  if (auth.response) return auth;
+  // Read from the account itself, so an answer given a moment ago counts
+  const { data } = await auth.supabase.auth.getUser();
+  if (!signUpDone(data.user)) return { ...auth, response: NextResponse.json({ error: 'Finish signing up first.' }, { status: 403 }) };
+  return auth;
 }
 
 // Read-only research endpoints that also work in local-only mode (logged out). Anonymous callers get a stricter per-IP limit.

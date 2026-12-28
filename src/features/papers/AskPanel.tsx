@@ -1,11 +1,14 @@
 'use client';
 
 // AskPanel: asks the AI about a highlighted passage, or to summarize the paper. Until AI is switched on it says so.
+// AI needs an account that passed the age and Terms steps; anyone can still highlight and take notes.
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ANSWER_MAX, PASSAGE_MAX, QUESTION_MAX, questionWords, type PaperSource, type Turn } from '../../lib/ai/paperPrompt';
 import type { Paper } from '../../lib/papers/mapper';
 import { AI_DAILY_LIMIT, aiRemaining, isTerm, spendAiMessage, updatePreferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
+import { useMember } from '../researchers/useMember';
 import { askWithOwnKey } from './ownKey';
 import styles from './Papers.module.css';
 
@@ -16,6 +19,8 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
   paper: Paper; passage: string; typed: string; summarize: boolean; aiReady: boolean; onTaken: () => void; onClearPassage: () => void; onNote: (quote: string, question?: string) => string | null;
 }) {
   const prefs = usePreferences();
+  const member = useMember();
+  const canAsk = aiReady && member === 'member';
   const left = aiRemaining(prefs);
   const ownKey = prefs.byoKey;
   const [question, setQuestion] = useState('');
@@ -68,18 +73,18 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
 
   // A question typed on the paper, or the Summarize button above it, is carried out as soon as this panel has it.
   useEffect(() => {
-    if ((!typed && !summarize) || !aiReady) return;
+    if ((!typed && !summarize) || !aiReady || member === 'checking') return;
     const timer = window.setTimeout(() => {
       onTaken();
       if (typed) setQuestion(typed);
-      if (busy) return;
+      if (busy || member !== 'member') return;
       if (!typed) void summary(); // even with no messages left: a saved summary is free
       else if (!spent) void ask(typed);
     }, 0);
     return () => window.clearTimeout(timer);
   });
 
-  const blocked = !aiReady || busy || spent;
+  const blocked = !canAsk || busy || spent;
 
   return (
     <div className={styles.tabBody}>
@@ -96,7 +101,18 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
         </>
       ) : <p className={styles.muted}>Highlight any passage in the paper to ask about it.</p>}
       {!aiReady && <p className={styles.notice} role="status">AI explanations aren’t switched on yet. You can still highlight passages and save them to your notes.</p>}
-      {aiReady && (
+      {aiReady && (member === 'out' || member === 'unfinished') && (
+        <div className={styles.notice}>
+          <p><strong>{member === 'out' ? 'Sign up to use AI' : 'Finish signing up to use AI'}</strong></p>
+          <p>{member === 'out' ? 'It’s free.' : 'One quick question first.'}</p>
+          <div className={styles.askButtons}>
+            {member === 'out'
+              ? <><Link href="/login?mode=signup" className={styles.linkButton}>Sign up</Link><Link href="/login?mode=login" className={styles.linkButton}>Log in</Link></>
+              : <Link href="/login/age?next=/papers" className={styles.linkButton}>Continue</Link>}
+          </div>
+        </div>
+      )}
+      {canAsk && (
         <form className={styles.askForm} onSubmit={(e) => { e.preventDefault(); if (!blocked && (passage || question.trim())) void ask(question.trim()); }}>
           <label className={styles.label} htmlFor="paper-question">Your question</label>
           <textarea id="paper-question" className={styles.textarea} rows={3} maxLength={QUESTION_MAX} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={passage ? 'Leave empty to ask what it means' : 'Ask about this paper'} />
@@ -120,7 +136,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
         ))}
       </div>
       {/* The student's own key: kept in this browser only */}
-      {aiReady && (
+      {canAsk && (
         <details className={styles.ownKey}>
           <summary>{ownKey ? 'Your own key is saved on this device' : 'Use your own Anthropic key'}</summary>
           <p className={styles.muted}>It stays in this browser and is sent only to Anthropic, which bills it. Scholarly will never charge you.</p>

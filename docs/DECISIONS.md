@@ -112,3 +112,4 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - No parent email and no country question.
 - Old and deleted `/@names` are kept only as scrambled codes.
 - Deleting more than 10 minutes after signing in asks the student to sign in again first.
+- No account needed to search, read, use the map, researcher pages or the writing guide. Emailing, sharing a profile and AI need a checked account (his pick, Dec 28), enforced by the server. A student's own AI key goes straight from the browser to Anthropic, so for that path the rule is only in the page.
