@@ -89,7 +89,9 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>Other users can’t see your profile paper until you create a share link. Then <strong>anyone with the link can read it</strong>, including your name, schools and pictures. We ask search engines not to list these pages, but we can’t control what people do with what they’ve read.</p>
-        <p>You can also pick a personal link like <code>/@YourName</code>. These can be guessed, so don’t use your birthday or anything private. Turning sharing off deletes the shared copy from our server. A name you’ve used, which may include your real name, stays on our list of used names, even if you change it or delete your account, so it isn’t given to someone else.</p>
+        <p>You can also pick a personal link like <code>/@YourName</code>. These can be guessed, so don’t use your birthday or anything private. Turning sharing off deletes the shared copy from our server. {BUILT.hashedHandles
+          ? 'A name you stop using, including when you delete your account, is kept only as a scrambled code made from it, so it isn’t given to someone else.'
+          : 'A name you’ve used, which may include your real name, stays on our list of used names, even if you change it or delete your account, so it isn’t given to someone else.'}</p>
         {BUILT.safetyFixes
           ? <p>We try to block sharing when the text holds an email address, phone number, social media name or street address. That check can miss things and can’t see inside pictures, so read your paper over before you share it. Shared pages say a student wrote them, that we haven’t checked them, and how to report them.</p>
           : <p>We try to block sharing when the text holds an email address or phone number. That check misses other things, such as social media names, street addresses and anything inside pictures, so read your paper over before you share it.</p>}
@@ -174,7 +176,7 @@ const SECTIONS: Section[] = [
           <li>Use Scholarly without an account, and never share your location.</li>
           <li>Edit or delete your profile paper, note and drafts, and turn a share link off at any time.</li>
           {BUILT.accountDeletion
-            ? <li>Delete your account and the information saved to it with “Delete account” at the bottom of your Profile page. It happens at once and also removes that account’s copy from the browser you’re using.</li>
+            ? <li>Delete your account and the information saved to it with “Delete account” at the bottom of your Profile page. For safety, you need to have signed in within the last 10 minutes. It happens at once and also removes that account’s copy from the browser you’re using.</li>
             : <li>To delete your account and the information saved to it, email <Email /> from your account’s address.</li>}
           <li>Ask for a copy of your information, or ask us to correct or delete it, by emailing <Email />.</li>
         </ul>
