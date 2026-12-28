@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { MAX_MILES, MIN_MILES, arcPoints, circleRing, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { MAX_MILES, MIN_MILES, arcPoints, circleRing, gmailComposeUrl, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
+import { isEmailAddress, rawMessage } from '../src/features/researchers/gmailSend';
+import { buildCsp } from '../src/lib/security/csp';
 import { settleBatches } from '../src/lib/recommendations/batches';
 import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendations/matching';
 import { toAuthorCard, toAuthorMatches } from '../src/lib/recommendations/authors';
@@ -10,6 +12,33 @@ import type { ResearcherSummary } from '../src/lib/recommendations/types';
 
 const person = (id: string, instId: string): ResearcherSummary => ({
   id, name: id, institution: { id: instId, name: instId, lat: 1, lng: 2 }, topics: [], matchScore: 1, matchReasons: [], distanceKm: 10, recentWorks: 1, affiliationLastSeenYear: 2025,
+});
+
+test('the Gmail link carries the draft exactly and leaves out empty fields', () => {
+  const url = new URL(gmailComposeUrl({ to: ' ada@example.edu ', subject: 'A & B?', body: 'Hello,\nI read "C++ #1" + more.' }));
+  expect(url.origin + url.pathname).toBe('https://mail.google.com/mail/');
+  expect(Object.fromEntries(url.searchParams)).toEqual({ view: 'cm', fs: '1', to: 'ada@example.edu', su: 'A & B?', body: 'Hello,\nI read "C++ #1" + more.' });
+  expect([...new URL(gmailComposeUrl({ to: '', subject: '', body: 'Hi' })).searchParams.keys()]).toEqual(['view', 'fs', 'body']);
+});
+
+test('the sent email keeps every character and takes only one address', () => {
+  const read = (raw: string) => Buffer.from(raw, 'base64url').toString('utf8');
+  const subject = 'Question about Schrödinger’s cat, from a high school student 🐈‍⬛ and a longer tail';
+  const sent = read(rawMessage({ to: ' ada@example.edu ', subject, body: 'Hello,\nI read “it”.' }));
+  const [head, body] = sent.split('\r\n\r\n');
+  expect(head).toContain('To: ada@example.edu\r\n');
+  const words = [...head.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)];
+  expect(words.map((w) => Buffer.from(w[1], 'base64').toString('utf8')).join('')).toBe(subject);
+  expect(Math.max(...head.split('\r\n').map((line) => line.length))).toBeLessThanOrEqual(76);
+  expect(Buffer.from(body, 'base64').toString('utf8')).toBe('Hello,\r\nI read “it”.');
+  expect(read(rawMessage({ to: 'a@b.co', subject: 'Hi\r\nBcc: x@y.co', body: 'b' }))).not.toContain('\r\nBcc:');
+  for (const bad of ['', 'ada', 'a@b.co, c@d.co', 'a@b.co\r\nBcc: c@d.co', 'Ada <a@b.co>']) expect(isEmailAddress(bad)).toBe(false);
+});
+
+test('Google is allowed by the page rules only when Gmail sending is on', () => {
+  const rules = { nonce: 'n', isDev: false, supabaseUrl: 'https://x.supabase.co' };
+  expect(buildCsp(rules)).not.toContain('accounts.google.com');
+  expect(buildCsp({ ...rules, gmailSend: true })).toContain("frame-src 'self' blob: https://accounts.google.com/gsi/");
 });
 
 test('verifiedRecently accepts the last two years only', () => {

@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from './lib/auth/get-user';
+import { gmailSendClientId } from './lib/gmail-config';
 import { buildCsp } from './lib/security/csp';
 import { createClient } from './utils/supabase/middleware';
 
@@ -13,6 +14,7 @@ export async function proxy(request: NextRequest) {
     isDev: process.env.NODE_ENV !== 'production',
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL!,
     ai: Boolean(process.env.ANTHROPIC_API_KEY), // a student's own key talks to Anthropic from the page
+    gmailSend: gmailSendClientId() !== null,
   });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
