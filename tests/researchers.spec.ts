@@ -141,3 +141,13 @@ test('name search puts the most cited first and picks the university they have b
   expect(card.affiliationLastSeenYear).toBe(2025);
   expect(toAuthorCard({}, []).institution).toBeNull();
 });
+
+// Universities are pinned at their campuses, not their city's center
+test('university pins sit on campus', async () => {
+  const { default: institutions } = await import('../data/openalex-institutions.json', { with: { type: 'json' } });
+  const at = (name: string) => institutions.find((institution) => institution.name === name)!;
+  expect(at('Florida International University').lat).toBeCloseTo(25.757, 2);
+  expect(at('Florida International University').lng).toBeCloseTo(-80.374, 2);
+  expect(at('Barry University').lat).toBeCloseTo(25.879, 2);
+  expect(at('Columbia University').lat).toBeCloseTo(40.808, 2);
+});
