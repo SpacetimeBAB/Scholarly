@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSavedResearchers, type SavedResearcherRow } from '../../../lib/recommendations/saved-researchers';
+import { isRemoved } from '../../../lib/removed';
 import { requireApiUser } from '../../../lib/api/guard';
 import { OpenAlexError } from '../../../lib/openalex/client';
 import { createRequestTiming } from '../../../lib/api/timing';
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
     }
     const mapped = mappedData && !Array.isArray(mappedData) ? mappedData : null;
     degraded ||= mapped === null;
-    const researchers: SavedResearcherRow[] = page.map((item) => ({
+    const researchers: SavedResearcherRow[] = page.filter((item) => !isRemoved(item.researcher_id)).map((item) => ({
       ...item,
       researcher: mapped?.[item.researcher_id] ?? null,
       ...(degraded ? { degraded: true } : {}),

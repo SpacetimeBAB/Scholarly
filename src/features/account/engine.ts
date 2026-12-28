@@ -2,8 +2,8 @@
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import type { Json } from '../../../lib/supabase/database.types';
 import { fingerprint, syncOnce, unsaved, type Local, type Mark, type MarkStore, type Remote, type SaveKind, type SyncResult } from '../../storage/accountSync';
-import { backupDrafts, claimPreferences, getPreferences, mergeResearch, noResearch, replacedDrafts, researchOf, setPreferencesOwner, updatePreferences, type Research } from '../../storage/preferences';
-import { backupPaper, noPaper, paperOf, readPaper, setOwner, writePaper, type Paper } from '../../storage/profile';
+import { backupDrafts, claimPreferences, getPreferences, mergeResearch, noResearch, replacedDrafts, researchKeys, researchOf, setPreferencesOwner, updatePreferences, type Research } from '../../storage/preferences';
+import { backupPaper, noPaper, paperKeys, paperOf, readPaper, setOwner, writePaper, type Paper } from '../../storage/profile';
 import { getSync, setSync, signedOutState } from './syncStore';
 
 const KINDS: SaveKind[] = ['research', 'paper'];
@@ -131,6 +131,26 @@ export const syncAll = () => Promise.all(KINDS.map(sync));
 
 /** Saves what is still waiting before signing out, without keeping the student waiting long. */
 export const saveBeforeLeaving = () => Promise.race([syncAll(), new Promise((resolve) => window.setTimeout(resolve, 3000))]);
+
+// Sign out: saves, signs out, then removes this account's work from the browser, for shared computers.
+// Only what the account already has is removed; anything not yet saved stays here.
+export async function signOutAndClear(signOut: () => Promise<{ error: unknown }>) {
+  await saveBeforeLeaving();
+  const { account: owner, choice } = getSync();
+  if (!owner) return void (await signOut());
+  const keys: string[] = [];
+  try {
+    if (!unsaved(research(owner), marks(owner, 'research').get()) && !window.localStorage.getItem(placeKey(owner))) {
+      keys.push(...researchKeys(owner), markKey(owner, 'research'));
+    }
+    if (!choice && !unsaved(paper(owner), marks(owner, 'paper').get())) {
+      keys.push(...paperKeys(owner), markKey(owner, 'paper'), editedKey(owner));
+    }
+  } catch { /* storage blocked: there is nothing to remove */ }
+  if ((await signOut()).error) return; // still signed in: keep everything
+  await switchAccount(null); // nothing in the page still points at this account
+  keys.forEach((key) => window.localStorage.removeItem(key));
+}
 
 // The coarse place saved on the account (a 5-character geohash and a name, never coordinates).
 async function loadLocation(owner: string) {

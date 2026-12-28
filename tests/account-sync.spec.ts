@@ -251,6 +251,35 @@ test('starting over also removes the backup of the other draft', async ({ page }
   expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.backup.v1:u1'))).toBeNull();
 });
 
+test('signing out removes the saved work from this browser, and it comes back at the next sign-in', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()], ['paper', paperRow('Ada', 'Kept.')]]);
+  await signedIn(page, rows);
+  await page.goto('/profile');
+  await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Kept.');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const left = () => page.evaluate(() => Object.keys(window.localStorage).filter((k) => /scholarly\.(preferences|profile|sync)\..*:u1/.test(k) && !k.includes('notmine')));
+  await expect.poll(left).toEqual([]);
+  expect(JSON.stringify(rows.get('paper')?.content)).toContain('Kept.');
+  await page.goto('/profile');
+  await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Kept.');
+});
+
+test('work the account does not have yet stays in this browser at sign-out', async ({ page }) => {
+  await signedIn(page, new Map([['research', researchRow()]]));
+  // The paper cannot be saved
+  await page.route((url) => url.pathname === '/rest/v1/student_saves', (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && request.postDataJSON()?.kind === 'paper') return route.fulfill({ status: 500, headers: cors, json: { message: 'no' } });
+    return route.fallback();
+  });
+  await page.goto('/profile');
+  await page.getByRole('textbox', { name: 'Abstract' }).fill('Not saved yet.');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.v1:u1'))).toContain('Not saved yet.');
+});
+
 // Opens one researcher's email draft, with faked search results
 async function openDraft(page: Page) {
   const institution = { id: 'I1', name: 'MIT', city: 'Cambridge', region: 'MA', country_code: 'US', latitude: 42.36, longitude: -71.09 };

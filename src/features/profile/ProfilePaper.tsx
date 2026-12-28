@@ -77,7 +77,7 @@ function Editor() {
       return;
     }
     if (hasContactDetails(profile, figures)) {
-      setNotice('Take out email addresses and phone numbers before publishing. It keeps you safe.');
+      setNotice('Take out email addresses, phone numbers, social handles and street addresses before publishing. It keeps you safe.');
       return;
     }
     try {

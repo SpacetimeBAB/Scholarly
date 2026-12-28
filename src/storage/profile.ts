@@ -92,7 +92,8 @@ export function missingForPublish(profile: Profile): Array<'field' | 'name' | 'g
   return (['field', 'name', 'goal', 'abstract'] as const).filter((key) => !profile[key].trim());
 }
 
-// Students may be minors, so publishing stops if the paper contains an email address or phone number.
+// Students may be minors, so publishing stops if the paper contains an email address, phone number,
+// social handle or street address.
 export function hasContactDetails(profile: Profile, figures: Figure[]): boolean {
   const all = [
     profile.field, profile.name, profile.goal, profile.abstract, ...profile.keywords, ...profile.skills,
@@ -105,7 +106,11 @@ export function hasContactDetails(profile: Profile, figures: Figure[]): boolean 
   const phone = /(?<![\w./-])(\+?1[\s.-]?)?(\(\d{3}\)\s?|\d{3}[\s.-])\d{3}[\s.-]?\d{4}(?![\w/-])/;
   // Ten digits run together. US area codes and exchanges never start with 0 or 1, which also spares most ISBNs.
   const unspaced = /(?<![\w./-])(\+?1)?[2-9]\d{2}[2-9]\d{6}(?![\w/-])/;
-  return email.test(all) || phone.test(all) || unspaced.test(all);
+  // "@name", a social profile address, or "snap: name"
+  const handle = /(?<![\w.@/\\])@[A-Za-z0-9_][A-Za-z0-9_.]{2,}|\b(instagram|snapchat|tiktok|twitter|x|facebook|linkedin)\.com\/(?!share)[\w.@-]+(\/[\w.-]+)?|\bdiscord\.(gg|com\/invite)\/\w+|\b(instagram|insta|snapchat|snap|tiktok|discord|telegram|whatsapp)\s*(:|handle\b|username\b)\s*@?[\w.]{3,}/i;
+  // A house number and a street name; years are left alone
+  const street = /\b(?!(?:19|20)\d\d\b)\d{1,5}\s+(?:[NSEW]\.?\s+)?(?:(?:[A-Z][A-Za-z'’-]*|\d+(?:st|nd|rd|th))\s+){1,3}(?:Street|St\b|Avenue|Ave\b|Road|Rd\b|Lane|Ln\b|Drive|Dr\b(?!\.?\s+[A-Z])|Boulevard|Blvd\b|Court|Terrace)\b/;
+  return [email, phone, unspaced, handle, street].some((pattern) => pattern.test(all));
 }
 
 /** Version 1 the first time, then v2, v3… like a preprint server. */
@@ -149,6 +154,9 @@ export function writePaper(storage: StorageLike, owner: string | null, paper: Pa
 export function backupPaper(storage: Pick<Storage, 'setItem'>, owner: string, paper: Paper) {
   storage.setItem(keyFor(BACKUP_KEY, owner), JSON.stringify(paper));
 }
+
+/** Everything holding one account's paper in this browser. */
+export const paperKeys = (owner: string) => [PROFILE_KEY, FIGURES_KEY, BACKUP_KEY].map((base) => keyFor(base, owner));
 
 // ---- whose paper is it ----
 type FullStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

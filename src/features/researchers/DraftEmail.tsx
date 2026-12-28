@@ -76,6 +76,8 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
         <textarea id="draft-text" className={styles.textarea} value={text} maxLength={DRAFT_MAX} onChange={(e) => change(e.target.value)} rows={9} placeholder="Hello, I am a high school student interested in…" />
         {notice && <p role="status" className={styles.muted}>{notice}</p>}
         {deleted && <p role="status" className={styles.muted}>Draft deleted. <button type="button" className={styles.linkButton} onClick={() => change(deleted)}>Undo</button></p>}
+        {/* Safety advice, right where a student is about to make contact */}
+        <p className={styles.muted}>Tell a parent or teacher before you write. Bring one of them to any first call or meeting.</p>
         <div className={`${styles.row} ${styles.actions}`}>
           <button type="button" className={styles.primary} onClick={copy} disabled={!text.trim()}>Copy draft</button>
           <button type="button" className={styles.ghost} onClick={close}>Close</button>

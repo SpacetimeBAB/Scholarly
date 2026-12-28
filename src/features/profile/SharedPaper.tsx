@@ -16,6 +16,8 @@ export default function SharedPaper({ data, failed, limited }: { data: unknown; 
         : <p className={styles.gone}>{limited ? 'Too many tries. Wait a bit, then try again.'
           : failed ? 'This paper couldn’t be loaded. Try again in a moment.'
           : 'This paper isn’t available. The link may have been turned off.'}</p>}
+      {/* Says who wrote it, and how to report it */}
+      {paper && !('problem' in paper) && <p className={`${styles.gone} ${styles.madeWith}`}>Written by a student and not checked by Scholarly. Report this page: <a href="mailto:help@bescholarly.org">help@bescholarly.org</a></p>}
       <p className={`${styles.gone} ${styles.madeWith}`}><Link href="/">Made with Scholarly</Link></p>
     </main>
   );

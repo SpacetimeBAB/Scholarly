@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { mapWork, type Work } from '../../../../lib/papers/mapper';
 import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
 import { requireApiAccess } from '../../../../lib/api/guard';
+import { isRemoved } from '../../../../lib/removed';
 import { toAuthorCard, type AuthorRecord } from '../../../../lib/recommendations/authors';
 import { getInstitutionIndex } from '../../../../lib/recommendations/institution-index';
 
@@ -10,6 +11,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (auth.response) return auth.response;
   const { id } = await params;
   if (!/^A\d+$/.test(id)) return NextResponse.json({ error: 'Invalid researcher id.' }, { status: 400 });
+  if (isRemoved(id)) return NextResponse.json({ error: 'This researcher isn’t listed on Scholarly.' }, { status: 404 });
   try {
     const [authorResponse, recentResponse, topResponse] = await Promise.all([
       fetchOpenAlex('work-detail', `authors/${id}`, {}, { next: { revalidate: 86400 } }),

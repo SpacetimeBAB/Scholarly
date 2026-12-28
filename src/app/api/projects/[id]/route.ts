@@ -3,6 +3,7 @@ import { requireApiAccess } from '../../../../lib/api/guard';
 import { getInstitutionIndex } from '../../../../lib/recommendations/institution-index';
 import { fetchOpenAlex } from '../../../../lib/openalex/client';
 import { matchAuthor, matchInstitution } from '../../../../lib/projects/map';
+import { isRemoved } from '../../../../lib/removed';
 import { grantPoint } from '../../../../lib/projects/nearby';
 import { grantById } from '../../../../lib/projects/sources';
 import type { ProjectDetail } from '../../../../lib/projects/types';
@@ -14,7 +15,8 @@ const MOST_LOOKED_UP = 8; // people matched to a researcher profile per project
 async function findResearcher(name: string, institutionId: string): Promise<string | null> {
   try {
     const response = await fetchOpenAlex('authors', 'authors', { search: name, filter: `affiliations.institution.id:${institutionId}`, 'per-page': '10', select: 'id,display_name,works_count' }, { next: { revalidate: 86400 } });
-    return matchAuthor(name, (await response.json() as { results?: Parameters<typeof matchAuthor>[1] }).results ?? []);
+    const match = matchAuthor(name, (await response.json() as { results?: Parameters<typeof matchAuthor>[1] }).results ?? []);
+    return isRemoved(match) ? null : match; // no profile link for someone who asked not to be shown
   } catch {
     return null; // the page still links to the name search
   }

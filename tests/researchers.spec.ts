@@ -5,6 +5,7 @@ import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendati
 import { toAuthorCard, toAuthorMatches } from '../src/lib/recommendations/authors';
 import { openAlexFailureResponse } from '../src/lib/openalex/client';
 import { checkRateLimit } from '../src/lib/rate-limit';
+import { isRemoved } from '../src/lib/removed';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
 
 const person = (id: string, instId: string): ResearcherSummary => ({
@@ -140,4 +141,11 @@ test('name search puts the most cited first and picks the university they have b
   expect(card.institution).toEqual({ id: 'I2', name: 'Two', lat: 2, lng: 3 });
   expect(card.affiliationLastSeenYear).toBe(2025);
   expect(toAuthorCard({}, []).institution).toBeNull();
+});
+
+test('someone on the removal list is not suggested by name', () => {
+  const found = toAuthorMatches([{ id: 'https://openalex.org/A1', display_name: 'Ada Ray' }, { id: 'https://openalex.org/A2', display_name: 'Bo Diaz' }], new Set(['A1']));
+  expect(found.map((a) => a.id)).toEqual(['A2']);
+  expect(isRemoved('https://openalex.org/a1', new Set(['A1']))).toBe(true);
+  expect(isRemoved(null, new Set(['A1']))).toBe(false);
 });

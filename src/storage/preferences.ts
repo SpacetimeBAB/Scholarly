@@ -181,6 +181,9 @@ export function claimPreferences(storage: FullStorage, owner: string): boolean {
 const declinedKey = (owner: string) => `scholarly.drafts.notmine.v1:${owner}`;
 const backupKey = (owner: string) => `scholarly.drafts.backup.v1:${owner}`;
 
+/** Everything holding one account's areas, note, place, AI key and drafts in this browser. */
+export const researchKeys = (owner: string) => [preferencesKey(owner), backupKey(owner), `scholarly.preferences.note-backup.v1:${owner}`];
+
 /** Keeps drafts that a newer one replaced, so nothing written is lost. */
 export function backupDrafts(storage: FullStorage, owner: string, drafts: Drafts) {
   if (!Object.keys(drafts).length) return;
