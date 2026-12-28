@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import { getOwner, getProgress, keepEntries, recordProgress, setProgressOwner, subscribeProgress } from '../../storage/progress';
-import { ageConfirmed } from '../account/age';
+import { signUpDone } from '../account/age';
 import { createSync } from './sync';
 
 export default function ProgressSync() {
@@ -18,7 +18,7 @@ export default function ProgressSync() {
     const sync = createSync(supabase, { getOwner, getProgress, keepEntries });
     const stop = subscribeProgress(() => void sync.push()); // sends each new action to the account
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      const id = session && ageConfirmed(session.user) ? session.user.id : null; // nothing is kept before the age check
+      const id = session && signUpDone(session.user) ? session.user.id : null; // nothing is kept before the age check
       if (id === getOwner()) return;
       // Waits a tick: Supabase calls made inside this callback would hang.
       window.setTimeout(() => {

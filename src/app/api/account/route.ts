@@ -1,10 +1,11 @@
 // Deletes the signed-in student's account and everything saved to it.
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
+import { RECENT_SIGN_IN_MS, signUpDone } from '../../../features/account/age';
 import { isAllowedOrigin, requireApiUser } from '../../../lib/api/guard';
 
 // Every table holding a student's rows, and the column that names the student. A new table of that kind belongs here.
-// Used names stay in profile_handles without an owner, so an old @name link never shows someone else.
+// Their @names are retired by the database as sign-in is removed (migration 202612280001).
 const OWNED = [
   ['student_profiles', 'user_id'], // the shared copy of their paper (turns their share link off)
   ['student_saves', 'user_id'],
@@ -31,6 +32,17 @@ export async function DELETE(request: Request) {
     return failed(503);
   }
   const admin = createClient(url, key, { auth: { persistSession: false } });
+
+  // A finished account needs a fresh sign-in (both times are the server's). One that hasn't passed the age
+  // question yet is being removed for being under 13, so it goes at once.
+  const { data: found, error: unread } = await admin.auth.admin.getUserById(user.id);
+  if (unread) {
+    console.error(`Account not deleted: ${unread.message}`);
+    return failed(500);
+  }
+  if (signUpDone(found.user) && !(Date.now() - Date.parse(found.user.last_sign_in_at ?? '') < RECENT_SIGN_IN_MS)) {
+    return NextResponse.json({ error: 'Sign in again to delete your account.', reauth: true }, { status: 403 });
+  }
 
   // Rows first: some older tables may not remove themselves along with the sign-in.
   for (const [table, column] of OWNED) {

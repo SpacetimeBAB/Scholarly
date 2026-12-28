@@ -5,9 +5,10 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
-import { ageBlock, ageConfirmed, blockAge, isOldEnough, SORRY } from '../account/age';
+import { ageBlock, signUpDone, blockAge, isOldEnough, SORRY } from '../account/age';
 import { deleteAccount } from '../account/deleteAccount';
 import styles from './Auth.module.css';
+import Agree from './Agree';
 import BirthFields, { MONTHS, type Birth } from './BirthFields';
 
 type Step = 'checking' | 'ask' | 'confirm' | 'refused' | 'stuck';
@@ -23,6 +24,7 @@ export default function AgeCard() {
   const [account, setAccount] = useState('');
   const [born, setBorn] = useState<Birth>({ month: '', year: '' });
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const started = useRef(false);
 
@@ -44,7 +46,7 @@ export default function AgeCard() {
     void (async () => {
       const { data: { user } } = await auth.getUser();
       if (!user) { window.location.replace('/login'); return; }
-      if (ageConfirmed(user)) { await auth.refreshSession(); window.location.replace(destination()); return; }
+      if (signUpDone(user)) { await auth.refreshSession(); window.location.replace(destination()); return; }
       setAccount(user.id);
       const block = ageBlock(document.cookie);
       if (!block) { setStep('ask'); return; }
@@ -65,7 +67,7 @@ export default function AgeCard() {
       await remove(account);
     } else {
       const { auth } = getSupabaseClient();
-      const { error: failed } = await auth.updateUser({ data: { age_ok: true } });
+      const { error: failed } = await auth.updateUser({ data: { age_ok: true, terms_ok: new Date().toISOString() } });
       if (!failed) {
         await auth.refreshSession();
         window.location.replace(destination());
@@ -93,6 +95,7 @@ export default function AgeCard() {
       {step === 'ask' && (
         <form className={styles.form} onSubmit={check}>
           <BirthFields value={born} onChange={setBorn} />
+          <Agree checked={agreed} onChange={setAgreed} />
           <button type="submit" className={styles.primary}>Continue</button>
         </form>
       )}

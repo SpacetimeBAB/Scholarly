@@ -6,7 +6,12 @@ export const SORRY = 'Sorry, you can’t have a Scholarly account.';
 export const isOldEnough = (month: number, year: number, now = new Date()) =>
   (now.getFullYear() - year) * 12 + (now.getMonth() + 1 - month) > 13 * 12;
 
-export const ageConfirmed = (user: { user_metadata?: Record<string, unknown> } | null | undefined) => user?.user_metadata?.age_ok === true;
+/** An account counts once it has passed the age check and ticked the Terms box (`terms_ok` is when). */
+export const signUpDone = (user: { user_metadata?: Record<string, unknown> } | null | undefined) =>
+  user?.user_metadata?.age_ok === true && typeof user.user_metadata.terms_ok === 'string';
+
+/** Deleting an account asks for a fresh sign-in after this long, so an open computer isn't enough. */
+export const RECENT_SIGN_IN_MS = 10 * 60_000;
 
 /** The 24-hour block on this browser: when it started, and the account that was being removed, if there was one. */
 export function ageBlock(cookies: string): { since: number; account: string } | null {

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import { ageBlock, blockAge, isOldEnough, SORRY } from '../account/age';
+import Agree from './Agree';
 import BirthFields, { type Birth } from './BirthFields';
 import { emailLinkClient, rememberLinkEmail } from './emailLinks';
 import { authMessage } from './errors';
@@ -25,6 +26,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
   const [google, setGoogle] = useState(true); // false once Supabase says Google isn't switched on
 
   const [born, setBorn] = useState<Birth>({ month: '', year: '' });
+  const [agreed, setAgreed] = useState(false);
   const [refused, setRefused] = useState(false); // just answered under 13
   const wasRefused = useSyncExternalStore(() => () => {}, () => ageBlock(document.cookie) !== null, () => false);
   const blocked = mode === 'signup' && (refused || wasRefused); // no new account from this browser for a day
@@ -66,7 +68,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
         if (failed) setError(authMessage(failed));
         else { rememberLinkEmail(email); setSent(`If ${email} has an account, a reset link is on its way.`); }
       } else if (mode === 'signup') {
-        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: back, data: { age_ok: true } } });
+        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: back, data: { age_ok: true, terms_ok: new Date().toISOString() } } });
         if (failed) setError(authMessage(failed));
         else if (data.session) {
           const { error: notSaved } = await auth.setSession(data.session);
@@ -129,6 +131,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
               </label>
             )}
             {mode === 'signup' && <BirthFields value={born} onChange={setBorn} />}
+            {mode === 'signup' && <Agree checked={agreed} onChange={setAgreed} />}
             {mode === 'login' && <button type="button" className={`${styles.quiet} ${styles.forgot}`} onClick={() => switchTo('reset')}>Forgot password?</button>}
             <p className={styles.error} role="alert">{error}</p>
             <button type="submit" className={styles.primary} disabled={busy}>
@@ -141,8 +144,8 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
             <>
               <button type="button" className={styles.google} onClick={() => void withGoogle()} disabled={!google}>Continue with Google</button>
               {!google && <p className={styles.note}>Google sign-in isn’t set up yet.</p>}
-              {/* Agreement line: signing up, or a first Google sign-in, accepts these */}
-              <p className={styles.agree}>By continuing, you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.</p>
+              {/* Signing up has these in the "I agree" box; logging in just links them */}
+              {mode === 'login' && <p className={styles.agree}><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy Policy</Link></p>}
             </>
           )}
         </>
