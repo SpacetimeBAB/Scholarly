@@ -13,6 +13,8 @@ export default function HomeStory() {
   return (
     <div className={styles.root}>
       <Decipher />
+      {/* Ties the story to the five figures: one question, followed all the way */}
+      <p className={styles.bridge}>Say you are curious about gravitational waves. Here is where that question can take you.</p>
       <NearbyDemo number={1} />
       <MapDemo number={2} />
       <ReaderDemo number={3} />

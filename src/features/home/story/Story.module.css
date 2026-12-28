@@ -28,6 +28,9 @@
 .progress li[data-on] { background: var(--cobalt); }
 .still { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: 96px 20px 48px; border-top: 1px solid var(--hairline); }
 
+/* The line between the story and the figures */
+.bridge { margin: 0; padding: 48px 20px; border-top: 1px solid var(--hairline); text-align: center; font-family: var(--font-serif); font-size: clamp(20px, 2vw, 28px); line-height: 1.3; color: var(--cobalt-deep); text-wrap: balance; }
+
 /* A figure: words on one side, the demo on the other, alternating */
 .figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: 80dvh; margin: 0 auto; padding: 96px 28px; border-top: 1px solid var(--hairline); }
 .flip { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }

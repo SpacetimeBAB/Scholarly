@@ -7,12 +7,12 @@ import { researchers } from './saved';
 import { typed, useDemo } from './useDemo';
 import styles from './Story.module.css';
 
-const who = researchers[1] ?? researchers[0];
+const who = researchers[0]; // the first researcher on the map
 const PAPER_TITLE = who?.papers[0].title ?? '';
 const LAST_NAME = who?.name.split(' ').pop() ?? '';
 
 const SUBJECT = 'High school student with a question about your work';
-const HELLO = `Dear Dr. ${LAST_NAME},\n\nI am a high school student in Miami interested in physics. `;
+const HELLO = `Dear Dr. ${LAST_NAME},\n\nI am a high school student in Miami, curious about gravitational waves. `;
 const POINT = `I read "${PAPER_TITLE}" and I would like to ask about it.`;
 const END_LINE = '\n\nWould you have 15 minutes to talk?';
 

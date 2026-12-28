@@ -1,4 +1,5 @@
 // Real results saved once for Home's demos, so visitors cause no searches. Nothing here is made up.
+// All of it follows one question, gravitational waves, so the five demos read as one student's path.
 // Sources: NSF Award Search (grants), OpenAlex (researchers and the paper), campus positions from the us-colleges list.
 import { isRemoved } from '../../../lib/removed';
 
@@ -8,6 +9,7 @@ export const YOU = { name: 'Miami', lat: 25.775163, lng: -80.208615 };
 
 export type SavedResearcher = {
   id: string; // OpenAlex author id, checked against the removal list
+  also?: string[]; // other records OpenAlex holds for the same person, checked too
   name: string;
   university: string;
   short: string; // map label
@@ -19,19 +21,14 @@ export type SavedResearcher = {
 
 const RESEARCHERS: SavedResearcher[] = [
   {
-    id: 'A5082814422', name: 'Rafael I. Nepomechie', university: 'University of Miami', short: 'UM', lat: 25.720406, lng: -80.27645,
-    fields: ['Quantum many-body systems', 'Black holes and theoretical physics'],
-    papers: [{ title: 'Preparing multi-qudit states in a definite-weight subspace', year: 2026 }, { title: 'Para families of orthogonal polynomials', year: 2026 }],
+    id: 'A5055050778', also: ['A5022771348'], name: 'Bartosz Fornal', university: 'Barry University', short: 'Barry', lat: 25.878865, lng: -80.196136,
+    fields: ['Gravitational waves', 'Particle physics'],
+    papers: [{ title: 'Probing the neutrino seesaw scale with gravitational waves', year: 2024 }, { title: 'Shedding light on dark sectors with gravitational waves', year: 2024 }],
   },
   {
-    id: 'A5007848920', name: 'Wim Cosyn', university: 'Florida International University', short: 'FIU', lat: 25.757111, lng: -80.377591,
-    fields: ['Quantum chromodynamics', 'Nuclear physics'],
-    papers: [{ title: 'Quantum stress and torsion distributions in the deuteron', year: 2026 }, { title: 'Polarization options in inclusive DIS off tensor polarized deuteron', year: 2025 }],
-  },
-  {
-    id: 'A5044564542', name: 'Jonathan S. Engle', university: 'Florida Atlantic University', short: 'FAU', lat: 26.372536, lng: -80.102293,
-    fields: ['Quantum gravity', 'Relativity and gravitational theory'],
-    papers: [{ title: 'Diffeomorphism Covariance and the Quantum Schwarzschild Interior', year: 2024 }],
+    id: 'A5087456687', name: 'Wolfgang Tichy', university: 'Florida Atlantic University', short: 'FAU', lat: 26.372536, lng: -80.102293,
+    fields: ['Gravitational waves', 'Numerical relativity'],
+    papers: [{ title: 'Gravitational scattering of two neutron stars', year: 2025 }, { title: 'Eccentricity reduction of binary neutron star initial data with the entropy based flux limiting scheme', year: 2025 }],
   },
 ];
 
@@ -39,22 +36,18 @@ export type SavedGrant = { id: string; researcherId: string; title: string; univ
 
 const GRANTS: SavedGrant[] = [
   {
-    id: 'nsf-2609869', researcherId: 'A5082814422', title: 'Quantum integrability and quantum computing', university: 'University of Miami', lead: 'Rafael I Nepomechie', miles: 6, ends: 'Jul 2029',
-    summary: 'Under this grant award, Professor Nepomechie will work on the simulation of quantum integrable models on quantum computers, thereby advancing the national interest in Quantum Information Science.',
-  },
-  {
-    id: 'nsf-2239274', researcherId: 'A5007848920', title: 'Unravelling the Strong Interaction with High-Energy Nuclear Scattering', university: 'Florida International University', lead: 'Wim Cosyn', miles: 11, ends: 'Jul 2028',
-    summary: 'This project studies and advances our knowledge of the strong interaction through the theoretical modeling of high-energy reactions with light nuclei.',
-  },
-  {
     id: 'nsf-2609790', researcherId: 'A5055050778', title: 'Probing Gauge Extensions of the Standard Model with Primordial Gravitational Waves', university: 'Barry University', lead: 'Bartosz Fornal', miles: 7, ends: 'Jul 2028',
-    summary: 'Professor Fornal will involve undergraduate students in his research, providing them with the necessary skills and experience to become future researchers.',
+    summary: 'In his research, Professor Fornal will develop new strategies for using gravitational-wave observations to test particle-physics theories with extended symmetries at high energies that address outstanding questions in fundamental physics.',
+  },
+  {
+    id: 'nsf-2408903', researcherId: 'A5087456687', title: 'Studies of Binary Systems in Strong Gravity', university: 'Florida Atlantic University', lead: 'Wolfgang Tichy', miles: 41, ends: 'Aug 2027',
+    summary: 'It is now possible to observe gravitational waves from black hole and neutron star mergers, as well as electromagnetic counterparts in the case of neutron stars.',
   },
 ];
 
 // Anyone who has asked to be removed is left out
-export const researchers = RESEARCHERS.filter((r) => !isRemoved(r.id));
-export const grants = GRANTS.filter((g) => !isRemoved(g.researcherId));
+export const researchers = RESEARCHERS.filter((r) => ![r.id, ...(r.also ?? [])].some((id) => isRemoved(id)));
+export const grants = GRANTS.filter((g) => researchers.some((r) => r.id === g.researcherId));
 
 export const PAPER = {
   title: 'Gravitational wave cosmology: an introduction',

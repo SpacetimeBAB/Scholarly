@@ -28,12 +28,12 @@ test('a visitor can take over every demo', async ({ page }) => {
   await page.goto('/');
 
   const nearby = demo(page, 'Nearby research');
-  await nearby.getByRole('button', { name: /Unravelling the Strong Interaction/ }).click();
-  await expect(nearby.getByText('This project studies and advances')).toBeVisible();
+  await nearby.getByRole('button', { name: /Studies of Binary Systems/ }).click();
+  await expect(nearby.getByText('It is now possible to observe gravitational waves')).toBeVisible();
 
   const map = demo(page, 'Researchers and the map');
-  await map.getByRole('button', { name: 'Jonathan S. Engle, Florida Atlantic University' }).click();
-  await expect(map.getByText('Quantum Schwarzschild Interior', { exact: false })).toBeVisible();
+  await map.getByRole('button', { name: 'Wolfgang Tichy, Florida Atlantic University' }).click();
+  await expect(map.getByText('Gravitational scattering of two neutron stars', { exact: false })).toBeVisible();
 
   const reader = demo(page, 'Papers and the reader');
   await reader.getByLabel('Search papers').fill('black holes');
