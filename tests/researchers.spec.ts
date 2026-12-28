@@ -194,6 +194,10 @@ test('an email is only taken when it is theirs and at their university', () => {
   expect(emailFromPapers(work('aray@ufl.edu'), 'A2', 'Ada Ray', 'ufl.edu')).toBeNull(); // another author's line
   expect(from('Physics, UF. Corresponding author: bob.ray@ufl.edu')).toBeNull(); // a namesake or co-author
   expect(from('Physics, UF. bray@ufl.edu')).toBeNull();
+  // only papers from the last five years
+  const dated = (year: number) => emailFromPapers([{ ...work('aray@ufl.edu')[0], publication_year: year }], 'A1', 'Ada Ray', 'ufl.edu', new Date('2026-12-28'));
+  expect(dated(2021)?.year).toBe(2021);
+  expect(dated(2020)).toBeNull();
   for (const theirs of ['ada.ray', 'ray.ada', 'mray', 'ray', 'ada.ray2']) expect(from(`UF. ${theirs}@ufl.edu`)).toBe(`${theirs}@ufl.edu`);
 });
 

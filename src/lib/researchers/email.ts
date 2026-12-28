@@ -39,9 +39,13 @@ function looksLikeTheirs(email: string, name: string): boolean {
 
 export type AuthorshipWork = { publication_year?: number; authorships?: Array<{ author?: { id?: string | null } | null; raw_affiliation_strings?: string[] | null }> };
 
+export const PAPER_YEARS = 5; // older papers may give an address they no longer use
+
 // An address printed in their own affiliation line, newest paper first (works arrive newest first).
-export function emailFromPapers(works: AuthorshipWork[], authorId: string, name: string, domain: string): FoundEmail | null {
+export function emailFromPapers(works: AuthorshipWork[], authorId: string, name: string, domain: string, now = new Date()): FoundEmail | null {
+  const oldest = now.getFullYear() - PAPER_YEARS;
   for (const work of works) {
+    if (!work.publication_year || work.publication_year < oldest) continue;
     for (const a of work.authorships ?? []) {
       if (a.author?.id?.split('/').pop() !== authorId) continue;
       for (const line of a.raw_affiliation_strings ?? []) {
