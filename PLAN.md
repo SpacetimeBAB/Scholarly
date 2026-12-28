@@ -34,7 +34,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Papers: search, foundational and recommended shelves, in-app reader for open-access PDFs (pdf.js), abstract and publisher link otherwise, private notes, highlight "Questions?" field, covers that open into the reader
   - [x] "Show more" adds rows to the same grid (four across at most, short rows start at the left); covered by `tests/papers-grid.spec.ts`
   - [x] Recommended papers follow the active area, and each read or noted paper counts in its own area (PR 27)
-  - [ ] AI explanations and summaries (5 a day): built on Claude Haiku 5.5 with shared saved summaries, prompt caching and own key, switched off. To switch on: `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, migration `202612240001` (needs his OK), then try it with a real key
+  - [ ] AI explanations and summaries (5 a day): built on Claude Haiku 5.5 with shared saved summaries, prompt caching and own key, switched off. Safeguards for students built (Dec 28): AI notice, stays on the paper, help message, signed follow-ups, report button, daily limits in the database, budget messages. To switch on: `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, migrations `202612240001` and `202612280002` (need his OK), then try it on Preview with a real key, then Production
+  - To remove a bad shared summary: Supabase → Table Editor → `paper_summaries` → find the `paper_id` (the `W…` in the report's link) → delete the row
 
 - [x] Papers search bar shows the typed words at once, then after a short pause completes them into a search (OpenAlex keywords) with up to two paper titles below (OpenAlex autocomplete, free, its own limit)
 

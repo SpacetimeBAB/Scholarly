@@ -84,6 +84,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>Information about researchers, projects and papers comes from outside sources: OpenAlex, NSF, NIH and sites that host open-access papers. It can be incomplete, out of date, wrong or attached to the wrong person, and a match is only a suggestion. Check important details yourself.</p>
+        <p>AI summaries and explanations are written by a computer, not a person. They can be wrong or leave things out, so check them against the paper before you rely on them.</p>
         <p>Papers belong to their authors and publishers. Follow each paper’s license when you use or share it.</p>
         <p>If something on Scholarly uses your work without permission, or gets you wrong, email <Email /> with what it is, where it appears, why it is yours or wrong, and how to reach you. We’ll look into it and remove or correct what we should.</p>
       </>

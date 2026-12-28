@@ -1,8 +1,12 @@
 // The Privacy Policy. Every statement here describes what the code does today: update it when the data handling changes.
 import { BUILT } from '../../../features/legal/facts';
+import { aiEnabled } from '../../../lib/ai/claude';
 import LegalPage, { Email, Operator, type Section } from '../../../features/legal/LegalPage';
 
 export const metadata = { title: 'Privacy Policy · Scholarly' };
+
+// The AI wording follows whether AI is switched on where the site is built
+const AI = aiEnabled();
 
 const SECTIONS: Section[] = [
   {
@@ -23,6 +27,7 @@ const SECTIONS: Section[] = [
         <p>Scholarly is for people 13 and older. If you’re under 13, please don’t use it or send us any information. If you’re under 18, you need a parent or guardian’s permission to use Scholarly, and please read this with them.</p>
         {BUILT.ageCheck && <p>To make an account, we ask for your birth month and year to check that you’re 13 or older. We save only that you passed, not the date. If the answer is under 13, we don’t keep the account, and a cookie stops that browser from trying again for 24 hours.</p>}
         {BUILT.agreeStep && <p>At sign-up you tick a box to agree to the Terms and, if you’re under 18, to say that a parent or guardian says you can use Scholarly. We save that you ticked it and when. We don’t contact your parent or check their permission.</p>}
+        {AI && <p>We follow the child-privacy laws that apply to us.</p>}
         <p>If you think a child under 13 has given us information, email <Email /> and we’ll delete it. A parent or guardian can also email us about their child’s information. We may need to check who is asking first.</p>
       </>
     ),
@@ -113,7 +118,7 @@ const SECTIONS: Section[] = [
           <li><strong>Google</strong>: if you choose to sign in with Google{BUILT.gmailSend ? ', open a draft in Gmail or send an email through Gmail' : ' or open a draft in Gmail'}. Our mailbox is also Gmail, so it holds what you email us.</li>
           {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you, such as a confirmation or password reset.</li>}
           <li><strong>Cloudflare</strong> (our domain name and email forwarding): it forwards email you send to <Email />, so it receives your address and message.</li>
-          <li><strong>Anthropic</strong> (AI tools we use to build and fix the site): these tools can be given access to the database, so they may process information held there.</li>
+          <li><strong>Anthropic</strong> (AI tools we use to build and fix the site): these tools can be given access to the database, so they may process information held there.{AI && ' It also provides the AI explanations, described under “AI features”.'}</li>
         </ul>
         <p>Paper files that open inside Scholarly are fetched by our server, which may keep a copy for up to a day, so the paper’s website usually sees our server rather than you. If you follow a link to another site, that site’s own policy applies.</p>
         <p>Typed questions are not saved to your account. Answers are held in our server’s memory for up to a day so the same question isn’t searched twice.</p>
@@ -140,7 +145,18 @@ const SECTIONS: Section[] = [
   {
     id: 'ai',
     title: 'AI features',
-    body: <p>No AI features are switched on in Scholarly today. Before we turn one on, we’ll update this policy to say what it receives and who provides it.</p>,
+    body: AI ? (
+      <>
+        <p>Scholarly can summarize a paper and explain it, using Claude, an AI made by Anthropic. It isn’t a person, and it can be wrong. You need an account to use it.</p>
+        <p><strong>What is sent.</strong> When you ask, our server sends Anthropic the paper’s text, any passage you highlighted, your question, up to 5 earlier questions and answers about that paper, and a scrambled code for your account. We don’t send your name or email, so please don’t type personal details into a question.</p>
+        <p><strong>What Anthropic keeps.</strong> Anthropic keeps what it receives under its own terms. It says it usually deletes it within 30 days, and may keep it for up to 2 years if it is flagged for breaking its rules, or longer if the law requires. See <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener noreferrer">how long Anthropic keeps data</a>.</p>
+        <p><strong>What we keep.</strong> We don’t save your questions or the answers. We save how many AI answers your account used each day, for 30 days or until you delete your account, and a total for everyone with no account attached. Paper summaries are saved without your name and shown to other students. Our server logs record how much text the AI handled and when a help or off-topic message was shown, without your account.</p>
+        <p><strong>What your actions save.</strong> A short term you highlight and have explained is saved with your work, and is used for recommendations, so it can be sent to OpenAlex. Anything you add to your notes is saved with them.</p>
+        <p><strong>If you seem to be in trouble.</strong> If what you type says you’re in danger or thinking of hurting yourself or someone else, you’ll see where to get help instead of an answer. Nobody is alerted, and we don’t keep what you typed.</p>
+        <p><strong>Reporting an answer.</strong> “Report this answer” opens an email to <Email /> with the question and answer filled in. We receive it only if you send it.</p>
+        <p><strong>Your own Anthropic key.</strong> If you add one, it is kept in this browser only. Your requests then go straight from your browser to Anthropic, not through our server, under your own agreement with Anthropic.</p>
+      </>
+    ) : <p>No AI features are switched on in Scholarly today. Before we turn one on, we’ll update this policy to say what it receives and who provides it.</p>,
   },
   {
     id: 'cookies',
@@ -159,6 +175,7 @@ const SECTIONS: Section[] = [
     body: (
       <ul>
         <li>Your account, saved work and activity record: until you delete them or your account.</li>
+        {AI && <li>The daily count of your AI answers: 30 days, or until you delete your account.</li>}
         <li>Emails you send us: as long as we need them to answer and to keep a record of safety or legal matters.</li>
         <li>Logs and backups held by the services above: for a limited time under their own settings, so deleted information can remain there for a while.</li>
         <li>Personal link names that have been used: kept, as described above.</li>
@@ -191,7 +208,7 @@ const SECTIONS: Section[] = [
     title: 'If you are in Europe or the UK',
     body: (
       <>
-        <p>We use your information on these legal grounds: to provide what you ask for (your account and saved work); with your consent (your location, which you can withdraw by removing the saved place); for our legitimate interests (keeping the site safe and working, and showing public research information); and to meet legal duties.</p>
+        <p>We use your information on these legal grounds: to provide what you ask for (your account{AI ? ', saved work and AI explanations' : ' and saved work'}); with your consent (your location, which you can withdraw by removing the saved place); for our legitimate interests (keeping the site safe and working, and showing public research information); and to meet legal duties.</p>
         <p>You can ask to see, correct, delete or get a copy of your information, ask us to limit how we use it, or object. You can also complain to your data protection authority. You don’t have to give us anything, but an account needs an email address.</p>
         <p>We don’t make automated decisions that have legal or similarly important effects on you. Our recommendations are only suggestions.</p>
       </>

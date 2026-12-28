@@ -105,6 +105,14 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - A read or noted paper counts toward its own subject, not the one selected (his yes, Dec 26). One matching none of the student's subjects counts toward none (Claude's pick).
 - Sci-Hub is not built in (recommended to him Dec 23; he has not replied yet).
 
+## AI safeguards for students (his approved plan, Dec 28)
+- The panel says it is AI and not a person; answers are labeled "AI answer". The AI only explains the paper and research around it.
+- A student who writes that they're in danger sees a fixed help message (988, 741741, Childhelp, findahelpline.com). Nobody is alerted and nothing is stored.
+- "Report this answer" emails help@bescholarly.org. No chats are saved and there is no second AI filter.
+- 5 questions a day per student and 60 new answers a day for everyone, counted in the database. Without the count the AI stays closed.
+- His pick: a student's own Anthropic key stays, although it skips the account check on the server, limits and logs.
+- Plan: https://claude.ai/artifact/FmSMFnHTW6sgkSyg6fVG7u
+
 ## Assets and scope
 - Logo (Dec 23): the Map Arc mark alone, with no wordmark. White on blue for the favicon and app icons, black and white in exported profiles.
 - About uses `public/images/Jeremias-Branger.png`; story text is a placeholder until he writes it.
