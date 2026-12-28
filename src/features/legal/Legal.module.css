@@ -22,5 +22,3 @@
 
 .links { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-soft); }
 .links a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; text-decoration: underline; text-underline-offset: 2px; }
-/* Home: tucked into the bottom-right corner of the paper */
-.corner { position: absolute; right: 12px; bottom: 12px; z-index: 4; padding: 0 8px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); }

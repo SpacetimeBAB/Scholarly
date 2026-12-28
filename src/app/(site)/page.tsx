@@ -1,12 +1,13 @@
 import Hero from '../../features/home/Hero';
-import LegalLinks from '../../features/legal/LegalLinks';
+import HomeStory from '../../features/home/story/HomeStory';
 
 export default function HomePage() {
   return (
     <>
+      {/* The first screen: the redacted paper with the student's own progress */}
       <Hero />
-      {/* Privacy and Terms links (Google requires the privacy link on the home page) */}
-      <LegalLinks corner />
+      {/* Scrolling down: the story, the features, and the Privacy and Terms links at the end */}
+      <HomeStory />
     </>
   );
 }

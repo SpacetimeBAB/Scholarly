@@ -68,7 +68,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Cookie notice (a section of the Privacy Policy; no banner, since only sign-in cookies are set)
 
 ## Later
-- [ ] Home scroll sections (his wireframe pending)
+- [x] Home scroll sections: story and five self-playing demos (Dec 28). Open: the story page's final text, "guides to writing" emails (not built)
 - [ ] Paywalled-paper sources (discuss first)
 
 ## Before launch (reminder from Jeremías)

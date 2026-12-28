@@ -1,0 +1,138 @@
+/* Home below the first screen: the story, then the figures. White paper with hairlines, as on the first screen. */
+.root { background: var(--panel); overflow-x: clip; }
+
+/* The story: the sample page stays put while invisible markers scroll past */
+.story { position: relative; border-top: 1px solid var(--hairline); }
+.stage { position: sticky; top: 0; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: 72px 20px 24px; }
+/* Pulled up so the last marker reaches mid-screen while the page is still pinned */
+.marks { margin-top: -50dvh; padding-bottom: 50dvh; pointer-events: none; }
+.marks > div { height: 55dvh; }
+.storyTitle { margin: 0; max-width: 26ch; text-align: center; font-family: var(--font-serif); font-weight: 500; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; color: var(--cobalt); text-wrap: balance; }
+.captions { display: grid; min-height: 24px; text-align: center; }
+.captions > p { grid-area: 1 / 1; opacity: 0; transition: opacity 250ms var(--ease-out); }
+.captions > p[data-on] { opacity: 1; }
+.caption { margin: 0; font-size: 15px; color: var(--ink-soft); text-align: center; }
+.page { width: min(680px, 100%); }
+.pageTitle { margin: 0 0 var(--space-3); font-family: var(--font-serif); font-size: 20px; line-height: 1.6; }
+.pageText { margin: 0; font-size: clamp(12px, 1.9dvh, 16px); line-height: 2; color: var(--ink); }
+/* A word and the grey bar over it trade places */
+.word { position: relative; display: inline-block; margin-right: 0.35em; }
+.word > span { opacity: 0; transition: opacity 300ms var(--ease-out); transition-delay: inherit; }
+.word::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 7px; margin-top: -3.5px; border-radius: 2px; background: var(--redact); transition: opacity 300ms var(--ease-out); transition-delay: inherit; }
+.word[data-on] > span { opacity: 1; }
+.word[data-on]::after { opacity: 0; }
+.credit { margin: var(--space-3) 0 0; font-size: 12px; color: var(--ink-soft); }
+.credit a, .link { color: var(--blue); text-underline-offset: 2px; }
+.progress { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.progress li { width: 28px; height: 4px; border-radius: 2px; background: var(--redact); }
+.progress li[data-on] { background: var(--cobalt); }
+.still { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: 96px 20px 48px; border-top: 1px solid var(--hairline); }
+
+/* A figure: words on one side, the demo on the other, alternating */
+.figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: 80dvh; margin: 0 auto; padding: 96px 28px; border-top: 1px solid var(--hairline); }
+.flip { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.flip > .copy { order: 2; }
+.copy > p { margin: 0 0 var(--space-3); }
+.number { font-family: var(--font-serif); font-style: italic; font-size: 15px; color: var(--ink-soft); }
+.title { margin: 0 0 var(--space-3); font-family: var(--font-serif); font-weight: 500; font-size: clamp(28px, 2.9vw, 40px); line-height: 1.1; color: var(--cobalt); text-wrap: balance; }
+.lead { font-size: 16px; line-height: 1.6; color: var(--ink); }
+.note { font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.side { min-width: 0; }
+.demo { box-sizing: border-box; min-height: 440px; padding: var(--space-6); border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.demo p { margin: 0 0 var(--space-2); }
+.control { display: block; min-height: 40px; margin: var(--space-2) 0 0 auto; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-soft); font: 500 13px var(--font-ui); cursor: pointer; }
+
+/* Pieces shared by the demos */
+.rows { margin: 0 0 var(--space-4); padding: 0; list-style: none; border-bottom: 1px solid var(--hairline); }
+.row { display: block; width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3); border: 0; border-left: 3px solid transparent; background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.row[aria-pressed='true'] { border-left-color: var(--cobalt); background: var(--select-tint); }
+.rowTitle { display: block; margin: 0; font-weight: 600; }
+.meta { display: block; font-size: 13px; color: var(--ink-soft); }
+.label { display: block; margin: var(--space-3) 0 var(--space-1); font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.chip { display: inline-block; max-width: 100%; margin: 0; padding: 6px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); font: 13px/1.4 var(--font-ui); color: var(--ink); text-align: left; }
+button.chip { min-height: 40px; cursor: pointer; transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out); }
+button.chip[data-on] { background: var(--highlight); }
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.input { box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--panel); font: 16px/1.4 var(--font-ui); color: var(--ink); resize: none; }
+.primary, .cta { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: var(--radius-pill); background: var(--cobalt); color: #fff; font: 500 15px var(--font-ui); text-decoration: none; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.primary:active, .cta:active, button.chip:active, .pin:active { scale: 0.97; }
+.ghost { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-soft); font: 500 14px var(--font-ui); cursor: pointer; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.detail { animation: arrive 260ms var(--ease-out); }
+@keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
+
+/* The map */
+.mapBox { position: relative; }
+.map { position: relative; aspect-ratio: 10 / 7; overflow: hidden; border: 1px solid var(--hairline); border-radius: 12px; background: var(--globe-water); }
+.land { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; fill: var(--panel); stroke: var(--globe-land); stroke-width: 1.2; transition: transform 700ms var(--ease-in-out); }
+/* Each layer is the size of the map, so moving it by a percentage moves its dot across the map */
+.layer { position: absolute; inset: 0; pointer-events: none; transition: transform 700ms var(--ease-in-out); }
+.arcDot { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--blue); animation: appear 200ms var(--ease-out) both; }
+@keyframes appear { from { opacity: 0; } }
+.you { position: absolute; left: -6px; top: -6px; width: 8px; height: 8px; border: 2px solid var(--blue); border-radius: 50%; background: var(--panel); }
+.pin { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; cursor: pointer; }
+.pin::after { content: ''; position: absolute; left: 13px; top: 13px; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: var(--cobalt); }
+.pin[aria-pressed='true']::after { box-shadow: 0 0 0 3px var(--highlight); }
+.pinLabel { position: absolute; left: 0; top: 10px; translate: -50% 0; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--cobalt-deep); text-shadow: 0 0 3px var(--panel), 0 0 3px var(--panel); }
+.profile { position: absolute; top: 8px; right: 8px; width: 46%; max-height: calc(100% - 16px); box-sizing: border-box; overflow: auto; padding: var(--space-3); border: 1px solid var(--hairline); border-radius: 12px; background: var(--panel); animation: arrive 260ms var(--ease-out); }
+.profile p { margin: 0 0 var(--space-1); }
+.profile .label { margin-top: var(--space-2); }
+.works { margin: 0; padding-left: 16px; font-size: 13px; }
+.attribution { margin: var(--space-1) 0 0 !important; font-size: 11px; color: var(--ink-soft); text-align: right; }
+
+/* The reader */
+.reader { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); margin-top: var(--space-3); animation: open 300ms var(--ease-out); }
+@keyframes open { from { opacity: 0; transform: scale(0.96); } }
+.sheet { padding: var(--space-4); border: 1px solid var(--hairline); border-radius: 8px; background: var(--panel); }
+.sheetTitle { font-family: var(--font-serif); font-weight: 500; font-size: 18px; line-height: 1.2; color: var(--ink); }
+.mark { display: inline; padding: 0; border: 0; background: linear-gradient(var(--highlight-soft), var(--highlight-soft)) no-repeat left / 0 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mark[aria-pressed='true'] { background-size: 100% 100%; }
+.summary { padding: var(--space-3); border-radius: 12px; background: var(--select-tint); animation: arrive 260ms var(--ease-out); }
+.summary .label { margin-top: 0; }
+.soon { margin-left: 4px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--highlight-soft); color: var(--cobalt-deep); }
+
+/* Email: the draft leaves and a note takes its place */
+.mail { position: relative; }
+.composer { transition: transform 500ms var(--ease-in-out), opacity 500ms var(--ease-in-out); }
+.composer > .primary { margin-top: var(--space-3); }
+.composer[data-gone] { opacity: 0; transform: translate(40%, -30%) scale(0.4) rotate(8deg); }
+.sent { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); text-align: center; animation: arrive 300ms var(--ease-out) 250ms both; }
+
+/* Profile paper: it lifts off, then a fresh copy settles back with its share link */
+.launchArea { margin-top: var(--space-3); }
+.reserve { min-height: 6em; }
+.sheet[data-fly] { animation: fly 900ms var(--ease-in-out); }
+@keyframes fly { 45% { opacity: 0; transform: translate(35%, -40%) scale(0.35) rotate(12deg); } 46% { opacity: 0; transform: scale(0.96); } }
+.shared { margin-top: var(--space-2) !important; color: var(--cobalt-deep); font-weight: 600; animation: arrive 300ms var(--ease-out) 600ms both; }
+
+/* The end of the page */
+.end { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: 96px 20px 32px; border-top: 1px solid var(--hairline); text-align: center; }
+
+@media (hover: hover) and (pointer: fine) {
+  .row:hover, button.chip:hover, .control:hover, .ghost:hover { background: var(--highlight-soft); }
+  .primary:hover, .cta:hover { background: var(--cobalt-deep); }
+}
+
+/* Tablet and phone: words above each demo */
+@media (max-width: 900px) {
+  .figure, .flip { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-height: 0; padding: 64px 20px; }
+  .flip > .copy { order: 0; }
+}
+@media (max-width: 560px) {
+  .figure, .flip { padding-inline: 16px; }
+  /* The whole sample page has to fit on a phone screen */
+  .stage { gap: var(--space-2); padding: 64px 16px 12px; }
+  .storyTitle { font-size: 24px; }
+  .caption { font-size: 13px; }
+  .pageTitle { font-size: 16px; line-height: 1.4; margin-bottom: var(--space-2); }
+  .pageText { font-size: 12px; line-height: 1.65; }
+  .credit { margin-top: var(--space-2); }
+  .demo { padding: var(--space-4); }
+  .reader { grid-template-columns: minmax(0, 1fr); }
+  .profile { position: static; width: auto; max-height: none; margin-top: var(--space-2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .land, .layer, .composer, .word > span, .word::after { transition: none; }
+  .detail, .arcDot, .profile, .reader, .summary, .sent, .sheet[data-fly], .shared { animation: none; }
+}

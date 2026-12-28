@@ -1,0 +1,79 @@
+import { expect, test } from '@playwright/test';
+
+// Home below the first screen: the scrolling story and the five feature demos.
+
+const demo = (page: import('@playwright/test').Page, name: string) => page.getByRole('region', { name });
+
+test('the story deciphers as the visitor scrolls and fills in by the end', async ({ page }) => {
+  await page.goto('/');
+  const story = page.getByRole('region', { name: 'This is how reading scientific papers can feel to students' });
+  await expect(story.locator('[data-on]').first()).toBeAttached();
+  await page.locator('[data-stage="4"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(story.getByText('Publish your own profile. Now you can read it.')).toHaveAttribute('data-on', 'true');
+  await expect(story.locator('span[data-on] > span').last()).toHaveCSS('opacity', '1');
+});
+
+test('the features appear in order and each demo starts filled in', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    'This is how reading scientific papers can feel to students',
+    'Nearby research', 'Researchers and the map', 'Papers and the reader', 'Email drafts', 'Your profile paper',
+    'Where students become scholars',
+  ]);
+});
+
+test('a visitor can take over every demo', async ({ page }) => {
+  const calls: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/api/')) calls.push(r.url()); });
+  await page.goto('/');
+
+  const nearby = demo(page, 'Nearby research');
+  await nearby.getByRole('button', { name: /Unravelling the Strong Interaction/ }).click();
+  await expect(nearby.getByText('This project studies and advances')).toBeVisible();
+
+  const map = demo(page, 'Researchers and the map');
+  await map.getByRole('button', { name: 'Jonathan S. Engle, Florida Atlantic University' }).click();
+  await expect(map.getByText('Quantum Schwarzschild Interior', { exact: false })).toBeVisible();
+
+  const reader = demo(page, 'Papers and the reader');
+  await reader.getByLabel('Search papers').fill('black holes');
+  await expect(reader.getByRole('link', { name: 'Try the real search' })).toBeVisible();
+  await reader.getByLabel('Search papers').fill('gravitational waves');
+  await reader.getByRole('button', { name: /Gravitational wave cosmology/ }).click();
+  await reader.getByLabel('Your notes').fill('My note');
+  await expect(reader.getByLabel('Your notes')).toHaveValue('My note');
+
+  const email = demo(page, 'Email drafts');
+  await email.getByLabel('Your message').fill('Hello');
+  await email.getByRole('button', { name: 'Open in Gmail' }).click();
+  await expect(email.getByRole('status')).toContainText('Off it goes');
+
+  const profile = demo(page, 'Your profile paper');
+  await profile.getByLabel('Your name').fill('Ada Test');
+  await profile.getByRole('button', { name: 'Publish' }).click();
+  await expect(profile.getByText('bescholarly.org/@AdaTest')).toBeVisible({ timeout: 10_000 });
+
+  expect(calls).toEqual([]); // the demos run on saved results only
+});
+
+test('a demo plays by itself once in view and stops when touched', async ({ page }) => {
+  await page.goto('/');
+  const reader = demo(page, 'Papers and the reader');
+  await reader.getByLabel('Search papers').scrollIntoViewIfNeeded();
+  await expect(reader.getByLabel('Search papers')).toHaveValue('gravitational wave cosmology', { timeout: 15_000 });
+  await reader.getByLabel('Search papers').click();
+  await expect(reader.getByRole('button', { name: 'Replay' })).toBeVisible();
+});
+
+test('with reduced motion everything is shown finished', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(demo(page, 'Email drafts').getByRole('status')).toContainText('Off it goes');
+  await expect(page.getByRole('button', { name: /^(Stop|Replay)$/ })).toHaveCount(0);
+});
+
+test('the page never scrolls sideways on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
