@@ -71,7 +71,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Cookie notice (a section of the Privacy Policy; no banner, since only sign-in cookies are set)
 
 ## Later
-- [x] Home scroll sections: story and five self-playing demos (Dec 28). His revisions (Dec 28): continuous faded background, frosted nav on scroll, two-column story with research-habit captions (wording awaits his OK), map colors, no pretend share link. Open: "guides to writing" emails (not built)
+- [x] Home scroll sections: story and five self-playing demos (Dec 28). His revisions (Dec 28): continuous faded background, frosted nav on scroll, two-column story with research-habit captions (wording awaits his OK), map colors, no pretend share link. Reviewed with the pr-review skill (Dec 28): reduced-motion, phone and short-screen fixes. Open: "guides to writing" emails (not built)
 - [ ] Paywalled-paper sources (discuss first)
 
 ## Before launch (reminder from Jeremías)
