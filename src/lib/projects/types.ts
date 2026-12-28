@@ -25,8 +25,12 @@ export type NearbyPreprint = {
 // A paper the grant produced. `workId` is set when it can open inside Scholarly; `url` is the publisher otherwise.
 export type ProjectPublication = { title: string; year: number | null; venue: string | null; workId: string | null; url: string | null; free: boolean };
 
-// Someone on a project. `researcherId` is set only when we are confident which OpenAlex author they are.
-export type ProjectPerson = { name: string; lead: boolean; researcherId: string | null };
+// A profile that might be a person on a grant: same name, same university
+export type ProfileMatch = { id: string; name: string; field: string; works: number };
+
+// Someone on a project. `researcherId` is set only when we are confident which OpenAlex author they are;
+// otherwise `matches` holds the profiles the student can choose from (possibly none).
+export type ProjectPerson = { name: string; lead: boolean; researcherId: string | null; matches: ProfileMatch[] };
 
 // Everything the project page shows
 export type ProjectDetail = {

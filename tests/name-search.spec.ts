@@ -10,7 +10,7 @@ const projects = Array.from({ length: 10 }, (_, i) => ({ id: `nsf-${i + 1}`, sou
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/projects', (route) => route.fulfill({ json: { location: PREFS.location, projects, radiusMiles: 120, closeCount: 2, missing: [] } }));
   await page.route('**/api/projects/*/publications', (route) => route.fulfill({ json: { publications: [{ title: 'Gene paper', year: 2026, venue: 'Cell', workId: 'W7', url: null, free: true }, { title: 'Closed paper', year: 2025, venue: null, workId: null, url: 'https://doi.org/10.1/x', free: false }] } }));
-  await page.route('**/api/projects/*', (route) => route.fulfill({ json: { id: 'nsf-1', source: 'NSF', title: 'Grant 1', summary: ['We study genes.'], institution: 'Test University', city: 'Palo Alto', state: 'CA', latitude: 37.4, longitude: -122.1, startYear: 2025, ends: 'May 2027', active: true, url: 'https://www.nsf.gov/awardsearch/showAward?AWD_ID=1', people: [{ name: 'Far Away', lead: true, researcherId: 'A99' }, { name: 'Bo Diaz', lead: false, researcherId: null }] } }));
+  await page.route('**/api/projects/*', (route) => route.fulfill({ json: { id: 'nsf-1', source: 'NSF', title: 'Grant 1', summary: ['We study genes.'], institution: 'Test University', city: 'Palo Alto', state: 'CA', latitude: 37.4, longitude: -122.1, startYear: 2025, ends: 'May 2027', active: true, url: 'https://www.nsf.gov/awardsearch/showAward?AWD_ID=1', people: [{ name: 'Far Away', lead: true, researcherId: 'A99', matches: [] }, { name: 'Bo Diaz', lead: false, researcherId: null, matches: [] }, { name: 'Wei Wang', lead: false, researcherId: null, matches: [{ id: 'A99', name: 'Wei Wang', field: 'Genetics', works: 41 }, { id: 'A98', name: 'Wei W. Wang', field: '', works: 1 }] }] } }));
   await page.addInitScript((prefs) => localStorage.setItem('scholarly.preferences.v1', JSON.stringify(prefs)), PREFS);
   await page.route('**/api/recommendations', (route) => route.fulfill({ json: { recommendations: nearby } }));
   await page.route('**/api/papers/**', (route) => route.fulfill({ json: { results: [] } }));
@@ -66,6 +66,17 @@ test('a project opens with its summary, and its people open their profiles', asy
   await page.getByRole('link', { name: /Bo Diaz/ }).click();
   await expect(page.getByRole('combobox', { name: 'Search researchers by name' })).toHaveValue('Bo Diaz');
   await expect(page.getByRole('option', { name: /Elsewhere/ })).toBeVisible();
+});
+
+test('an unsure person lists the possible profiles for the student to choose', async ({ page }) => {
+  await page.goto('/projects/nsf-1');
+  const row = page.getByRole('button', { name: /Wei Wang/ });
+  await expect(row).toContainText('2 matches');
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+  await row.click();
+  await expect(page.getByRole('link', { name: /Genetics · 41 papers/ })).toHaveAttribute('href', '/researchers?person=A99&name=Wei+Wang');
+  await expect(page.getByRole('link', { name: /Field not listed · 1 paper/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'None of these? Search by name' })).toHaveAttribute('href', '/researchers?name=Wei+Wang');
 });
 
 test('outside the US the Dashboard lists researchers instead', async ({ page }) => {

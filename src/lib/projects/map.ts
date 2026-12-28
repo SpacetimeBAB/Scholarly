@@ -1,5 +1,5 @@
 // Pure helpers that turn raw NSF and NIH grant records into one shape (no network here, so unit specs can test them).
-import type { NearbyPreprint, ProjectPublication, ProjectSource } from './types';
+import type { NearbyPreprint, ProfileMatch, ProjectPublication, ProjectSource } from './types';
 
 export type NsfAward = {
   id?: string; title?: string; abstractText?: string; pdPIName?: string; coPDPI?: string[];
@@ -137,18 +137,36 @@ export function matchInstitution<T extends { name: string }>(name: string, index
   return best;
 }
 
-// Which OpenAlex author a grant's person is: same last name, and the same first name. No clear answer means none.
-export function matchAuthor(name: string, authors: Array<{ id?: string; display_name?: string; works_count?: number }>): string | null {
+export type AuthorHit = {
+  id?: string; display_name?: string; works_count?: number;
+  last_known_institutions?: Array<{ id?: string }> | null;
+  topics?: Array<{ subfield?: { display_name?: string } }>;
+};
+
+const MOST_MATCHES = 5;
+const TINY = 0.1; // a record with under a tenth of the biggest one's papers is taken for a stray duplicate
+
+// Decides which OpenAlex profile a grant's person is. Sure only when one record with their name (ignoring
+// tiny duplicates) is at the university and still works there; if not, returns the choices for the student.
+// `more` says the search had results we did not see, so we can't be sure.
+export function matchAuthor(name: string, institutionId: string, authors: AuthorHit[], more = false): { researcherId: string | null; matches: ProfileMatch[] } {
   const parts = (value: string) => { const words = fold(value).split(' '); return { first: words[0], last: words[words.length - 1], middle: words.length > 2 ? words[1][0] : '' }; };
   const wanted = parts(name);
+  const short = (id?: string) => id?.split('/').pop() ?? '';
   const same = authors.filter((author) => {
     const found = parts(author.display_name ?? '');
     // Two different middle initials are two different people.
-    return found.last === wanted.last && found.first === wanted.first && (!found.middle || !wanted.middle || found.middle === wanted.middle);
-  });
-  // Split records of one person: the one with the most papers is the real profile.
-  const picked = same.sort((a, b) => (b.works_count ?? 0) - (a.works_count ?? 0))[0];
-  return picked?.id?.split('/').pop() ?? null;
+    return short(author.id) && found.last === wanted.last && found.first === wanted.first && (!found.middle || !wanted.middle || found.middle === wanted.middle);
+  }).sort((a, b) => (b.works_count ?? 0) - (a.works_count ?? 0));
+  const here = (author: AuthorHit) => (author.last_known_institutions ?? []).some((i) => short(i.id) === institutionId);
+  const real = same.filter((author) => (author.works_count ?? 0) >= (same[0].works_count ?? 0) * TINY);
+  if (!more && real.length === 1 && here(real[0])) return { researcherId: short(real[0].id), matches: [] };
+  return {
+    researcherId: null,
+    matches: same.filter(here).slice(0, MOST_MATCHES).map((author) => ({
+      id: short(author.id), name: author.display_name!, field: author.topics?.[0]?.subfield?.display_name ?? '', works: author.works_count ?? 0,
+    })),
+  };
 }
 
 export type PreprintWork = {

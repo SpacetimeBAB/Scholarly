@@ -2,21 +2,25 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireApiAccess } from '../../../../lib/api/guard';
 import { getInstitutionIndex } from '../../../../lib/recommendations/institution-index';
 import { fetchOpenAlex } from '../../../../lib/openalex/client';
-import { matchAuthor, matchInstitution } from '../../../../lib/projects/map';
+import { matchAuthor, matchInstitution, type AuthorHit } from '../../../../lib/projects/map';
 import { grantPoint } from '../../../../lib/projects/nearby';
 import { grantById } from '../../../../lib/projects/sources';
 import type { ProjectDetail } from '../../../../lib/projects/types';
 
 export const maxDuration = 30;
 const MOST_LOOKED_UP = 8; // people matched to a researcher profile per project
+const NO_MATCH = { researcherId: null, matches: [] };
 
-// Looks up which researcher profile belongs to a person on a grant; null when it is not clear
-async function findResearcher(name: string, institutionId: string): Promise<string | null> {
+const SEARCHED = 50; // records read per name; common names have many
+
+// Looks up which researcher profile belongs to a person on a grant, or the profiles they might be
+async function findResearcher(name: string, institutionId: string): Promise<ReturnType<typeof matchAuthor>> {
   try {
-    const response = await fetchOpenAlex('authors', 'authors', { search: name, filter: `affiliations.institution.id:${institutionId}`, 'per-page': '10', select: 'id,display_name,works_count' }, { next: { revalidate: 86400 } });
-    return matchAuthor(name, (await response.json() as { results?: Parameters<typeof matchAuthor>[1] }).results ?? []);
+    const response = await fetchOpenAlex('authors', 'authors', { search: name, filter: `affiliations.institution.id:${institutionId}`, 'per-page': String(SEARCHED), select: 'id,display_name,works_count,last_known_institutions,topics' }, { next: { revalidate: 86400 } });
+    const reply = await response.json() as { meta?: { count?: number }; results?: AuthorHit[] };
+    return matchAuthor(name, institutionId, reply.results ?? [], (reply.meta?.count ?? 0) > SEARCHED);
   } catch {
-    return null; // the page still links to the name search
+    return NO_MATCH; // the page still links to the name search
   }
 }
 
@@ -37,7 +41,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   const university = matchInstitution(grant.institution, await getInstitutionIndex());
   const people = await Promise.all(grant.people.map(async (person, i) => ({
     ...person,
-    researcherId: university && i < MOST_LOOKED_UP ? await findResearcher(person.name, university.id) : null,
+    ...(university && i < MOST_LOOKED_UP ? await findResearcher(person.name, university.id) : NO_MATCH),
   })));
   const point = grantPoint(grant);
   const start = new Date(grant.startDate);
