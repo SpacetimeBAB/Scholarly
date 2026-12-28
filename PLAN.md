@@ -24,6 +24,8 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Name search on Researchers: top row, suggestions with affiliation and paper count, opens anyone's profile worldwide (`/api/researchers/suggest`); covered by `tests/name-search.spec.ts`
 - [x] Worldwide researcher search (PR 11) reviewed for speed: works pages are fetched together, and researchers with accented or non-Latin names are no longer merged. Same initial alone no longer merges two different first names.
 - [x] Email composer: To and Subject boxes, "Open in Gmail" (Dec 27)
+- [x] Composer redesign (Dec 28): large two-column window with a writing guide, public address filled in when known, suggested subject, profile paper link or PDF line
+  - [ ] Try the address lookup and the profile link on a preview with real data
 - [x] Send from inside Scholarly via Gmail: built, switched off (`NEXT_PUBLIC_GMAIL_SEND`)
   - [ ] Try it with a real account, record Google's demo, get `gmail.send` approved, then switch on
 - [ ] Researchers follow-ups: AI talking points (after a provider), photos/websites

@@ -1,3 +1,5 @@
+import { addAboveSignOff, blanksIn, lastName, outline, promisesPdf, suggestSubject, withPaper } from '../src/features/researchers/compose';
+import { emailFromNsf, emailFromPapers, universityDomain } from '../src/lib/researchers/email';
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, arcPoints, circleRing, gmailComposeUrl, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { isEmailAddress, rawMessage } from '../src/features/researchers/gmailSend';
@@ -177,4 +179,42 @@ test('someone on the removal list is not suggested by name', () => {
   expect(found.map((a) => a.id)).toEqual(['A2']);
   expect(isRemoved('https://openalex.org/a1', new Set(['A1']))).toBe(true);
   expect(isRemoved(null, new Set(['A1']))).toBe(false);
+});
+
+test('an email is only taken when it is theirs and at their university', () => {
+  expect(universityDomain('https://www.cs.ufl.edu/')).toBe('ufl.edu');
+  expect(universityDomain('https://www.ox.ac.uk')).toBe('ox.ac.uk');
+  expect(universityDomain(null)).toBeNull();
+  const work = (line: string) => [{ publication_year: 2025, authorships: [{ author: { id: 'https://openalex.org/A1' }, raw_affiliation_strings: [line] }] }];
+  const from = (line: string) => emailFromPapers(work(line), 'A1', 'Ada M. Ray', 'ufl.edu')?.email ?? null;
+  expect(from('Physics, UF. Electronic address: aray@phys.ufl.edu.')).toBe('aray@phys.ufl.edu');
+  expect(from('Physics, UF. aray@old.edu')).toBeNull(); // an old employer
+  expect(from('Physics, UF. office@ufl.edu')).toBeNull(); // not a person
+  expect(from('Physics, UF. aray@notufl.edu')).toBeNull();
+  expect(emailFromPapers(work('aray@ufl.edu'), 'A2', 'Ada Ray', 'ufl.edu')).toBeNull(); // another author's line
+});
+
+test('an NSF address needs the full name and the university domain, and only one of them', () => {
+  const award = (piEmail: string, piFirstName = 'Ada') => ({ piFirstName, piLastName: 'Ray', piEmail, startDate: '09/01/2024' });
+  expect(emailFromNsf([award('ada.ray@ufl.edu')], 'Ada Ray', 'ufl.edu')).toEqual({ email: 'ada.ray@ufl.edu', source: 'nsf', year: 2024 });
+  expect(emailFromNsf([award('ada.ray@mit.edu')], 'Ada Ray', 'ufl.edu')).toBeNull();
+  expect(emailFromNsf([award('al.ray@ufl.edu', 'Al')], 'Ada Ray', 'ufl.edu')).toBeNull();
+  expect(emailFromNsf([award('ada.ray@ufl.edu'), award('ray2@ufl.edu')], 'Ada Ray', 'ufl.edu')).toBeNull();
+  expect(emailFromNsf([{ coPDPI: ['Ada Ray ada@ufl.edu'] }], 'Ada Ray', 'ufl.edu')?.email).toBe('ada@ufl.edu');
+});
+
+test('the outline, suggested subject, blanks and profile sentence', () => {
+  const paper = { id: 'W1', title: 'Bending light', year: 2025, venue: null, citedBy: 0 };
+  const other = { ...paper, id: 'W2', title: 'Slow light', year: 2024 };
+  const draft = outline('Ada Ray Jr.', [paper]);
+  expect(draft.startsWith('Good morning Dr. Ray,')).toBe(true);
+  expect(lastName('Ada Ray, PhD')).toBe('Ray');
+  expect(suggestSubject(undefined)).toBe('High school student: a question about your research');
+  expect(blanksIn(draft).length).toBeGreaterThan(5);
+  expect(blanksIn('As shown in [1] and [2].')).toEqual([]);
+  expect(withPaper(draft, other, [paper, other])).toContain('“Slow light” (2024)');
+  expect(withPaper(draft, other, [paper, other])).not.toContain('Bending light');
+  expect(addAboveSignOff(draft, 'My profile.')).toContain('My profile.\n\nThank you for your time,');
+  expect(addAboveSignOff('Hello', 'My profile.')).toBe('Hello\n\nMy profile.');
+  expect(promisesPdf('I’ve attached my Scholarly profile as a PDF, so you can see.')).toBe(true);
 });
