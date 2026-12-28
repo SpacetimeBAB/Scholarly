@@ -35,8 +35,8 @@ export default function ReaderDemo({ number }: { number: number }) {
   return (
     <Figure number={number} id="reader-demo" title="Papers and the reader" box={box} demo={demo}
       onReplay={() => { setQuery(null); setOpened(null); setMarked(null); setNote(null); }}
-      lead="Read real research in one place. Search free preprints, highlight what matters and take notes."
-      note="Asking questions and AI summaries arrive after launch."
+      lead="Read real research in one place. Search free preprints, highlight what matters, ask questions and take notes."
+      note="Highlight a sentence to see it in plain words."
     >
       <label className={styles.label} htmlFor="demo-search">Search papers</label>
       <input id="demo-search" name="demo-search" className={styles.input} value={search} autoComplete="off"
@@ -62,7 +62,7 @@ export default function ReaderDemo({ number }: { number: number }) {
           <div className={styles.margin}>
             {(demo.tick >= SUMMARY_AT || !demo.auto) && highlight && (
               <div className={styles.summary}>
-                <p className={styles.label}>Summary <span className={styles.soon}>Coming soon</span></p>
+                <p className={styles.label}>Summary</p>
                 <p>{SUMMARY}</p>
               </div>
             )}
