@@ -89,11 +89,12 @@ export default function Decipher({ sample = SAMPLE }: { sample?: Sample }) {
       <div className={styles.stage}>
         {heading}
         <div className={styles.split}>
-          {/* What is happening: the progress bars, then captions that share one spot and cross-fade */}
+          {/* What is happening: the progress bars, then captions that share one spot and cross-fade.
+              Screen readers get all of them, without having to scroll for each one. */}
           <div className={styles.telling}>
             <ol className={styles.progress} aria-hidden="true">{STEPS.map((step, i) => <li key={step} data-on={i <= stage || undefined} />)}</ol>
             <div className={styles.captions}>
-              {STEPS.map((step, i) => <p key={step} className={styles.caption} data-on={i === stage || undefined} aria-hidden={i !== stage}>{step}</p>)}
+              {STEPS.map((step, i) => <p key={step} className={styles.caption} data-on={i === stage || undefined}>{step}</p>)}
             </div>
           </div>
           <Page sample={sample} stage={stage} />

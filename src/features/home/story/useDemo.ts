@@ -20,11 +20,13 @@ export function useDemo(total: number) {
 
   // Plays only while on screen: 40% of the demo showing, or (for one taller than a phone) 40% of the screen filled by it
   useEffect(() => {
+    const box = ref.current;
+    if (!box) return; // nothing to show (everyone in it asked to be removed)
     const watcher = new IntersectionObserver(
       ([entry]) => setSeen(entry.intersectionRatio >= 0.4 || entry.intersectionRect.height >= 0.4 * (entry.rootBounds?.height ?? Infinity)),
       { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
     );
-    watcher.observe(ref.current!);
+    watcher.observe(box);
     return () => watcher.disconnect();
   }, []);
 
@@ -40,7 +42,9 @@ export function useDemo(total: number) {
     tick: reduced && auto ? total : tick,
     auto,
     playing,
-    takeOver: () => setAuto(false),
+    running: auto && tick < total, // still has something left to play, on screen or not
+    // Hands the demo over exactly as it looks now (with reduced motion that is finished, not tick 0)
+    takeOver: () => { if (reduced) setTick(total); setAuto(false); },
     replay: () => { setTick(0); setAuto(true); },
     reduced,
   };

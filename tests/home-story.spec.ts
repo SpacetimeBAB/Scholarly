@@ -86,6 +86,24 @@ test('with reduced motion everything is shown finished', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^(Stop|Replay)$/ })).toHaveCount(0);
 });
 
+test('with reduced motion, touching a finished demo leaves it filled in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const email = demo(page, 'Email drafts');
+  await email.getByRole('button', { name: 'Back to the draft' }).click();
+  await expect(email.getByRole('textbox', { name: 'Your message' })).toHaveValue(/Good morning Dr\. Fornal/);
+  await expect(email.getByRole('button', { name: 'Open in Gmail' })).toBeFocused();
+});
+
+test('the whole story fits on a short screen', async ({ page }) => {
+  for (const [width, height] of [[320, 568], [844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    const stage = page.locator('section[aria-labelledby="story-title"] > div').first();
+    expect(await stage.evaluate((el) => el.scrollHeight - el.clientHeight), `${width}x${height}`).toBeLessThanOrEqual(1);
+  }
+});
+
 test('the page never scrolls sideways on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/');

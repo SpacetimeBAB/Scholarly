@@ -17,17 +17,20 @@ export type SavedResearcher = {
   lng: number;
   fields: string[];
   papers: { title: string; year: number }[];
+  emailLine: string; // what the email demo says about their paper
 };
 
 const RESEARCHERS: SavedResearcher[] = [
   {
     id: 'A5055050778', also: ['A5022771348'], name: 'Bartosz Fornal', university: 'Barry University', short: 'Barry', lat: 25.878865, lng: -80.196136,
     fields: ['Gravitational waves', 'Particle physics'],
+    emailLine: 'I read your 2024 paper on probing the neutrino seesaw scale with gravitational waves. I had not known that waves in space could say anything about neutrinos.',
     papers: [{ title: 'Probing the neutrino seesaw scale with gravitational waves', year: 2024 }, { title: 'Shedding light on dark sectors with gravitational waves', year: 2024 }],
   },
   {
     id: 'A5087456687', name: 'Wolfgang Tichy', university: 'Florida Atlantic University', short: 'FAU', lat: 26.372536, lng: -80.102293,
     fields: ['Gravitational waves', 'Numerical relativity'],
+    emailLine: 'I read your 2025 paper, “Gravitational scattering of two neutron stars”.',
     papers: [{ title: 'Gravitational scattering of two neutron stars', year: 2025 }, { title: 'Eccentricity reduction of binary neutron star initial data with the entropy based flux limiting scheme', year: 2025 }],
   },
 ];

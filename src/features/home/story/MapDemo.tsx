@@ -61,7 +61,7 @@ export default function MapDemo({ number }: { number: number }) {
         <span className={styles.layer} style={place(you)}><i className={styles.you} /><span className={styles.pinLabel}>You · {YOU.name}</span></span>
         {researchers.map((r) => (
           <span key={r.id} className={styles.layer} style={place(point(r))}>
-            <button type="button" className={styles.pin} aria-pressed={r.id === chosen.id} aria-label={`${r.name}, ${r.university}`} onClick={() => setPicked(r)} />
+            <button type="button" className={styles.pin} aria-pressed={r.id === chosen.id} aria-label={`${r.name}, ${r.university}`} onClick={() => setPicked(r)} onFocus={() => setPicked(r)} />
             <span className={styles.pinLabel} aria-hidden="true">{r.short}</span>
           </span>
         ))}

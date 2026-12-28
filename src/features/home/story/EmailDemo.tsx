@@ -2,7 +2,7 @@
 
 // Figure 4 demo: a small version of the email composer. An email is written on an empty page while the guide beside
 // it says what goes where, the profile paper is attached, and it flies off. Nothing is ever sent, and no address is kept.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Figure from './Figure';
 import { researchers } from './saved';
 import { typed, useDemo } from './useDemo';
@@ -27,7 +27,7 @@ const GUIDE = [
 const PARAGRAPHS = [
   `Good morning Dr. ${LAST_NAME},`,
   'My name is Your Name, and I am a junior at a Miami high school. I build small optics projects and can work in Python.',
-  'I read your 2024 paper on probing the neutrino seesaw scale with gravitational waves. I had not known that waves in space could say anything about neutrinos.',
+  who?.emailLine ?? '', // about their own paper, so it follows whoever is shown
   'Which signal would you look for first, and with which detector?',
   'I have been practicing how to pull weak signals out of noisy data, and I would like to try that on something real.',
   'Would you have 20 minutes to talk? I am free weekday afternoons. If this is not a fit, is there someone you would suggest?',
@@ -59,6 +59,7 @@ const SEND_AT = ATTACH_AT + 35;
 
 export default function EmailDemo({ number }: { number: number }) {
   const [box, demo] = useDemo(SEND_AT + 20);
+  const send = useRef<HTMLButtonElement>(null);
   const [subject, setSubject] = useState<string | null>(null);
   const [body, setBody] = useState<string | null>(null); // the visitor's own text, once they type
   const [attached, setAttached] = useState<boolean | null>(null);
@@ -89,9 +90,11 @@ export default function EmailDemo({ number }: { number: number }) {
             <p className={styles.field}><span className={styles.label}>To</span> {who.name} <span className={styles.meta}>Their public address fills in here. It isn’t shown on this page.</span></p>
             <label className={styles.label} htmlFor="demo-subject">Subject</label>
             <textarea id="demo-subject" name="demo-subject" className={styles.input} rows={2} autoComplete="off" value={subject ?? typed(SUBJECT, demo.tick, SUBJECT_AT)} onChange={(e) => setSubject(e.target.value)} />
-            {/* An empty page; a hidden copy of the letter keeps its height steady while it is written */}
+            {/* An empty page; hidden copies of the letter and of what is typed keep its height steady,
+                so nothing below moves when the visitor takes over midway */}
             <div className={styles.write}>
-              <div aria-hidden="true">{demo.auto ? above(LETTER, PROFILE_LINE) : text}{'\u200b'}</div>
+              <div aria-hidden="true">{above(LETTER, PROFILE_LINE)}</div>
+              <div aria-hidden="true">{text}{'\u200b'}</div>
               <label htmlFor="demo-body" className="sr-only">Your message</label>
               <textarea id="demo-body" name="demo-body" autoComplete="off" value={text} placeholder="Write it in your own words…" onChange={(e) => setBody(e.target.value)} />
             </div>
@@ -127,14 +130,19 @@ export default function EmailDemo({ number }: { number: number }) {
           </aside>
           <div className={styles.foot}>
             <p className={styles.meta}>Tell a parent or teacher before you write. Bring one of them to any first call or meeting.</p>
-            <button type="button" className={styles.primary} onClick={() => setSent(true)}>Open in Gmail</button>
+            <button ref={send} type="button" className={styles.primary} onClick={() => setSent(true)}>Open in Gmail</button>
           </div>
         </div>
         {gone && (
           <div className={styles.sent} role="status">
-            <p className={styles.rowTitle}>Off it goes</p>
-            <p className={styles.meta}>In Scholarly your draft opens in Gmail, and you press Send there.</p>
-            <button type="button" className={styles.ghost} onClick={() => setSent(false)}>Back to the draft</button>
+            {/* Stays in view however tall the draft behind it is */}
+            <div>
+              <p className={styles.rowTitle}>Off it goes</p>
+              <p className={styles.meta}>In Scholarly your draft opens in Gmail, and you press Send there.</p>
+              {/* Keyboard focus follows the visitor here and back, instead of being lost with the draft */}
+              <button type="button" className={styles.ghost} autoFocus={sent === true}
+                onClick={() => { setSent(false); requestAnimationFrame(() => send.current?.focus({ preventScroll: true })); }}>Back to the draft</button>
+            </div>
           </div>
         )}
       </div>

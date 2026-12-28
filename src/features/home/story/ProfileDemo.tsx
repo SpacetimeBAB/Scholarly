@@ -1,11 +1,14 @@
 'use client';
 
 // Figure 5 demo: a profile paper writes itself and is published. The visitor can put in their own name.
+import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
-import PaperLaunch from '../../../ui/earth/PaperLaunch';
 import Figure from './Figure';
 import { typed, useDemo } from './useDemo';
 import styles from './Story.module.css';
+
+// The fly-away with the Earth: fetched only when someone presses Publish, to keep Home light
+const PaperLaunch = dynamic(() => import('../../../ui/earth/PaperLaunch'), { ssr: false });
 
 const ABSTRACT = 'I want to understand how gravitational waves show the way the universe is growing. So far I have built a small interferometer and worked through an introduction to the field.';
 const SKILLS = ['Python', 'Data analysis', 'Optics'];
