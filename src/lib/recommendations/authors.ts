@@ -1,4 +1,5 @@
 // Name search: turns OpenAlex author records into search suggestions and into the card a profile opens from.
+import { isRemoved, REMOVED_RESEARCHERS } from '../removed';
 import type { IndexedInstitution } from './institution-index'; // type only: the index itself is server-only
 
 const openAlexId = (value: string) => value.split('/').filter(Boolean).pop() ?? value;
@@ -10,13 +11,13 @@ const MATCHES_SHOWN = 6;
 type Suggested = { id?: string; display_name?: string | null; hint?: string | null; works_count?: number | null; cited_by_count?: number | null };
 
 // The people to suggest for a typed name. Most cited first, so stray one-paper records sink under the real profile.
-export function toAuthorMatches(results: Suggested[]): AuthorMatch[] {
+export function toAuthorMatches(results: Suggested[], removed = REMOVED_RESEARCHERS): AuthorMatch[] {
   return [...results]
     .sort((a, b) => (b.cited_by_count ?? 0) - (a.cited_by_count ?? 0))
     .flatMap((entry) => {
       const id = openAlexId(entry.id ?? '');
       const name = (entry.display_name ?? '').trim();
-      return /^A\d+$/.test(id) && name ? [{ id, name, affiliation: entry.hint?.trim() ?? '', works: entry.works_count ?? 0 }] : [];
+      return /^A\d+$/.test(id) && name && !isRemoved(id, removed) ? [{ id, name, affiliation: entry.hint?.trim() ?? '', works: entry.works_count ?? 0 }] : [];
     })
     .slice(0, MATCHES_SHOWN);
 }

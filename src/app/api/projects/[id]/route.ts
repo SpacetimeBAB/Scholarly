@@ -3,6 +3,7 @@ import { requireApiAccess } from '../../../../lib/api/guard';
 import { getInstitutionIndex } from '../../../../lib/recommendations/institution-index';
 import { fetchOpenAlex } from '../../../../lib/openalex/client';
 import { matchAuthor, matchInstitution, type AuthorHit } from '../../../../lib/projects/map';
+import { isRemoved } from '../../../../lib/removed';
 import { grantPoint } from '../../../../lib/projects/nearby';
 import { grantById } from '../../../../lib/projects/sources';
 import type { ProjectDetail } from '../../../../lib/projects/types';
@@ -18,7 +19,10 @@ async function findResearcher(name: string, institutionId: string): Promise<Retu
   try {
     const response = await fetchOpenAlex('authors', 'authors', { search: name, filter: `affiliations.institution.id:${institutionId}`, 'per-page': String(SEARCHED), select: 'id,display_name,works_count,last_known_institutions,topics' }, { next: { revalidate: 86400 } });
     const reply = await response.json() as { meta?: { count?: number }; results?: AuthorHit[] };
-    return matchAuthor(name, institutionId, reply.results ?? [], (reply.meta?.count ?? 0) > SEARCHED);
+    const found = matchAuthor(name, institutionId, reply.results ?? [], (reply.meta?.count ?? 0) > SEARCHED);
+    // No profile link, sure or possible, for someone who asked not to be shown
+    if (isRemoved(found.researcherId)) return NO_MATCH;
+    return { ...found, matches: found.matches.filter((match) => !isRemoved(match.id)) };
   } catch {
     return NO_MATCH; // the page still links to the name search
   }

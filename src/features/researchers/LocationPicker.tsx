@@ -29,7 +29,7 @@ export default function LocationPicker({ busy, onPick }: { busy: boolean; onPick
     if (query.trim().length < 2) return;
     setSearching(true); setError(null);
     try {
-      const response = await fetch(`/api/places?q=${encodeURIComponent(query.trim())}`);
+      const response = await fetch('/api/places', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: query.trim() }) });
       const data = await response.json() as { results?: Place[]; error?: string };
       if (!response.ok) throw new Error(data.error ?? 'Could not search places.');
       setPlaces(data.results ?? []);

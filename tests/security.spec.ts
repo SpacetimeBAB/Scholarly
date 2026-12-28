@@ -27,7 +27,7 @@ test('research read endpoints work logged out (local-only mode) but still valida
   const request = await playwright.request.newContext({ storageState: { cookies: [], origins: [] } });
   const tooShort = await request.get('/api/papers?search=a');
   expect(tooShort.status()).toBe(400);
-  const badPlace = await request.get('/api/places?q=a');
+  const badPlace = await request.post('/api/places', { data: { q: 'a' } });
   expect(badPlace.status()).toBe(400);
   await request.dispose();
 });
@@ -57,6 +57,6 @@ test('papers and saved-researchers validate pagination inputs', async ({ request
 test('rapid invalid requests are rate limited before the 25th request', async ({ request }) => {
   const responses = await Promise.all(Array.from({ length: 25 }, () => request.post('/api/recommendations', { data: { consent: false } })));
   expect(responses.some((response) => response.status() === 429)).toBe(true);
-  const places = await Promise.all(Array.from({ length: 25 }, () => request.get('/api/places?q=x')));
+  const places = await Promise.all(Array.from({ length: 25 }, () => request.post('/api/places', { data: { q: 'x' } })));
   expect(places.some((response) => response.status() === 429)).toBe(true);
 });

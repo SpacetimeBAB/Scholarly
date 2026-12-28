@@ -103,3 +103,9 @@ test('one visitor can only try so many link names, and others are not affected',
     Date.now = realNow;
   }
 });
+
+test('social handles and street addresses are caught, ordinary writing is not', () => {
+  const caught = (abstract: string) => hasContactDetails({ ...filled(), abstract }, []);
+  for (const text of ['find me @ada.ray', 'instagram.com/ada', 'snap: adaray', 'my discord username ada_r', 'IG: ada.ray', 'my snap is adaray', 'I live at 42 Maple Street', '7 N Oak Ave, apt 2']) expect(caught(text), text).toBe(true);
+  for (const text of ['We study snap-through buckling', 'In 2024 Third Place at the fair', 'In 2023 Professor Dr. Ray helped', 'I measured 3 samples per road test', 'see github.com/ada/optics', 'linkedin.com/in/ada-ray', 'https://www.linkedin.com/in/adaray', 'power law x: 2.5', 'I tested 3 Hard Drive models', 'a 1 TB Solid State Drive', 'we mapped 40 Tennis Court surfaces', 'light @500nm', 'precision @100']) expect(caught(text), text).toBe(false);
+});

@@ -8,6 +8,7 @@ import { resolveRequestLocation } from '../../../lib/recommendations/request-loc
 import { debugEnabled, fetchOpenAlex, openAlexFailureResponse, OpenAlexError, type OpenAlexFailureKind } from '../../../lib/openalex/client';
 import { isAllowedOrigin, requireApiAccess, requireApiUser } from '../../../lib/api/guard';
 import { checkRateLimit } from '../../../lib/rate-limit';
+import { isRemoved, REMOVED_RESEARCHERS } from '../../../lib/removed';
 import { settleBatches } from '../../../lib/recommendations/batches';
 import { createRequestTiming } from '../../../lib/api/timing';
 
@@ -240,6 +241,7 @@ async function deriveRecommendations(
   let missingAuthorRecord = 0;
   const affiliationCutoffYear = currentYear - MATCH_SCORE_CONFIG.affiliationMaxAgeYears;
   for (const [authorId, input] of authorInputs) {
+    if (input.authorIds.some((id) => isRemoved(id))) continue; // asked not to be shown
     const metrics = input.authorIds.map((id) => authorMetrics.get(openAlexId(id))).find(Boolean);
     if (authorBatchSucceeded && !metrics) {
       missingAuthorRecord += 1;
@@ -337,7 +339,7 @@ function getDerivedRecommendations(
   currentYear: number,
   interestProfile: { presetSlug: string | null; customInterest: string | null; resolvedTopicIds?: string[] },
 ): Promise<DerivedRecommendations> {
-  const cacheKey = `${MATCH_SCORE_CONFIG.algorithmVersion}|${query}|${selectedInstitutions.map((institution) => institution.id).join(',')}|${currentYear}|${interestProfile.presetSlug ?? ''}|${interestProfile.customInterest ?? ''}|${interestProfile.resolvedTopicIds?.join(',') ?? ''}`;
+  const cacheKey = `${MATCH_SCORE_CONFIG.algorithmVersion}|${query}|${selectedInstitutions.map((institution) => institution.id).join(',')}|${currentYear}|${interestProfile.presetSlug ?? ''}|${interestProfile.customInterest ?? ''}|${interestProfile.resolvedTopicIds?.join(',') ?? ''}|${[...REMOVED_RESEARCHERS].join(',')}`;
   const existing = inFlight.get(cacheKey);
   if (existing) return existing;
   const cached = unstable_cache(

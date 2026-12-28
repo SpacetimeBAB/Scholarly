@@ -74,3 +74,8 @@ export function distanceInKilometers(first: { latitude: number; longitude: numbe
 
   return earthRadius * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
 }
+
+// Rounds a device position to a coarse area in the browser, so exact coordinates are never sent to our server
+export function coarseSource<T extends object>(source: T): T | { geohash: string } {
+  return 'latitude' in source && 'longitude' in source ? { geohash: encodeGeohash(Number(source.latitude), Number(source.longitude)) } : source;
+}
