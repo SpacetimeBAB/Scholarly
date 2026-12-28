@@ -13,6 +13,10 @@ export const signUpDone = (user: { user_metadata?: Record<string, unknown> } | n
 /** Deleting an account asks for a fresh sign-in after this long, so an open computer isn't enough. */
 export const RECENT_SIGN_IN_MS = 10 * 60_000;
 
+/** Whether this session itself signed in recently, from the `amr` list in its token. The account's last sign-in could be on another device. */
+export const signedInRecently = (amr: unknown, now = Date.now()) => Array.isArray(amr) && amr.some((entry: { method?: unknown; timestamp?: unknown }) =>
+  entry?.method !== 'token_refresh' && typeof entry?.timestamp === 'number' && now - entry.timestamp * 1000 < RECENT_SIGN_IN_MS);
+
 /** The 24-hour block on this browser: when it started, and the account that was being removed, if there was one. */
 export function ageBlock(cookies: string): { since: number; account: string } | null {
   const value = cookies.split('; ').find((part) => part.startsWith(`${AGE_COOKIE}=`))?.slice(AGE_COOKIE.length + 1);

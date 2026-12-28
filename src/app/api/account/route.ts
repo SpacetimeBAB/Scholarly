@@ -1,7 +1,7 @@
 // Deletes the signed-in student's account and everything saved to it.
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
-import { RECENT_SIGN_IN_MS, signUpDone } from '../../../features/account/age';
+import { signedInRecently, signUpDone } from '../../../features/account/age';
 import { isAllowedOrigin, requireApiUser } from '../../../lib/api/guard';
 
 // Every table holding a student's rows, and the column that names the student. A new table of that kind belongs here.
@@ -21,7 +21,7 @@ const failed = (status: number) => NextResponse.json({ error: 'Your account coul
 
 export async function DELETE(request: Request) {
   if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  const { user, response } = await requireApiUser('account', 5);
+  const { supabase, user, response } = await requireApiUser('account', 5);
   if (!user || response) return response;
 
   // Only the service key can remove a sign-in. It never leaves the server.
@@ -33,14 +33,14 @@ export async function DELETE(request: Request) {
   }
   const admin = createClient(url, key, { auth: { persistSession: false } });
 
-  // A finished account needs a fresh sign-in (both times are the server's). One that hasn't passed the age
-  // question yet is being removed for being under 13, so it goes at once.
+  // A finished account needs a fresh sign-in on this device. One that hasn't passed the age question yet
+  // is being removed for being under 13, so it goes at once.
   const { data: found, error: unread } = await admin.auth.admin.getUserById(user.id);
   if (unread) {
     console.error(`Account not deleted: ${unread.message}`);
     return failed(500);
   }
-  if (signUpDone(found.user) && !(Date.now() - Date.parse(found.user.last_sign_in_at ?? '') < RECENT_SIGN_IN_MS)) {
+  if (signUpDone(found.user) && !signedInRecently((await supabase.auth.getClaims()).data?.claims.amr)) {
     return NextResponse.json({ error: 'Sign in again to delete your account.', reauth: true }, { status: 403 });
   }
 
