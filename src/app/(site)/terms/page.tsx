@@ -62,6 +62,7 @@ const SECTIONS: Section[] = [
         <li>Don’t send spam, mass messages or anything harassing, hateful, sexual, threatening or illegal.</li>
         <li>Don’t post other people’s private information, or pictures and writing you don’t have the right to use.</li>
         <li>Don’t use a name, link or paper to impersonate or embarrass anyone.</li>
+        <li>Use a researcher’s email address only to write to them yourself about research. Don’t collect addresses, pass them on or add them to mailing lists.</li>
         <li>Don’t scrape the site, get around its limits, attack it or try to reach other people’s accounts.</li>
       </ul>
     ),

@@ -32,7 +32,7 @@ const SECTIONS: Section[] = [
     title: 'What we collect',
     body: (
       <>
-        <p>You can browse researchers and papers, and write an email draft, without an account. Filling in a researcher’s address, and copying or sending a draft from Scholarly, need one. While you’re signed out, your choices and work are kept in your browser, but your searches still reach our servers and some of the services listed below.</p>
+        <p>You can browse researchers and papers, and write an email draft, without an account. You need an account to have a researcher’s address filled in, or to copy or send the draft. While you’re signed out, your choices and work are kept in your browser, but your searches still reach our servers and some of the services listed below.</p>
         <h3>Your account</h3>
         <ul>
           <li>Your email address and a password. The password is stored scrambled, so we can’t read it.</li>
