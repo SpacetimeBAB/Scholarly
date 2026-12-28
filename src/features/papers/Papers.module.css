@@ -12,6 +12,7 @@ a.linkButton { display: inline-flex; align-items: center; } /* the report link, 
 .linkButton:disabled { color: var(--ink-soft); text-decoration: none; cursor: default; }
 .heading { font-family: var(--font-serif); font-weight: 500; font-size: 20px; color: var(--cobalt); margin: 0 0 16px; text-wrap: balance; }
 .muted, .meta { font-size: 13px; color: var(--ink-soft); }
+.aiNotice { margin-top: 12px; font-size: 13px; color: var(--ink-soft); }
 .error { font-size: 14px; color: var(--error); }
 .label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px; }
 

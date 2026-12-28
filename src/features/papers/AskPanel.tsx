@@ -3,7 +3,7 @@
 // AskPanel: asks the AI about a highlighted passage, or to summarize the paper. Until AI is switched on it says so.
 // AI needs an account that passed the age and Terms steps; anyone can still highlight and take notes.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ANSWER_MAX, PASSAGE_MAX, QUESTION_MAX, questionWords, type PaperSource, type Turn } from '../../lib/ai/paperPrompt';
 import { AI_NOTICE, needsSupport, SUPPORT_MESSAGE, type Reply } from '../../lib/ai/safety';
 import type { Paper } from '../../lib/papers/mapper';
@@ -36,6 +36,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
   const [error, setError] = useState<string | null>(null);
   const [noted, setNoted] = useState('');
   const [keyDraft, setKeyDraft] = useState('');
+  const latestHelp = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState<number | null>(null); // the answer whose report was copied
   const spent = !ownKey && left === 0; // a student's own key has no daily allowance here
   const [noteProblem, setNoteProblem] = useState('');
@@ -57,6 +58,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
   const showSupport = (words: string) => {
     setTurns((list) => [...list, { label: words, asked: words, answer: SUPPORT_MESSAGE, chat: false, ai: false }]);
     setQuestion('');
+    window.setTimeout(() => latestHelp.current?.scrollIntoView({ block: 'nearest' }), 0);
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -85,6 +87,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
     const answered = result.kind === 'answer'; // otherwise it's the help or off-topic message, which isn't part of the conversation
     setTurns((list) => [...list, { label: asked.question || `What does “${passage}” mean?`, asked: questionWords(asked.question, asked.passage), answer: result.reply, sig: result.sig, chat: answered, ai: answered, note: answered ? fromWhat(result.source) : undefined }]);
     setQuestion('');
+    if (result.kind === 'support') window.setTimeout(() => latestHelp.current?.scrollIntoView({ block: 'nearest' }), 0);
     if (!answered) return;
     // A short highlighted term that has now been explained can show up on the homepage
     if (passage && isTerm(passage)) updatePreferences((p) => (p.terms.some((t) => t.toLowerCase() === passage.toLowerCase()) ? p : { ...p, terms: [...p.terms, passage] }));
@@ -138,7 +141,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
           </div>
         </div>
       )}
-      {aiReady && <p className={styles.muted}>{AI_NOTICE}</p>}
+      {aiReady && <p className={styles.aiNotice}>{AI_NOTICE}</p>}
       {canAsk && (
         <form className={styles.askForm} onSubmit={(e) => {
           e.preventDefault();
@@ -159,7 +162,7 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
       <div aria-live="polite">
         {busy && <p className={styles.muted}>Thinking…</p>}
         {turns.map((turn, i) => (
-          <div key={i} className={styles.turn}>
+          <div key={i} className={styles.turn} ref={turn.answer === SUPPORT_MESSAGE ? latestHelp : undefined}>
             <p className={styles.label}>{turn.label}</p>
             {turn.ai && <p className={styles.muted}>AI answer</p>}
             <p>{turn.answer}</p>
