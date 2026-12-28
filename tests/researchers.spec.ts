@@ -101,6 +101,16 @@ test('tileWarning ignores a lost tile but reports a map that cannot load', () =>
   expect(tileWarning(true, 3, 0)).toBe(false); // tiles are back
 });
 
+// Universities are pinned at their campuses, not their city's center
+test('university pins sit on campus', async () => {
+  const { default: institutions } = await import('../data/openalex-institutions.json', { with: { type: 'json' } });
+  const at = (name: string) => institutions.find((institution) => institution.name === name)!;
+  expect(at('Florida International University').lat).toBeCloseTo(25.757, 2);
+  expect(at('Florida International University').lng).toBeCloseTo(-80.374, 2);
+  expect(at('Barry University').lat).toBeCloseTo(25.879, 2);
+  expect(at('Columbia University').lat).toBeCloseTo(40.808, 2);
+});
+
 test('several topics are OR-ed inside one OpenAlex filter', () => {
   expect(topicFilterForInterest({ resolvedTopicIds: ['T1', 'T2'] })).toBe('primary_topic.id:T1|T2');
   expect(topicFilterForInterest({ presetSlug: 'ai-ml' })).toBe('primary_topic.field.id:17');
@@ -140,14 +150,4 @@ test('name search puts the most cited first and picks the university they have b
   expect(card.institution).toEqual({ id: 'I2', name: 'Two', lat: 2, lng: 3 });
   expect(card.affiliationLastSeenYear).toBe(2025);
   expect(toAuthorCard({}, []).institution).toBeNull();
-});
-
-// Universities are pinned at their campuses, not their city's center
-test('university pins sit on campus', async () => {
-  const { default: institutions } = await import('../data/openalex-institutions.json', { with: { type: 'json' } });
-  const at = (name: string) => institutions.find((institution) => institution.name === name)!;
-  expect(at('Florida International University').lat).toBeCloseTo(25.757, 2);
-  expect(at('Florida International University').lng).toBeCloseTo(-80.374, 2);
-  expect(at('Barry University').lat).toBeCloseTo(25.879, 2);
-  expect(at('Columbia University').lat).toBeCloseTo(40.808, 2);
 });
