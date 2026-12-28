@@ -1,4 +1,5 @@
 // Pure helpers that turn raw NSF and NIH grant records into one shape (no network here, so unit specs can test them).
+import { isRemoved, REMOVED_RESEARCHERS } from '../removed';
 import type { NearbyPreprint, ProfileMatch, ProjectPublication, ProjectSource } from './types';
 
 export type NsfAward = {
@@ -159,14 +160,14 @@ export function matchAuthor(name: string, institutionIds: string[], authors: Aut
 
 export type PreprintWork = {
   id?: string; display_name?: string | null; publication_date?: string | null; cited_by_count?: number;
-  authorships?: Array<{ author?: { display_name?: string | null }; institutions?: Array<{ id?: string }> }>;
+  authorships?: Array<{ author?: { id?: string; display_name?: string | null }; institutions?: Array<{ id?: string }> }>;
 };
 
 // Reviews and commentary are not open research someone could join.
 const NOT_NEW_WORK = /\b(review|survey|overview|comment on|reply to|perspectives?|lecture notes|primer|tutorial|preface|in memory)\b/i;
 
 // Chooses which preprints to show: ones naming the area in the title first, then the most cited, then the newest.
-export function pickPreprints(works: PreprintWork[], area: string, nearby: Map<string, { name: string; distanceKm: number }>, most: number): NearbyPreprint[] {
+export function pickPreprints(works: PreprintWork[], area: string, nearby: Map<string, { name: string; distanceKm: number }>, most: number, removed = REMOVED_RESEARCHERS): NearbyPreprint[] {
   const titles = new Set<string>();
   const rank = (work: PreprintWork) => relevance({ title: work.display_name ?? '', abstract: '' }, area);
   return [...works]
@@ -179,7 +180,7 @@ export function pickPreprints(works: PreprintWork[], area: string, nearby: Map<s
       for (const authorship of work.authorships ?? []) {
         const place = (authorship.institutions ?? []).map((i) => nearby.get(i.id?.split('/').pop() ?? '')).find(Boolean);
         const author = authorship.author?.display_name?.trim();
-        if (!place || !author) continue;
+        if (!place || !author || isRemoved(authorship.author?.id, removed)) continue;
         titles.add(title.toLowerCase());
         const date = new Date(work.publication_date ?? '');
         return [{ id, title, author, others: (work.authorships?.length ?? 1) > 1, institution: place.name, distanceKm: place.distanceKm,

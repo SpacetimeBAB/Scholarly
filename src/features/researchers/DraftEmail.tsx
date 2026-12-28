@@ -92,6 +92,8 @@ export default function DraftEmail({ open, researcherId, name, publications, onC
         {tooLong && <p role="status" className={styles.muted}>This draft is too long to open in Gmail. Use Copy draft instead.</p>}
         {notice && <p role="status" className={styles.muted}>{notice}</p>}
         {deleted && <p role="status" className={styles.muted}>Draft deleted. <button type="button" className={styles.linkButton} onClick={() => change(deleted)}>Undo</button></p>}
+        {/* Safety advice, right where a student is about to make contact */}
+        <p className={styles.muted}>Tell a parent or teacher before you write. Bring one of them to any first call or meeting.</p>
         {canSend && <SendGmail email={{ to, subject, body: text }} onSent={() => recordProgress('email', researcherId)} />}
         <div className={`${styles.row} ${styles.actions}`}>
           {/* Opens Gmail in a new tab; a disabled button until there is a message that fits */}
