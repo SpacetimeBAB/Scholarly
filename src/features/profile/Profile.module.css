@@ -117,6 +117,11 @@
 /* Occasional actions sit quietly under the paper */
 .extras { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 .extras button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--ink-soft); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* "Delete account", set apart under everything else */
+.leave { margin: 24px 0 0; text-align: center; }
+.leave button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--error); font-family: var(--font-ui); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.dialog .error { color: var(--error); font-size: 13px; }
+.confirm { display: block; margin-top: 12px; font-size: 14px; }
 
 /* A band of page colour behind the floating nav, so scrolled text never runs through it */
 .navShade { position: fixed; inset: 0 0 auto; z-index: 40; height: 84px; background: linear-gradient(var(--page) 74px, transparent); pointer-events: none; }
@@ -137,7 +142,7 @@
 @media print {
   @page { margin: 0; }
   .page { padding: 0; min-height: 0; }
-  .editor, .extras, .navShade, .madeWith { display: none; }
+  .editor, .extras, .leave, .navShade, .madeWith { display: none; }
   .printOnly { display: block; }
   .printSheet td { padding: 0 0.75in; }
   .printSpace { height: 0.6in; }
