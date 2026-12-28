@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import LegalLinks from '../../../features/legal/LegalLinks';
 import styles from './about.module.css';
 
 export const metadata = { title: 'About · Scholarly' };
@@ -37,6 +38,8 @@ export default function AboutPage() {
         <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">GeoNames</a>{' '}
         (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>).
       </p>
+      {/* Privacy and Terms links */}
+      <LegalLinks />
     </main>
   );
 }

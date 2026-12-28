@@ -42,6 +42,8 @@
 .sent, .note { margin: 0; color: var(--ink-soft); }
 .sent { font-size: 15px; overflow-wrap: anywhere; }
 .note { margin-top: calc(-1 * var(--space-2)); font-size: 12px; }
+.agree { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.agree a { color: var(--blue); text-underline-offset: 2px; }
 
 .primary, .google { min-height: 44px; border-radius: var(--radius-pill); font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color 150ms var(--ease-out), transform 160ms var(--ease-out); }
 .primary { border: 0; background: var(--cobalt); color: var(--panel); }

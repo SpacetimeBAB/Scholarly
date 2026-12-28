@@ -56,9 +56,9 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Gmail send scope check; Turnstile; Google OAuth branding
 
 ## Phase 3: Legal
-- [ ] Terms of Service
-- [ ] Privacy Policy (must cover the free-text note, location geohash, local storage, minors)
-- [ ] Cookie notice
+- [ ] Terms of Service (drafted at /terms; waits on Fermin Branger's approval and an effective date)
+- [ ] Privacy Policy (drafted at /privacy; same approval; covers the note, location geohash, local storage, minors)
+- [x] Cookie notice (a section of the Privacy Policy; no banner, since only sign-in cookies are set)
 
 ## Later
 - [ ] Home scroll sections (his wireframe pending)
@@ -66,3 +66,20 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 ## Before launch (reminder from Jeremías)
 - [ ] Look into a web lookup for researcher photos and personal websites (profiles show initials + ORCID/OpenAlex link until then; photos need usage rights)
+- [ ] At go-live, fill in the effective date (`effective` in `src/features/legal/facts.ts` covers both pages), after Fermin Branger approves them
+
+### For Fermin Branger and a Florida lawyer
+- [ ] Fermin reads and agrees to both pages as the only named operator
+- [ ] Fermin (an adult) owns the accounts: domain, Vercel, Supabase, MapTiler, Resend, Google Cloud, Cloudflare, mailbox. Read each service's age and contract rules
+- [ ] Ask about an LLC and insurance (liability is personal today, and a minor may be able to cancel the Terms)
+- [ ] Check the Vercel plan allows this use (the free plan is for personal, non-commercial use)
+- [ ] Register a DMCA agent with the U.S. Copyright Office and set a repeat-infringer rule (the site already shows paper copies and student pictures)
+- [ ] Europe and UK (launch is not U.S.-only): whether an EU and a UK representative are needed; transfer safeguards with each provider (the Privacy Policy does not name them yet); consent age (up to 16 in some countries, and a ticked box is weak proof of a parent's consent); UK Children's Code and Online Safety Act; telling European researchers that they are listed
+- [ ] Check state laws on minors before adding feeds, likes, messaging or notifications (public social platform plans)
+
+### Written procedures
+- [ ] Safety and abuse reports: they reach Jeremías first. Agree when and how Fermin is told the same day, and what goes to police, the NCMEC CyberTipline or a child abuse hotline
+- [ ] A child under 13 is found: remove the account and its data
+- [ ] Data breach: who is told and by when (Florida law has a 30-day limit)
+- [ ] Copyright and "this is wrong about me" requests: who answers, how fast, and a list of researchers who asked to be removed
+- [ ] Privacy requests (copy, correct, delete): how to check who is asking; reply within one month
