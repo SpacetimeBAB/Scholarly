@@ -20,14 +20,21 @@ export function universityDomain(homepage: string | null | undefined): string | 
 const atUniversity = (email: string, domain: string) => email.endsWith(`@${domain}`) || (email.includes('@') && email.endsWith(`.${domain}`));
 const clean = (email: string) => email.trim().toLowerCase().replace(/\.+$/, '');
 
-// Whether the part before the @ is this person's: their surname, or first initial plus the start of it.
+// Whether the part before the @ is this person's. A shared surname is not enough: whatever else is in it has to
+// match their own first name or initials, so "bob.ray@" is never taken for Ada Ray.
 function looksLikeTheirs(email: string, name: string): boolean {
   const parts = words(name);
   const first = parts[0];
   const last = parts.at(-1);
   if (!first || !last) return false;
   const local = email.split('@')[0].replace(/[^a-z]/g, '');
-  return (last.length >= 3 && local.includes(last)) || (last.length >= 4 && local.startsWith(first[0] + last.slice(0, 4))) || local === first + last;
+  // A shortened username: first initial plus the start of the surname ("ksmitherm" for Kim Smithermann)
+  if (last.length >= 4 && local.length >= 5 && local.startsWith(first[0] + last.slice(0, 4)) && (first[0] + last).startsWith(local)) return true;
+  if (local === first + last) return true;
+  if (last.length < 3 || !local.includes(last)) return false;
+  const rest = local.replace(last, '');
+  const initials = parts.slice(0, -1).map((p) => p[0]);
+  return rest === '' || rest.startsWith(first) || (rest.length <= 3 && rest[0] === first[0]) || (rest.length <= 2 && [...rest].every((c) => initials.includes(c)));
 }
 
 export type AuthorshipWork = { publication_year?: number; authorships?: Array<{ author?: { id?: string | null } | null; raw_affiliation_strings?: string[] | null }> };

@@ -192,6 +192,9 @@ test('an email is only taken when it is theirs and at their university', () => {
   expect(from('Physics, UF. office@ufl.edu')).toBeNull(); // not a person
   expect(from('Physics, UF. aray@notufl.edu')).toBeNull();
   expect(emailFromPapers(work('aray@ufl.edu'), 'A2', 'Ada Ray', 'ufl.edu')).toBeNull(); // another author's line
+  expect(from('Physics, UF. Corresponding author: bob.ray@ufl.edu')).toBeNull(); // a namesake or co-author
+  expect(from('Physics, UF. bray@ufl.edu')).toBeNull();
+  for (const theirs of ['ada.ray', 'ray.ada', 'mray', 'ray', 'ada.ray2']) expect(from(`UF. ${theirs}@ufl.edu`)).toBe(`${theirs}@ufl.edu`);
 });
 
 test('an NSF address needs the full name and the university domain, and only one of them', () => {

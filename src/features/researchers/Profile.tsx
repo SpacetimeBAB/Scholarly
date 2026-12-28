@@ -111,7 +111,7 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
             : <ul className={styles.paperList}>{recent.map((p) => <Paper key={p.id} p={p} lit={lit.includes(p.id)} />)}</ul>)}
         </section>
       </div>
-      {drafting && <DraftEmail open researcherId={researcher.id} name={researcher.name} publications={detail ? [...detail.recentPublications, ...detail.topPublications] : []} topic={content.currentResearch[0]} onClose={() => setDrafting(false)} />}
+      {drafting && <DraftEmail key={researcher.id} open researcherId={researcher.id} name={researcher.name} publications={detail ? [...detail.recentPublications, ...detail.topPublications] : []} topic={content.currentResearch[0]} onClose={() => setDrafting(false)} />}
     </article>
   );
 }

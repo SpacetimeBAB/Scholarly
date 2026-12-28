@@ -540,3 +540,18 @@ test('adding the link when sharing is off opens the share window, and Escape ret
   await expect(page.getByRole('textbox', { name: 'Your message' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Your message' })).not.toHaveValue(/Scholarly profile/);
 });
+
+test('typing while the share link loads is kept', async ({ page }) => {
+  await signedIn(page, new Map<string, Row>([['research', researchRow()]]));
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route((url) => url.pathname === '/api/profile/share', async (route) => { await held; await route.fulfill({ json: { token: 'abc', name: null } }); });
+  await openDraft(page);
+  const dialog = page.getByRole('dialog');
+  const message = dialog.getByRole('textbox', { name: 'Your message' });
+  await dialog.getByRole('button', { name: 'Attach my profile paper' }).click();
+  await dialog.getByRole('button', { name: /Add a link to it/ }).click();
+  await message.fill('Typed while waiting.');
+  answer();
+  await expect(message).toHaveValue(/^Typed while waiting\.\n\n.*\/p\/abc$/);
+});

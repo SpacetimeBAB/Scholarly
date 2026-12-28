@@ -21,6 +21,12 @@ export default function AttachProfile({ onLine }: { onLine: (line: string) => vo
   const [note, setNote] = useState<{ text: string; profileLink?: boolean }>({ text: '' });
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  // The link arrives after a request, so it is written into the draft as it is then (not as it was at the click),
+  // and not at all if the composer has been closed in the meantime.
+  const write = useRef(onLine);
+  useEffect(() => { write.current = onLine; });
+  const open = useRef(true);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const ready = profile.published !== null && profile.published.signature === signature(profile, figures);
 
   // The menu closes on a press elsewhere
@@ -34,9 +40,10 @@ export default function AttachProfile({ onLine }: { onLine: (line: string) => vo
   // Writes the link line if sharing is already on; otherwise returns what stands in the way.
   const insertLink = async (): Promise<'added' | 'off' | 'signedOut' | 'error'> => {
     const state = await shareRequest('GET');
+    if (!open.current) return 'error';
     if (state.status !== 'ready') return state.status === 'signedOut' ? 'signedOut' : 'error';
     if (!state.token) return 'off';
-    onLine(linkLine(`${window.location.origin}/${state.name ? `@${state.name.handle}` : `p/${state.token}`}`));
+    write.current(linkLine(`${window.location.origin}/${state.name ? `@${state.name.handle}` : `p/${state.token}`}`));
     setNote({ text: 'Your link is in the email above your sign-off. Reword it as you like.' });
     return 'added';
   };

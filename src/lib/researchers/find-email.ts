@@ -10,7 +10,8 @@ const NSF_TIMEOUT = 8000;
 
 export async function findEmail(id: string): Promise<FoundEmail | null> {
   if (isRemoved(id)) return null; // asked not to be shown: no address either
-  const author = await (await fetchOpenAlex('work-detail', `authors/${id}`, {}, { cache: 'no-store' })).json() as AuthorRecord & { display_name?: string };
+  const author = await (await fetchOpenAlex('work-detail', `authors/${id}`, {}, { cache: 'no-store' })).json() as AuthorRecord & { id?: string; display_name?: string };
+  if (isRemoved(author.id)) return null; // OpenAlex can answer an old id with the merged record
   const name = author.display_name?.trim();
   const institution = toAuthorCard(author, await getInstitutionIndex()).institution;
   if (!name || !institution || !/^I\d+$/.test(institution.id)) return null;
