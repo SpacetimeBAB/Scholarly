@@ -48,9 +48,14 @@ test('a visitor can take over every demo', async ({ page }) => {
 
   const email = demo(page, 'Email drafts');
   await email.getByRole('button', { name: /Make a small ask/ }).click();
-  await expect(email.getByRole('textbox', { name: 'days and times' })).toBeFocused();
-  await email.getByRole('textbox', { name: 'your name' }).fill('Ada');
-  await expect(email.getByText('Thank you for your time,')).toContainText('Ada');
+  await expect(email.getByText('an easy way to say no', { exact: false })).toBeVisible();
+  await email.getByRole('button', { name: 'Example' }).click();
+  await expect(email.getByText('Good afternoon Dr. Okafor,')).toBeVisible();
+  const message = email.getByRole('textbox', { name: 'Your message' });
+  await message.fill('My own words');
+  await email.getByRole('button', { name: 'Attach my profile paper' }).click();
+  await expect(message).toHaveValue(/My own words[\s\S]*Scholarly profile/);
+  await expect(email).not.toContainText(/\[your name\]/);
   await expect(email).not.toContainText('@fau.edu');
   await expect(email).not.toContainText('@barry.edu');
   await email.getByRole('button', { name: 'Open in Gmail' }).click();

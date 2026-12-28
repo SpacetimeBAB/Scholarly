@@ -73,12 +73,16 @@ button.chip[data-on] { background: var(--highlight); }
 /* The map */
 .mapBox { position: relative; }
 .map { position: relative; aspect-ratio: 10 / 7; overflow: hidden; border: 1px solid var(--hairline); border-radius: 12px; background: var(--map-water); }
-.land { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; fill: var(--map-land); stroke: var(--map-coast); stroke-width: 1; transition: transform 700ms var(--ease-in-out); }
-.land path { vector-effect: non-scaling-stroke; }
+.land { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; fill: var(--map-land); stroke: var(--map-coast); transition: transform 700ms var(--ease-in-out); }
+/* Line widths shrink as the map zooms in, so they look the same at any size */
+.coast { transition: stroke-width 700ms var(--ease-in-out); }
+/* The arc: a solid cobalt line that draws once the map has settled, as on the Researchers map */
+.land .arc { fill: none; stroke: var(--cobalt); stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: draw 700ms var(--ease-out) 700ms both; transition: stroke-width 700ms var(--ease-in-out); }
+@keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } }
+.ring { position: absolute; left: -17px; top: -17px; width: 30px; height: 30px; border: 2px solid var(--cobalt); border-radius: 50%; opacity: 0; animation: ring 600ms var(--ease-out) 1400ms; }
+@keyframes ring { from { opacity: 1; transform: scale(0.5); } to { opacity: 0; transform: scale(1.2); } }
 /* Each layer is the size of the map, so moving it by a percentage moves its dot across the map */
 .layer { position: absolute; inset: 0; pointer-events: none; transition: transform 700ms var(--ease-in-out); }
-.arcDot { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--blue); animation: appear 200ms var(--ease-out) both; }
-@keyframes appear { from { opacity: 0; } }
 .you { position: absolute; left: -6px; top: -6px; width: 8px; height: 8px; border: 2px solid var(--blue); border-radius: 50%; background: var(--panel); }
 .pin { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; cursor: pointer; }
 .pin::after { content: ''; position: absolute; left: 13px; top: 13px; width: 10px; height: 10px; border: 2px solid var(--panel); border-radius: 50%; background: var(--cobalt); }
@@ -110,14 +114,18 @@ button.chip[data-on] { background: var(--highlight); }
 /* The email's page, the guide beside it, and the buttons under both */
 .field .label { display: inline; margin-right: var(--space-2); }
 .field .meta { margin-top: var(--space-1); }
-.body { margin-top: var(--space-4); font-size: 16px; line-height: 1.9; }
-.demo .body p { margin-bottom: var(--space-3); }
-.blank { box-sizing: content-box; max-width: calc(100% - 12px); padding: 0 6px; border: 0; border-radius: 4px; background: var(--highlight-soft); font: inherit; line-height: 1.5; color: var(--ink); text-overflow: ellipsis; }
-.added { animation: arrive 260ms var(--ease-out); }
+/* The message: the textarea lies over a hidden copy of the text, which gives it its height */
+.write { display: grid; margin: var(--space-4) 0 var(--space-3); font: 16px/1.7 var(--font-ui); }
+.write > div, .write > textarea { grid-area: 1 / 1; min-height: 14em; margin: 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.write > div { visibility: hidden; }
+.write > textarea { width: 100%; height: 100%; border: 0; overflow: hidden; resize: none; background: transparent; font: inherit; color: var(--ink); }
+.example { font-size: 13px; }
 .guide { border-left: 1px solid var(--hairline); padding-left: var(--space-4); }
 .steps { margin: 0; padding: 0; list-style: none; }
 .steps li { border-bottom: 1px solid var(--hairline); }
 .guide .row { font-size: 13px; font-weight: 600; }
+.guide .row[aria-expanded='true'] { border-left-color: var(--cobalt); background: var(--select-tint); }
+.guide .row .meta { font-weight: 400; }
 .guide .chip[aria-pressed='true'], .sheet .chip[aria-pressed='true'] { background: var(--highlight); }
 .foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .demo .foot p { margin: 0; }
@@ -172,5 +180,5 @@ button.chip[data-on] { background: var(--highlight); }
 
 @media (prefers-reduced-motion: reduce) {
   .land, .layer, .composer, .cue, .word > span, .word::after { transition: none; }
-  .added, .detail, .arcDot, .profile, .reader, .summary, .sent, .sheet[data-fly], .cue span { animation: none; }
+  .detail, .coast, .land .arc, .ring, .profile, .reader, .summary, .sent, .sheet[data-fly], .cue span { animation: none; }
 }

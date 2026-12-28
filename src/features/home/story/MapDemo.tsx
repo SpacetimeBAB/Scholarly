@@ -2,6 +2,7 @@
 
 // Figure 2 demo: a drawn map of South Florida. An arc runs to a researcher's university, the map zooms in, their profile appears.
 import { useState } from 'react';
+import { arcPoints } from '../../researchers/helpers';
 import { LAND, MAP } from './coast';
 import Figure from './Figure';
 import { YOU, researchers, type SavedResearcher } from './saved';
@@ -9,10 +10,9 @@ import { useDemo } from './useDemo';
 import styles from './Story.module.css';
 
 const HOLD = 90; // ticks spent on each researcher
-const ZOOM_AT = 22; // the arc finishes first, then the map moves in
-const PROFILE_AT = 32;
+const ZOOM_AT = 27; // the map settles and the arc draws first, then the map moves in
+const PROFILE_AT = 40;
 const SCALE = 3;
-const DOTS = 28;
 
 // Where a place falls on the map, in percent
 const point = (p: { lat: number; lng: number }) => ({
@@ -20,16 +20,10 @@ const point = (p: { lat: number; lng: number }) => ({
   y: ((MAP.north - p.lat) / (MAP.north - MAP.south)) * 100,
 });
 
-// Dots along a curve from the student to the university
-function arc(to: { x: number; y: number }) {
-  const from = point(YOU);
-  const bend = { x: (from.x + to.x) / 2 + (to.y - from.y) * 0.35, y: (from.y + to.y) / 2 - (to.x - from.x) * 0.35 };
-  return Array.from({ length: DOTS }, (_, i) => {
-    const t = (i + 1) / (DOTS + 1);
-    const mix = (a: number, b: number, c: number) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t ** 2 * c;
-    return { x: mix(from.x, bend.x, to.x), y: mix(from.y, bend.y, to.y) };
-  });
-}
+// The same curve the real map draws from your area to the university, in the drawing's own units
+const arcPath = (to: SavedResearcher) => `M${arcPoints([YOU.lng, YOU.lat], [to.lng, to.lat])
+  .map(([lng, lat]) => { const p = point({ lat, lng }); return `${((p.x * MAP.width) / 100).toFixed(1)} ${((p.y * MAP.height) / 100).toFixed(1)}`; })
+  .join('L')}`;
 
 export default function MapDemo({ number }: { number: number }) {
   const [box, demo] = useDemo(HOLD * researchers.length);
@@ -47,6 +41,7 @@ export default function MapDemo({ number }: { number: number }) {
   const scale = zoomed ? SCALE : 1;
   const hold = (centre: number, at: number) => Math.min(0, Math.max(100 - 100 * scale, centre - at * scale));
   const shift = { x: hold(32, target.x), y: hold(50, target.y) };
+  const drawing = picked !== null || demo.tick > 0; // the arc waits until the demo is on screen
   const place = (p: { x: number; y: number }) => ({ transform: `translate(${p.x * scale + shift.x}%, ${p.y * scale + shift.y}%)` });
 
   return (
@@ -57,14 +52,12 @@ export default function MapDemo({ number }: { number: number }) {
       <div className={styles.map}>
         <svg className={styles.land} viewBox={`0 0 ${MAP.width} ${MAP.height}`} role="img" aria-label="Map of South Florida"
           style={{ transform: `translate(${shift.x}%, ${shift.y}%) scale(${scale})` }}>
-          <path d={LAND} />
+          <path className={styles.coast} d={LAND} style={{ strokeWidth: 1.6 / scale }} />
+          {/* The arc is part of the drawing, so it always moves with the coast. A new one draws for each researcher. */}
+          {drawing && <path key={chosen.id} className={styles.arc} d={arcPath(chosen)} pathLength={1} style={{ strokeWidth: 5 / scale }} />}
         </svg>
-        {/* The arc: a fresh set of dots for each researcher, appearing one after another */}
-        {arc(target).map((dot, i) => (
-          <span key={`${chosen.id}-${i}`} className={styles.layer} style={place(dot)} aria-hidden="true">
-            <i className={styles.arcDot} style={{ animationDelay: `${i * 28}ms` }} />
-          </span>
-        ))}
+        {/* A ring where the arc lands */}
+        <span className={styles.layer} style={place(target)} aria-hidden="true">{drawing && <i key={chosen.id} className={styles.ring} />}</span>
         <span className={styles.layer} style={place(you)}><i className={styles.you} /><span className={styles.pinLabel}>You · {YOU.name}</span></span>
         {researchers.map((r) => (
           <span key={r.id} className={styles.layer} style={place(point(r))}>

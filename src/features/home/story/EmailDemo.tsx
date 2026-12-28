@@ -1,8 +1,8 @@
 'use client';
 
-// Figure 4 demo: a small version of the email composer. The outline's blanks fill themselves in beside the
-// writing guide, the profile paper is attached, and the email flies off. Nothing is ever sent, and no address is kept.
-import { useRef, useState } from 'react';
+// Figure 4 demo: a small version of the email composer. An email is written on an empty page while the guide beside
+// it says what goes where, the profile paper is attached, and it flies off. Nothing is ever sent, and no address is kept.
+import { useState } from 'react';
 import Figure from './Figure';
 import { researchers } from './saved';
 import { typed, useDemo } from './useDemo';
@@ -13,62 +13,73 @@ const LAST_NAME = who?.name.split(' ').pop() ?? '';
 const SUBJECT = 'High school student: a question about your work on gravitational waves';
 const PROFILE_LINE = 'I’ve put together a Scholarly profile, where you can see what I’ve worked on so far: bescholarly.org/@yourname';
 
-// The composer's six steps (the same as in the app)
+// The composer's six steps and their tips (the same as in the app)
 const GUIDE = [
-  'Greet them by title and last name', 'Say who you are', 'Show you read their work',
-  'Ask your question or share your idea', 'Connect it to their work', 'Make a small ask',
+  { title: 'Greet them by title and last name', tip: '“Dr.” or “Professor”, then the last name. Never a first name.' },
+  { title: 'Say who you are', tip: 'Name, grade, school, and the one or two things you can already do. Keep it short.' },
+  { title: 'Show you read their work', tip: 'Name one paper and one thing in it. This is what tells them the email is only for them.' },
+  { title: 'Ask your question or share your idea', tip: 'One clear question or idea is stronger than three.' },
+  { title: 'Connect it to their work', tip: 'Why them? Say what you could help with or bring.' },
+  { title: 'Make a small ask', tip: 'A short call, when you are free, and an easy way to say no. Leave out your phone and home address.' },
 ];
 
-// The blanks, in the order they fill: what each asks for, the example typed into it, and its guide step
-const BLANKS = [
-  { ask: 'your name', fill: 'Your Name', step: 1 },
-  { ask: 'grade', fill: 'junior', step: 1 },
-  { ask: 'your high school', fill: 'a Miami high school', step: 1 },
-  { ask: 'one or two skills or projects', fill: 'Python and optics', step: 1 },
-  { ask: 'one specific finding', fill: 'the seesaw scale', step: 2 },
-  { ask: 'your question or idea', fill: 'what we could hear next', step: 3 },
-  { ask: 'the link', fill: 'I study these waves', step: 4 },
-  { ask: 'something you could do', fill: 'data analysis', step: 4 },
-  { ask: 'days and times', fill: 'weekday afternoons', step: 5 },
+// The email the demo writes: paragraph N answers guide step N
+const PARAGRAPHS = [
+  `Good morning Dr. ${LAST_NAME},`,
+  'My name is Your Name, and I am a junior at a Miami high school. I build small optics projects and can work in Python.',
+  'I read your 2024 paper on probing the neutrino seesaw scale with gravitational waves. I had not known that waves in space could say anything about neutrinos.',
+  'Which signal would you look for first, and with which detector?',
+  'I have been practicing how to pull weak signals out of noisy data, and I would like to try that on something real.',
+  'Would you have 20 minutes to talk? I am free weekday afternoons. If this is not a fit, is there someone you would suggest?',
+];
+const SIGN_OFF = 'Thank you for your time,\nYour Name';
+const LETTER = [...PARAGRAPHS, SIGN_OFF].join('\n\n');
+
+// The invented example from the app's Example tab
+const EXAMPLE = [
+  'Good afternoon Dr. Okafor,',
+  'My name is Sam Rivera, and I am a junior at Lakeview High School. I have spent two summers logging insects in our school garden and I can work with spreadsheets and a little Python.',
+  'I read your 2025 paper on night pollinators in city parks. I did not expect streetlights to change which moths visited.',
+  'I wondered whether warmer-colored bulbs would change that. Our garden has both kinds nearby, so I could help collect counts for a small comparison.',
+  'Would you have 20 minutes to talk? I am free weekdays after 3:30. If this is not a fit, I would be grateful for another name.',
 ];
 
-// When each part happens, in ticks
+// Puts a sentence in its own paragraph above the sign-off
+const above = (text: string, line: string) => {
+  const at = text.lastIndexOf('\n\nThank you');
+  return at < 0 ? `${text.trimEnd()}\n\n${line}`.trimStart() : `${text.slice(0, at)}\n\n${line}${text.slice(at)}`;
+};
+
+// When each part happens, in ticks (the body is written a few letters at a time)
 const SUBJECT_AT = 2;
-const STARTS = BLANKS.reduce<number[]>((at, _, i) => [...at, i ? at[i - 1] + BLANKS[i - 1].fill.length + 6 : SUBJECT_AT + SUBJECT.length + 4], []);
-const ATTACH_AT = STARTS[STARTS.length - 1] + BLANKS[BLANKS.length - 1].fill.length + 12;
+const BODY_AT = SUBJECT_AT + SUBJECT.length + 4;
+const SPEED = 3;
+const ATTACH_AT = BODY_AT + Math.ceil(LETTER.length / SPEED) + 12;
 const SEND_AT = ATTACH_AT + 35;
 
 export default function EmailDemo({ number }: { number: number }) {
   const [box, demo] = useDemo(SEND_AT + 20);
   const [subject, setSubject] = useState<string | null>(null);
-  const [values, setValues] = useState<Record<number, string>>({});
-  const [paper, setPaper] = useState(0);
+  const [body, setBody] = useState<string | null>(null); // the visitor's own text, once they type
   const [attached, setAttached] = useState<boolean | null>(null);
   const [sent, setSent] = useState<boolean | null>(null);
   const [chosen, setChosen] = useState<number | null>(null); // the guide step the visitor is on
-  const blanks = useRef<(HTMLInputElement | null)[]>([]);
+  const [tab, setTab] = useState<'guide' | 'example'>('guide');
   if (!who) return null;
 
   const hasProfile = attached ?? demo.tick >= ATTACH_AT;
   const gone = sent ?? demo.tick >= SEND_AT;
-  const writing = STARTS.filter((start) => demo.tick >= start).length - 1;
-  const step = chosen ?? (writing < 0 ? 0 : BLANKS[writing].step);
-  const current = who.papers[paper] ?? who.papers[0];
-
-  // One blank of the outline: a tinted box that fills itself, and can be retyped
-  const blank = (i: number) => {
-    const value = values[i] ?? typed(BLANKS[i].fill, demo.tick, STARTS[i]);
-    return (
-      <input ref={(el) => { blanks.current[i] = el; }} name={`demo-blank-${i}`} className={styles.blank} aria-label={BLANKS[i].ask} autoComplete="off"
-        value={value} placeholder={`[${BLANKS[i].ask}]`} style={{ width: `${(value || `[${BLANKS[i].ask}]`).length + 1}ch` }}
-        onFocus={() => setChosen(BLANKS[i].step)} onChange={(e) => setValues((v) => ({ ...v, [i]: e.target.value }))} />
-    );
-  };
+  const written = typed(LETTER, (demo.tick - BODY_AT) * SPEED, 0);
+  const writing = Math.min(GUIDE.length - 1, written.split('\n\n').length - 1);
+  const step = chosen ?? writing;
+  const text = body ?? (hasProfile ? above(written, PROFILE_LINE) : written);
+  // Attaching or adding a paper edits whatever is on the page
+  const add = (line: string) => { if (!text.includes(line)) setBody(above(text, line)); };
 
   return (
     <Figure wide number={number} id="email-demo" title="Email drafts" box={box} demo={demo}
-      onReplay={() => { setSubject(null); setValues({}); setPaper(0); setAttached(null); setSent(null); setChosen(null); }}
-      lead="Write cold emails right in Scholarly, with a writing guide beside the page. Their public address fills in when one is found, and your profile paper attaches with one tap. Then copy the draft or open it in Gmail."
+      onReplay={() => { setSubject(null); setBody(null); setAttached(null); setSent(null); setChosen(null); setTab('guide'); }}
+      lead="Write cold emails in your own words, on an empty page with a writing guide and an example beside it. Their public address fills in when one is found, and your profile paper attaches with one tap. Then copy the draft or open it in Gmail."
       note="This demo sends nothing and saves nothing."
     >
       <div className={styles.mail}>
@@ -78,32 +89,41 @@ export default function EmailDemo({ number }: { number: number }) {
             <p className={styles.field}><span className={styles.label}>To</span> {who.name} <span className={styles.meta}>Their public address fills in here. It isn’t shown on this page.</span></p>
             <label className={styles.label} htmlFor="demo-subject">Subject</label>
             <textarea id="demo-subject" name="demo-subject" className={styles.input} rows={2} autoComplete="off" value={subject ?? typed(SUBJECT, demo.tick, SUBJECT_AT)} onChange={(e) => setSubject(e.target.value)} />
-            <div className={styles.body}>
-              <p>Good morning Dr. {LAST_NAME},</p>
-              <p>My name is {blank(0)}, and I am a {blank(1)} at {blank(2)}. I have worked on {blank(3)}.</p>
-              <p>I read your paper “{current.title}” ({current.year}). The part that stayed with me was {blank(4)}.</p>
-              <p>It made me wonder {blank(5)}.</p>
-              <p>I think this connects to your work because {blank(6)}, and I would like to help with {blank(7)}.</p>
-              <p>Would you have 20 minutes to talk? I am free {blank(8)}. If this is not a fit, is there someone you would suggest?</p>
-              {hasProfile && <p className={styles.added}>{PROFILE_LINE}</p>}
-              <p>Thank you for your time,<br />{values[0] ?? typed(BLANKS[0].fill, demo.tick, STARTS[0])}</p>
+            {/* An empty page; a hidden copy of the letter keeps its height steady while it is written */}
+            <div className={styles.write}>
+              <div aria-hidden="true">{demo.auto ? above(LETTER, PROFILE_LINE) : text}{'\u200b'}</div>
+              <label htmlFor="demo-body" className="sr-only">Your message</label>
+              <textarea id="demo-body" name="demo-body" autoComplete="off" value={text} placeholder="Write it in your own words…" onChange={(e) => setBody(e.target.value)} />
             </div>
-            <button type="button" className={styles.chip} aria-pressed={hasProfile} onClick={() => setAttached(!hasProfile)}>Attach my profile paper</button>
+            <button type="button" className={styles.chip} aria-pressed={hasProfile} onClick={() => { setAttached(true); add(PROFILE_LINE); }}>Attach my profile paper</button>
           </div>
-          {/* The writing guide */}
+          {/* The writing guide and the example */}
           <aside className={styles.guide} aria-label="Writing guide">
-            <ol className={styles.steps}>
-              {GUIDE.map((title, i) => (
-                <li key={title}>
-                  <button type="button" className={styles.row} aria-pressed={i === step}
-                    onClick={() => { setChosen(i); blanks.current[BLANKS.findIndex((b) => b.step === i)]?.focus({ preventScroll: true }); }}>
-                    {i + 1}. {title}
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <p className={styles.label}>From their papers, tap to add:</p>
-            <p className={styles.tags}>{who.papers.map((p, i) => <button key={p.title} type="button" className={styles.chip} aria-pressed={i === paper} onClick={() => setPaper(i)}>{p.title} ({p.year})</button>)}</p>
+            <p className={styles.tags}>
+              {(['guide', 'example'] as const).map((t) => <button key={t} type="button" className={styles.chip} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'guide' ? 'Guide' : 'Example'}</button>)}
+            </p>
+            {tab === 'guide' ? (
+              <>
+                <ol className={styles.steps}>
+                  {GUIDE.map((g, i) => (
+                    <li key={g.title}>
+                      <button type="button" className={styles.row} aria-expanded={i === step} onClick={() => setChosen(i)}>
+                        {i + 1}. {g.title}
+                        {i === step && <span className={styles.meta}>{g.tip}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                <p className={styles.label}>From their papers, tap to add:</p>
+                <p className={styles.tags}>{who.papers.map((p) => <button key={p.title} type="button" className={styles.chip} onClick={() => add(`I read your paper “${p.title}” (${p.year}).`)}>{p.title} ({p.year})</button>)}</p>
+              </>
+            ) : (
+              <div className={styles.example}>
+                <p className={styles.meta}>An invented example. Read it for the shape, then write your own.</p>
+                {EXAMPLE.map((line) => <p key={line}>{line}</p>)}
+                <p>Thank you for your time,<br />Sam Rivera</p>
+              </div>
+            )}
           </aside>
           <div className={styles.foot}>
             <p className={styles.meta}>Tell a parent or teacher before you write. Bring one of them to any first call or meeting.</p>
