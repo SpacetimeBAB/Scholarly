@@ -52,7 +52,7 @@ const SECTIONS: Section[] = [
           <li>A record of actions such as searching, opening a researcher’s profile, reading a paper, copying or opening an email draft or publishing your paper, with the date and research area. It tracks your progress on the home page. While you’re signed out it stays in your browser.</li>
         </ul>
         <h3>Your location, only if you choose to give it</h3>
-        {BUILT.coarseInBrowser
+        {BUILT.safetyFixes
           ? <p>“Use my location” turns your coordinates into an area about 3 miles wide in your browser, before anything is sent. A ZIP code or city you type goes to our server, which matches it against its own list of places. With your account we keep the area, its place name and when you agreed. Words typed into paper and name searches can appear for a limited time in our host’s request logs. “Change” lets you pick another place or remove the saved one.</p>
           : <p>“Use my location” sends your browser’s exact coordinates to our server, which turns them into an area about 3 miles wide. A ZIP code or city you type also goes to our server, which matches it against its own list of places. With your account we keep the area, its place name and when you agreed, not the exact coordinates or ZIP code. Words typed into search boxes, including a ZIP code or city, can appear for a limited time in our host’s request logs. “Change” lets you pick another place or remove the saved one.</p>}
         <h3>Technical information</h3>
@@ -77,7 +77,7 @@ const SECTIONS: Section[] = [
     title: 'Where it is kept and who can see it',
     body: (
       <>
-        <p><strong>In your browser.</strong> Your choices, drafts, notes, profile paper and reading history are stored in this browser, even when you have an account. Signing out does not erase them, and what you did while signed out can be added to the next account that signs in on this browser. On a shared computer, clear this site’s data and your browsing history when you’re done.</p>
+        <p><strong>In your browser.</strong> Your choices, drafts, notes, profile paper and reading history are stored in this browser, even when you have an account. {BUILT.safetyFixes ? 'Signing out removes your account’s copy of your areas, note, drafts, paper, place and reading history once it has been saved to your account. Work that isn’t saved yet and your progress stay' : 'Signing out does not erase them'}, and what you did while signed out can be added to the next account that signs in on this browser. On a shared computer, clear this site’s data and your browsing history when you’re done.</p>
         <p><strong>On our servers, if you’re signed in.</strong> A copy is saved to your account in a database run by Supabase, in the United States. Other users can’t read your saved work, apart from a paper you choose to share. The people who run and help build Scholarly can access the database, including drafts and unshared papers, to run, fix and protect the site. We may look at what you’ve saved or shared when it’s reported, when we’re looking into abuse or a safety problem, or when the law requires it.</p>
         <p>No website can promise perfect security. If something goes wrong with your information, we’ll tell you as the law requires.</p>
       </>
@@ -89,8 +89,12 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>Other users can’t see your profile paper until you create a share link. Then <strong>anyone with the link can read it</strong>, including your name, schools and pictures. We ask search engines not to list these pages, but we can’t control what people do with what they’ve read.</p>
-        <p>You can also pick a personal link like <code>/@YourName</code>. These can be guessed, so don’t use your birthday or anything private. Turning sharing off deletes the shared copy from our server. A name you’ve used, which may include your real name, stays on our list of used names, even if you change it or delete your account, so it isn’t given to someone else.</p>
-        <p>We try to block sharing when the text holds an email address or phone number. That check misses other things, such as social media names, street addresses and anything inside pictures, so read your paper over before you share it.</p>
+        <p>You can also pick a personal link like <code>/@YourName</code>. These can be guessed, so don’t use your birthday or anything private. Turning sharing off deletes the shared copy from our server. {BUILT.hashedHandles
+          ? 'A name you stop using, including when you delete your account, is kept only as a scrambled code made from it, so it isn’t given to someone else.'
+          : 'A name you’ve used, which may include your real name, stays on our list of used names, even if you change it or delete your account, so it isn’t given to someone else.'}</p>
+        {BUILT.safetyFixes
+          ? <p>We try to block sharing when the text holds an email address, phone number, social media name or street address. That check can miss things and can’t see inside pictures, so read your paper over before you share it. Shared pages say a student wrote them, that we haven’t checked them, and how to report them.</p>
+          : <p>We try to block sharing when the text holds an email address or phone number. That check misses other things, such as social media names, street addresses and anything inside pictures, so read your paper over before you share it.</p>}
       </>
     ),
   },
@@ -158,7 +162,7 @@ const SECTIONS: Section[] = [
         <li>Emails you send us: as long as we need them to answer and to keep a record of safety or legal matters.</li>
         <li>Logs and backups held by the services above: for a limited time under their own settings, so deleted information can remain there for a while.</li>
         <li>Personal link names that have been used: kept, as described above.</li>
-        <li>Copies in your browser: until you clear them.</li>
+        <li>Copies in your browser: until {BUILT.safetyFixes && 'sign-out removes them or '}you clear them.</li>
         <li>If Scholarly closes, we’ll try to tell account holders first so you can save your work, then delete account information.</li>
       </ul>
     ),
@@ -172,7 +176,7 @@ const SECTIONS: Section[] = [
           <li>Use Scholarly without an account, and never share your location.</li>
           <li>Edit or delete your profile paper, note and drafts, and turn a share link off at any time.</li>
           {BUILT.accountDeletion
-            ? <li>Delete your account and the information saved to it with “Delete account” at the bottom of your Profile page. It happens at once and also removes that account’s copy from the browser you’re using.</li>
+            ? <li>Delete your account and the information saved to it with “Delete account” at the bottom of your Profile page. For safety, you need to have signed in within the last 10 minutes. It happens at once and also removes that account’s copy from the browser you’re using.</li>
             : <li>To delete your account and the information saved to it, email <Email /> from your account’s address.</li>}
           <li>Ask for a copy of your information, or ask us to correct or delete it, by emailing <Email />.</li>
         </ul>
@@ -200,6 +204,7 @@ const SECTIONS: Section[] = [
       <>
         <p>Scholarly shows researchers’ names, institutions, publications and grants taken from public sources: OpenAlex, NSF, NIH and sites that host open-access papers. We don’t add email addresses or phone numbers, though public text such as a grant summary may contain one.</p>
         <p>If something about you is wrong, or you don’t want to appear, email <Email /> and ask us to correct or remove it. Records can also be corrected at the source.</p>
+        {BUILT.safetyFixes && <p>If you ask to be removed, we hide you from researcher lists, name search, profiles and project links. Your name can still appear in a paper’s list of authors.</p>}
       </>
     ),
   },
