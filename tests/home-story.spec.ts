@@ -20,6 +20,7 @@ test('the features appear in order and each demo starts filled in', async ({ pag
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'This is how reading scientific papers can feel to students',
+    'So how does Scholarly turn a student into a scholar?',
     'Nearby research', 'Researchers and the map', 'Papers and the reader', 'Email drafts', 'Your profile paper',
     'Where students become scholars',
   ]);
@@ -102,6 +103,18 @@ test('the whole story fits on a short screen', async ({ page }) => {
     const stage = page.locator('section[aria-labelledby="story-title"] > div').first();
     expect(await stage.evaluate((el) => el.scrollHeight - el.clientHeight), `${width}x${height}`).toBeLessThanOrEqual(1);
   }
+});
+
+test('opening the paper does not push the page down', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto('/');
+  const reader = demo(page, 'Papers and the reader');
+  const height = () => reader.evaluate((el) => el.getBoundingClientRect().height);
+  await reader.getByLabel('Search papers').fill('gravitational waves');
+  const before = await height();
+  await reader.getByRole('button', { name: /Gravitational wave cosmology/ }).click();
+  await expect(reader.getByLabel('Your notes')).toBeVisible();
+  expect(await height()).toBe(before);
 });
 
 test('the page never scrolls sideways on a phone', async ({ page }) => {

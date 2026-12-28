@@ -38,6 +38,9 @@
 .progress li[data-on] { background: var(--cobalt); }
 .still { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: 96px 20px 48px; }
 
+/* The second title, between the story and Figure 1 */
+.question { margin: 0 auto; padding: 96px 20px 0; }
+
 /* A figure: words on one side, the demo on the other, alternating */
 .figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: 80dvh; margin: 0 auto; padding: 96px 28px; }
 .flip { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
@@ -96,13 +99,19 @@ button.chip[data-on] { background: var(--highlight); }
 .attribution { margin: var(--space-1) 0 0 !important; font-size: 11px; color: var(--ink-soft); text-align: right; }
 
 /* The reader */
-.reader { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); margin-top: var(--space-3); animation: open 300ms var(--ease-out); }
+.reader { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-4); }
+.reader:not([data-waiting]) { animation: open 300ms var(--ease-out); }
+/* The search result lies over the unopened reader, which already holds its room: opening a paper moves nothing below */
+.stack { display: grid; margin-top: var(--space-3); }
+.stack > * { grid-area: 1 / 1; min-width: 0; align-self: start; }
+.stack [data-waiting] { visibility: hidden; }
 @keyframes open { from { opacity: 0; transform: scale(0.96); } }
 .sheet { padding: var(--space-4); border: 1px solid var(--hairline); border-radius: 8px; background: var(--panel); }
 .sheetTitle { font-family: var(--font-serif); font-weight: 500; font-size: 18px; line-height: 1.2; color: var(--ink); }
 .mark { display: inline; padding: 0; border: 0; background: linear-gradient(var(--highlight-soft), var(--highlight-soft)) no-repeat left / 0 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .mark[aria-pressed='true'] { background-size: 100% 100%; }
-.summary { padding: var(--space-3); border-radius: 12px; background: var(--select-tint); animation: arrive 260ms var(--ease-out); }
+.summary:not([data-waiting]) { animation: arrive 260ms var(--ease-out); }
+.summary { padding: var(--space-3); border-radius: 12px; background: var(--select-tint); }
 .summary .label { margin-top: 0; }
 
 /* A figure whose demo needs the whole width: words first, then the demo */
@@ -206,5 +215,5 @@ button.chip[data-on] { background: var(--highlight); }
 
 @media (prefers-reduced-motion: reduce) {
   .land, .layer, .composer, .cue, .word > span, .word::after { transition: none; }
-  .detail, .coast, .land .arc, .ring, .profile, .reader, .summary, .sent, .sheet[data-fly], .cue span { animation: none; }
+  .detail, .coast, .land .arc, .ring, .profile, .reader:not([data-waiting]), .summary:not([data-waiting]), .sent, .sheet[data-fly], .cue span { animation: none; }
 }

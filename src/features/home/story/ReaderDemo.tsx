@@ -41,16 +41,21 @@ export default function ReaderDemo({ number }: { number: number }) {
       <label className={styles.label} htmlFor="demo-search">Search papers</label>
       <input id="demo-search" name="demo-search" className={styles.input} value={search} autoComplete="off"
         onChange={(e) => { setQuery(e.target.value); setOpened(false); }} />
-      {!open && (matches
-        ? (
-          <button type="button" className={styles.row} onClick={() => setOpened(true)}>
-            <span className={styles.rowTitle}>{PAPER.title}</span>
-            <span className={styles.meta}>{PAPER.authors} · {PAPER.year} · Free preprint</span>
-          </button>
-        )
-        : <p className={styles.meta}>This demo holds one saved paper. <Link href="/papers" className={styles.link}>Try the real search</Link>.</p>)}
-      {open && (
-        <div className={styles.reader}>
+      <div className={styles.stack}>
+        {!open && (
+          <div>
+            {matches
+              ? (
+                <button type="button" className={styles.row} onClick={() => setOpened(true)}>
+                  <span className={styles.rowTitle}>{PAPER.title}</span>
+                  <span className={styles.meta}>{PAPER.authors} · {PAPER.year} · Free preprint</span>
+                </button>
+              )
+              : <p className={styles.meta}>This demo holds one saved paper. <Link href="/papers" className={styles.link}>Try the real search</Link>.</p>}
+          </div>
+        )}
+        {/* The reader is always laid out, so the demo keeps one height; it only shows once the paper is opened */}
+        <div className={styles.reader} data-waiting={!open || undefined}>
           <article className={styles.sheet}>
             <p className={styles.sheetTitle}>{PAPER.title}</p>
             <p className={styles.meta}>{PAPER.authors} · {PAPER.license}</p>
@@ -59,18 +64,16 @@ export default function ReaderDemo({ number }: { number: number }) {
               {REST.join('. ')}
             </p>
           </article>
-          <div className={styles.margin}>
-            {(demo.tick >= SUMMARY_AT || !demo.auto) && highlight && (
-              <div className={styles.summary}>
-                <p className={styles.label}>Summary</p>
-                <p>{SUMMARY}</p>
-              </div>
-            )}
+          <div>
+            <div className={styles.summary} data-waiting={!((demo.tick >= SUMMARY_AT || !demo.auto) && highlight) || undefined}>
+              <p className={styles.label}>Summary</p>
+              <p>{SUMMARY}</p>
+            </div>
             <label className={styles.label} htmlFor="demo-note">Your notes</label>
             <textarea id="demo-note" name="demo-note" className={styles.input} rows={4} value={note ?? typed(NOTE, demo.tick, NOTE_AT)} onChange={(e) => setNote(e.target.value)} />
           </div>
         </div>
-      )}
+      </div>
     </Figure>
   );
 }
