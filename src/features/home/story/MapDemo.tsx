@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { LAND, MAP } from './coast';
 import Figure from './Figure';
-import { SAVED_ON, YOU, researchers, type SavedResearcher } from './saved';
+import { YOU, researchers, type SavedResearcher } from './saved';
 import { useDemo } from './useDemo';
 import styles from './Story.module.css';
 
@@ -52,7 +52,6 @@ export default function MapDemo({ number }: { number: number }) {
   return (
     <Figure number={number} id="map-demo" title="Researchers and the map" box={box} demo={demo} onReplay={() => setPicked(null)}
       lead="See where researchers in your field are, what they have worked on, and how they match your goals."
-      note={<>Saved example, {SAVED_ON}. Researchers can ask to be removed at help@bescholarly.org.</>}
     >
       <div className={styles.mapBox}>
       <div className={styles.map}>

@@ -7,10 +7,13 @@ const demo = (page: import('@playwright/test').Page, name: string) => page.getBy
 test('the story deciphers as the visitor scrolls and fills in by the end', async ({ page }) => {
   await page.goto('/');
   const story = page.getByRole('region', { name: 'This is how reading scientific papers can feel to students' });
+  await page.locator('[data-stage="0"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(story.getByText('Scroll')).toHaveCSS('opacity', '1');
   await expect(story.locator('[data-on]').first()).toBeAttached();
   await page.locator('[data-stage="4"]').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await expect(story.getByText('Publish your own profile. Now you can read it.')).toHaveAttribute('data-on', 'true');
+  await expect(story.getByText('You go to a conference and present your own work. Now you can read it.')).toHaveAttribute('data-on', 'true');
   await expect(story.locator('span[data-on] > span').last()).toHaveCSS('opacity', '1');
+  await expect(story.getByText('Scroll')).toHaveCSS('opacity', '0');
 });
 
 test('the features appear in order and each demo starts filled in', async ({ page }) => {
@@ -56,7 +59,8 @@ test('a visitor can take over every demo', async ({ page }) => {
   const profile = demo(page, 'Your profile paper');
   await profile.getByLabel('Your name').fill('Ada Test');
   await profile.getByRole('button', { name: 'Publish' }).click();
-  await expect(profile.getByText('bescholarly.org/@AdaTest')).toBeVisible({ timeout: 10_000 });
+  await expect(profile.getByRole('button', { name: 'Share' })).toBeDisabled({ timeout: 10_000 });
+  await expect(profile).not.toContainText('bescholarly.org/@');
 
   expect(calls).toEqual([]); // the demos run on saved results only
 });

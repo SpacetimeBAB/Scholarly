@@ -1,18 +1,27 @@
 /* Home below the first screen: the story, then the figures. White paper with hairlines, as on the first screen. */
-.root { background: var(--panel); overflow-x: clip; }
+/* The faint, soft redacted lines carry the first screen's paper on down the page */
+.root { background: var(--panel) url('/images/redacted-faint.svg') repeat center top; overflow-x: clip; }
 
 /* The story: the sample page stays put while invisible markers scroll past */
-.story { position: relative; border-top: 1px solid var(--hairline); }
-.stage { position: sticky; top: 0; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-4); padding: 72px 20px 24px; }
+.story { position: relative; }
+.stage { position: sticky; top: 0; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--space-4); padding: 72px 20px 24px; }
 /* Pulled up so the last marker reaches mid-screen while the page is still pinned */
 .marks { margin-top: -50dvh; padding-bottom: 50dvh; pointer-events: none; }
 .marks > div { height: 55dvh; }
 .storyTitle { margin: 0; max-width: 26ch; text-align: center; font-family: var(--font-serif); font-weight: 500; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; color: var(--cobalt); text-wrap: balance; }
-.captions { display: grid; min-height: 24px; text-align: center; }
-.captions > p { grid-area: 1 / 1; opacity: 0; transition: opacity 250ms var(--ease-out); }
+/* The sample paper on the left, what is going on in large type on the right */
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); align-items: center; width: min(1064px, 100%); }
+.split > .page { order: -1; }
+.telling { display: flex; flex-direction: column; gap: var(--space-4); }
+.captions { display: grid; }
+.captions > p { grid-area: 1 / 1; align-self: start; opacity: 0; transition: opacity 250ms var(--ease-out); }
 .captions > p[data-on] { opacity: 1; }
-.caption { margin: 0; font-size: 15px; color: var(--ink-soft); text-align: center; }
-.page { width: min(680px, 100%); }
+.caption { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: clamp(24px, 2.6vw, 36px); line-height: 1.25; color: var(--ink); text-wrap: balance; }
+.cue { display: flex; flex-direction: column; align-items: center; margin: 0; font-size: 13px; color: var(--ink-soft); transition: opacity 250ms var(--ease-out); }
+.cue span { font-size: 18px; animation: nudge 1.6s var(--ease-in-out) infinite; }
+.cue[data-gone] { opacity: 0; }
+@keyframes nudge { 50% { transform: translateY(4px); } }
+.page { box-sizing: border-box; width: 100%; padding: var(--space-6); border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); }
 .pageTitle { margin: 0 0 var(--space-3); font-family: var(--font-serif); font-size: 20px; line-height: 1.6; }
 .pageText { margin: 0; font-size: clamp(12px, 1.9dvh, 16px); line-height: 2; color: var(--ink); }
 /* A word and the grey bar over it trade places */
@@ -26,10 +35,7 @@
 .progress { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .progress li { width: 28px; height: 4px; border-radius: 2px; background: var(--redact); }
 .progress li[data-on] { background: var(--cobalt); }
-.still { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: 96px 20px 48px; border-top: 1px solid var(--hairline); }
-
-/* The line between the story and the figures */
-.bridge { margin: 0; padding: 48px 20px; border-top: 1px solid var(--hairline); text-align: center; font-family: var(--font-serif); font-size: clamp(20px, 2vw, 28px); line-height: 1.3; color: var(--cobalt-deep); text-wrap: balance; }
+.still { display: flex; flex-direction: column; align-items: center; gap: var(--space-6); padding: 96px 20px 48px; }
 
 /* A figure: words on one side, the demo on the other, alternating */
 .figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: 80dvh; margin: 0 auto; padding: 96px 28px; border-top: 1px solid var(--hairline); }
@@ -66,8 +72,9 @@ button.chip[data-on] { background: var(--highlight); }
 
 /* The map */
 .mapBox { position: relative; }
-.map { position: relative; aspect-ratio: 10 / 7; overflow: hidden; border: 1px solid var(--hairline); border-radius: 12px; background: var(--globe-water); }
-.land { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; fill: var(--panel); stroke: var(--globe-land); stroke-width: 1.2; transition: transform 700ms var(--ease-in-out); }
+.map { position: relative; aspect-ratio: 10 / 7; overflow: hidden; border: 1px solid var(--hairline); border-radius: 12px; background: var(--map-water); }
+.land { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; fill: var(--map-land); stroke: var(--map-coast); stroke-width: 1; transition: transform 700ms var(--ease-in-out); }
+.land path { vector-effect: non-scaling-stroke; }
 /* Each layer is the size of the map, so moving it by a percentage moves its dot across the map */
 .layer { position: absolute; inset: 0; pointer-events: none; transition: transform 700ms var(--ease-in-out); }
 .arcDot { position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--blue); animation: appear 200ms var(--ease-out) both; }
@@ -117,12 +124,12 @@ button.chip[data-on] { background: var(--highlight); }
 .composer[data-gone] { opacity: 0; transform: translate(40%, -30%) scale(0.4) rotate(8deg); }
 .sent { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); text-align: center; animation: arrive 300ms var(--ease-out) 250ms both; }
 
-/* Profile paper: it lifts off, then a fresh copy settles back with its share link */
+/* Profile paper: it lifts off, then a fresh copy settles back */
 .launchArea { margin-top: var(--space-3); }
 .reserve { min-height: 6em; }
 .sheet[data-fly] { animation: fly 900ms var(--ease-in-out); }
 @keyframes fly { 45% { opacity: 0; transform: translate(35%, -40%) scale(0.35) rotate(12deg); } 46% { opacity: 0; transform: scale(0.96); } }
-.shared { margin-top: var(--space-2) !important; color: var(--cobalt-deep); font-weight: 600; animation: arrive 300ms var(--ease-out) 600ms both; }
+.share:disabled { background: var(--panel); color: var(--ink-soft); opacity: 0.5; cursor: default; }
 
 /* The end of the page */
 .end { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: 96px 20px 32px; border-top: 1px solid var(--hairline); text-align: center; }
@@ -139,15 +146,24 @@ button.chip[data-on] { background: var(--highlight); }
   .figure, .flip { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-height: 0; padding: 64px 20px; }
   .flip > .copy { order: 0; }
 }
+@media (max-width: 700px) {
+  /* The caption sits above the paper */
+  .split { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .split > .page { order: 0; }
+}
 @media (max-width: 560px) {
   .sheet textarea { min-height: 88px; } /* the whole subject shows on a narrow screen */
   .figure, .flip { padding-inline: 16px; }
   /* The whole sample page has to fit on a phone screen */
-  .stage { gap: var(--space-2); padding: 64px 16px 12px; }
-  .storyTitle { font-size: 24px; }
-  .caption { font-size: 13px; }
+  .stage { gap: var(--space-2); padding: 64px 16px 8px; }
+  .storyTitle { font-size: 22px; }
+  .telling { gap: var(--space-2); }
+  .caption { font-size: 18px; }
+  .page { padding: var(--space-3); }
+  .cue { flex-direction: row; gap: var(--space-1); }
+  .cue span { font-size: 14px; }
   .pageTitle { font-size: 16px; line-height: 1.4; margin-bottom: var(--space-2); }
-  .pageText { font-size: 12px; line-height: 1.65; }
+  .pageText { font-size: clamp(11px, 1.65dvh, 13px); line-height: 1.6; }
   .credit { margin-top: var(--space-2); }
   .demo { padding: var(--space-4); }
   .reader { grid-template-columns: minmax(0, 1fr); }
@@ -155,6 +171,6 @@ button.chip[data-on] { background: var(--highlight); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .land, .layer, .composer, .word > span, .word::after { transition: none; }
-  .added, .detail, .arcDot, .profile, .reader, .summary, .sent, .sheet[data-fly], .shared { animation: none; }
+  .land, .layer, .composer, .cue, .word > span, .word::after { transition: none; }
+  .added, .detail, .arcDot, .profile, .reader, .summary, .sent, .sheet[data-fly], .cue span { animation: none; }
 }

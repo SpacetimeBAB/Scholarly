@@ -15,6 +15,9 @@
   --focus: #3052d6;
   --error: #b3261e;
   --globe-water: #e9eef8;      /* login Earth, from the sketch */
+  --map-water: #d5e3f5; /* the Home map: sea, land and coastline */
+  --map-land: #f7f4ec;
+  --map-coast: #bdb4a1;
   --globe-land: #43b95a;       /* login Earth coastlines */
   --mist-blue: #b3d6f7;        /* onboarding mist: a light sky blue */
 

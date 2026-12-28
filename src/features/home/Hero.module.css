@@ -1,6 +1,6 @@
 /* Home: one continuous 4-column redacted paper filling the viewport. */
 .page { position: relative; height: 100dvh; min-height: 520px; overflow: hidden; background: var(--panel); }
-.paper { height: 100%; box-sizing: border-box; padding: 76px 28px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(20px, 2.6vw, 36px); overflow: hidden; grid-auto-rows: max-content; align-content: start; }
+.paper { height: 100%; box-sizing: border-box; padding: 76px 28px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(20px, 2.6vw, 36px); overflow: hidden; grid-auto-rows: max-content; align-content: start; -webkit-mask: linear-gradient(#000 calc(100% - 160px), transparent); mask: linear-gradient(#000 calc(100% - 160px), transparent); }
 .column { min-width: 0; overflow: hidden; }
 /* Desktop: the headline column is a flex stack so the headline sits at a fixed share of the screen height (about 45%) whatever the screen size */
 .above { display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }

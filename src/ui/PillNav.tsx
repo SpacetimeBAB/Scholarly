@@ -7,7 +7,7 @@
 //    slides a second pill (Home / About / Research, Research highlighted) out beside the logo, and its words decipher.
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { getSupabaseClient } from '../../lib/supabase/client';
 import { signOutAndClear } from '../features/account/engine';
 import { useSignedIn } from '../lib/auth/useSignedIn';
@@ -30,6 +30,13 @@ const APP_ITEMS: Item[] = [
 
 const siteCurrent = (item: Item, path: string) => (item.href === '/' ? path === '/' : path.startsWith(item.href));
 const appCurrent = (item: Item, path: string) => path.startsWith(item.href);
+
+// Whether the page has been scrolled away from its top
+const watchScroll = (changed: () => void) => {
+  window.addEventListener('scroll', changed, { passive: true });
+  return () => window.removeEventListener('scroll', changed);
+};
+const isScrolled = () => window.scrollY > 8;
 
 // SlidingPill: one frosted pill of links with a single highlight that slides between them (no page reload).
 function SlidingPill({ items, isCurrent, label, className, visible = true, plays }: {
@@ -78,6 +85,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' | 'menu' 
   const router = useRouter();
   const [open, setOpen] = useState(false); // the secondary pill beside the logo (app variant only)
   const [plays, setPlays] = useState(0);
+  const scrolled = useSyncExternalStore(watchScroll, isScrolled, () => false);
   const signedIn = useSignedIn(); // decides whether the right-hand pill says "Log in" or "Sign out"
   const [landedOn] = useState(pathname); // the page this pill first appeared on: it only drops in if that was Home
 
@@ -97,6 +105,8 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' | 'menu' 
       onMouseLeave={hide}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) hide(); }}
     >
+      {/* Keeps scrolled content from showing sharply behind the public pills */}
+      {variant === 'site' && <div className={styles.backing} data-on={scrolled || undefined} aria-hidden="true" />}
       {variant !== 'site' ? (
         <button type="button" className={styles.logo} aria-label="Menu" aria-expanded={open} onMouseEnter={show} onFocus={show} onClick={() => (open ? hide() : show())}>
           <MapArc />

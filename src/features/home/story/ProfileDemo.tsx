@@ -22,7 +22,6 @@ export default function ProfileDemo({ number }: { number: number }) {
   const [published, setPublished] = useState<boolean | null>(null);
   const paper = useRef<HTMLDivElement>(null);
   const done = published ?? demo.tick >= PUBLISH_AT;
-  const slug = name.replace(/[^a-z0-9]/gi, '') || 'yourname';
   const shownSkills = demo.auto ? Math.max(0, Math.floor((demo.tick - SKILLS_AT) / 10)) : SKILLS.length;
 
   const body = (
@@ -43,11 +42,13 @@ export default function ProfileDemo({ number }: { number: number }) {
       <input id="demo-name" name="demo-name" className={styles.input} value={name} maxLength={40} autoComplete="off" placeholder="Type your name…" onChange={(e) => setName(e.target.value)} />
       <div className={styles.launchArea}>
         <div ref={paper} className={styles.sheet} data-fly={done && demo.auto && !demo.reduced ? true : undefined}>{body}</div>
-        {done && <p className={styles.shared} role="status">Published. Share link: <span translate="no">bescholarly.org/@{slug}</span></p>}
+        {done && <p className="sr-only" role="status">Published</p>}
       </div>
       <div className={styles.actions}>
         <button type="button" className={styles.primary} onClick={() => { setLaunch(paper.current!.getBoundingClientRect()); }}>Publish</button>
         <span className={styles.chip}>PDF</span><span className={styles.chip}>LaTeX</span>
+        {/* Stands for the real share button; there is no link to share in an example */}
+        {done && <button type="button" className={`${styles.chip} ${styles.share}`} disabled>Share</button>}
       </div>
       {launch && <PaperLaunch from={launch} paper={<div className={styles.sheet}>{body}</div>} onDone={() => { setLaunch(null); setPublished(true); }} />}
     </Figure>

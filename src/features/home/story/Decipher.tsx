@@ -8,13 +8,13 @@ import { PAPER } from './saved';
 import { useReducedMotion } from './useDemo';
 import styles from './Story.module.css';
 
-// What each batch of words stands for
+// What each batch of words stands for: habits of real research, one after another
 const STEPS = [
-  'At first, almost none of it makes sense.',
-  'Search a topic, and a few words open up.',
-  'Read a paper, and more follow.',
-  'Email a researcher, and it starts to connect.',
-  'Publish your own profile. Now you can read it.',
+  'You open your first paper. Almost none of it makes sense yet.',
+  'You follow its references, and a few ideas start to open up.',
+  'You keep up with new work in the field, and the same words keep coming back.',
+  'You email a researcher with a question, and it starts to connect.',
+  'You go to a conference and present your own work. Now you can read it.',
 ];
 const LAST = STEPS.length - 1;
 
@@ -74,10 +74,12 @@ export default function Decipher({ sample = SAMPLE }: { sample?: Sample }) {
     return (
       <section className={styles.still} aria-labelledby="story-title">
         {heading}
-        <p className={styles.caption}>{STEPS[0]}</p>
-        <Page sample={sample} stage={0} />
-        <p className={styles.caption}>{STEPS[LAST]}</p>
-        <Page sample={sample} stage={LAST} />
+        {[0, LAST].map((at) => (
+          <div key={at} className={styles.split}>
+            <p className={styles.caption}>{STEPS[at]}</p>
+            <Page sample={sample} stage={at} />
+          </div>
+        ))}
       </section>
     );
   }
@@ -86,12 +88,18 @@ export default function Decipher({ sample = SAMPLE }: { sample?: Sample }) {
     <section className={styles.story} aria-labelledby="story-title">
       <div className={styles.stage}>
         {heading}
-        {/* The captions share one spot and cross-fade */}
-        <div className={styles.captions}>
-          {STEPS.map((step, i) => <p key={step} className={styles.caption} data-on={i === stage || undefined} aria-hidden={i !== stage}>{step}</p>)}
+        <div className={styles.split}>
+          {/* What is happening: the progress bars, then captions that share one spot and cross-fade */}
+          <div className={styles.telling}>
+            <ol className={styles.progress} aria-hidden="true">{STEPS.map((step, i) => <li key={step} data-on={i <= stage || undefined} />)}</ol>
+            <div className={styles.captions}>
+              {STEPS.map((step, i) => <p key={step} className={styles.caption} data-on={i === stage || undefined} aria-hidden={i !== stage}>{step}</p>)}
+            </div>
+          </div>
+          <Page sample={sample} stage={stage} />
         </div>
-        <Page sample={sample} stage={stage} />
-        <ol className={styles.progress} aria-hidden="true">{STEPS.map((step, i) => <li key={step} data-on={i <= stage || undefined} />)}</ol>
+        {/* Tells a first-time visitor to scroll, and goes once they have */}
+        <p className={styles.cue} data-gone={stage > 0 || undefined} aria-hidden={stage > 0}>Scroll <span aria-hidden="true">↓</span></p>
       </div>
       <div ref={marks} className={styles.marks} aria-hidden="true">
         {STEPS.map((step, i) => <div key={step} data-stage={i} />)}

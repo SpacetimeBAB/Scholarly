@@ -18,7 +18,7 @@ export default function NearbyDemo({ number }: { number: number }) {
   return (
     <Figure number={number} id="nearby-demo" title="Nearby research" box={box} demo={demo} onReplay={() => setPicked(null)}
       lead="Find active research happening near you. Open a real grant to read what it is about and who is working on it."
-      note={<>Saved example, {SAVED_ON}: gravitational-wave grants near Miami, from NSF. Researchers can ask to be removed at help@bescholarly.org.</>}
+      note={<>Saved examples, {SAVED_ON}: the demos below use real gravitational-wave work, with grants from NSF. Researchers can ask to be removed at help@bescholarly.org.</>}
     >
       <ul className={styles.rows}>
         {grants.map((g, i) => (
