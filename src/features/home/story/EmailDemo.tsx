@@ -79,7 +79,7 @@ export default function EmailDemo({ number }: { number: number }) {
   return (
     <Figure wide number={number} id="email-demo" title="Email drafts" box={box} demo={demo}
       onReplay={() => { setSubject(null); setBody(null); setAttached(null); setSent(null); setChosen(null); setTab('guide'); }}
-      lead="Write cold emails in your own words, on an empty page with a writing guide and an example beside it. Their public address fills in when one is found, and your profile paper attaches with one tap. Then copy the draft or open it in Gmail."
+      lead="Write cold emails in your own words, on an empty page with a writing guide and an example beside it. Your profile paper attaches with one tap. With a free account, their public address fills in when one is found, and you can copy the draft or open it in Gmail."
       note="This demo sends nothing and saves nothing."
     >
       <div className={styles.mail}>
