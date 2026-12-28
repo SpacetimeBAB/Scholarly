@@ -265,6 +265,19 @@ test('signing out removes the saved work from this browser, and it comes back at
   await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Kept.');
 });
 
+test('a sign-out whose request fails still clears the saved work, and keeps backups', async ({ page }) => {
+  await signedIn(page, new Map([['research', researchRow()], ['paper', paperRow('Ada', 'Kept.')]]));
+  await page.route((url) => url.pathname === '/auth/v1/logout', (route) => route.fulfill({ status: 500, headers: cors, json: { msg: 'no' } }));
+  await page.addInitScript(() => window.localStorage.setItem('scholarly.profile.backup.v1:u1', 'the version not chosen'));
+  await page.goto('/profile');
+  await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Kept.');
+  await expect(page.getByText('Saved to your account.')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('scholarly.profile.v1:u1'))).toBeNull();
+  expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.backup.v1:u1'))).toBe('the version not chosen');
+});
+
 test('work the account does not have yet stays in this browser at sign-out', async ({ page }) => {
   await signedIn(page, new Map([['research', researchRow()]]));
   // The paper cannot be saved

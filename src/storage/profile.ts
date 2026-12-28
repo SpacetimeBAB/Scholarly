@@ -107,9 +107,9 @@ export function hasContactDetails(profile: Profile, figures: Figure[]): boolean 
   // Ten digits run together. US area codes and exchanges never start with 0 or 1, which also spares most ISBNs.
   const unspaced = /(?<![\w./-])(\+?1)?[2-9]\d{2}[2-9]\d{6}(?![\w/-])/;
   // "@name", a social profile address, or "snap: name"
-  const handle = /(?<![\w.@/\\])@[A-Za-z0-9_][A-Za-z0-9_.]{2,}|\b(instagram|snapchat|tiktok|twitter|x|facebook|linkedin)\.com\/(?!share)[\w.@-]+(\/[\w.-]+)?|\bdiscord\.(gg|com\/invite)\/\w+|\b(instagram|insta|snapchat|snap|tiktok|discord|telegram|whatsapp)\s*(:|handle\b|username\b)\s*@?[\w.]{3,}/i;
+  const handle = /(?<![\w.@/\\])@[A-Za-z_][A-Za-z0-9_.]{2,}|\b(instagram|snapchat|tiktok|twitter|x|facebook|linkedin)\.com\/(?!share)[\w.@-]+(\/[\w.-]+)?|\bdiscord\.(gg|com\/invite)\/\w+|\b(instagram|insta|snapchat|snap|tiktok|discord|telegram|whatsapp)\s*(:|handle\b|username\b)\s*@?[\w.]{3,}|\big\s*:\s*@?[\w.]{3,}|\bmy\s+(instagram|insta|snapchat|snap|tiktok|discord)\s+is\s+@?[\w.]{3,}/i;
   // A house number and a street name; years are left alone
-  const street = /\b(?!(?:19|20)\d\d\b)\d{1,5}\s+(?:[NSEW]\.?\s+)?(?:(?:[A-Z][A-Za-z'’-]*|\d+(?:st|nd|rd|th))\s+){1,3}(?:Street|St\b|Avenue|Ave\b|Road|Rd\b|Lane|Ln\b|Drive|Dr\b(?!\.?\s+[A-Z])|Boulevard|Blvd\b|Court|Terrace)\b/;
+  const street = /\b(?!(?:19|20)\d\d\b)\d{1,5}\s+(?:[NSEW]\.?\s+)?(?:(?:[A-Z][A-Za-z'’-]*|\d+(?:st|nd|rd|th))\s+){1,3}(?:Street|St\b|Avenue|Ave\b|Road|Rd\b|Lane|Ln\b|(?<!\b(?:Hard|State|Disk|Flash)\s)Drive|Dr\b(?!\.?\s+[A-Z])|Boulevard|Blvd\b|(?<!\b(?:Tennis|Basketball|Food|Supreme)\s)Court|Terrace)\b/;
   return [email, phone, unspaced, handle, street].some((pattern) => pattern.test(all));
 }
 
@@ -155,8 +155,8 @@ export function backupPaper(storage: Pick<Storage, 'setItem'>, owner: string, pa
   storage.setItem(keyFor(BACKUP_KEY, owner), JSON.stringify(paper));
 }
 
-/** Everything holding one account's paper in this browser. */
-export const paperKeys = (owner: string) => [PROFILE_KEY, FIGURES_KEY, BACKUP_KEY].map((base) => keyFor(base, owner));
+/** The copies of one account's paper that sign-out may remove once the account has them. */
+export const paperKeys = (owner: string) => [PROFILE_KEY, FIGURES_KEY].map((base) => keyFor(base, owner)); // not the backup: it's only here
 
 // ---- whose paper is it ----
 type FullStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;

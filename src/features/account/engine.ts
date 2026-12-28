@@ -147,7 +147,8 @@ export async function signOutAndClear(signOut: () => Promise<{ error: unknown }>
       keys.push(...paperKeys(owner), markKey(owner, 'paper'), editedKey(owner));
     }
   } catch { /* storage blocked: there is nothing to remove */ }
-  if ((await signOut()).error) return; // still signed in: keep everything
+  // A failed request can still end the session here, so look whether it did.
+  if ((await signOut()).error && (await getSupabaseClient().auth.getSession()).data.session) return; // still signed in: keep everything
   await switchAccount(null); // nothing in the page still points at this account
   keys.forEach((key) => window.localStorage.removeItem(key));
 }
