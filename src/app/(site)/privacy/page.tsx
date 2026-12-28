@@ -32,7 +32,7 @@ const SECTIONS: Section[] = [
     title: 'What we collect',
     body: (
       <>
-        <p>You can browse researchers and papers without an account. While you’re signed out, your choices and work are kept in your browser, but your searches still reach our servers and some of the services listed below.</p>
+        <p>You can browse researchers and papers, and write an email draft, without an account. You need an account to have a researcher’s address filled in, or to copy or send the draft. While you’re signed out, your choices and work are kept in your browser, but your searches still reach our servers and some of the services listed below.</p>
         <h3>Your account</h3>
         <ul>
           <li>Your email address and a password. The password is stored scrambled, so we can’t read it.</li>
@@ -108,7 +108,7 @@ const SECTIONS: Section[] = [
           <li><strong>Supabase</strong> (database and sign-in): your account and saved work.{!BUILT.resend && ' It also sends our account emails.'}</li>
           <li><strong>Vercel</strong> (hosting): every request you make to the site, including your IP address.</li>
           <li><strong>OpenAlex</strong> (research data): our server sends it your research areas, search words and questions, researcher names you search for, IDs of papers you’ve read, and profile keywords used for recommendations. We don’t send your name, email or account.</li>
-          <li><strong>NSF and NIH</strong> (public grant databases): our server sends a research area and a US state.</li>
+          <li><strong>NSF and NIH</strong> (public grant databases): our server sends a research area and a US state. When you’re signed in and open an email draft, it may also send NSF that researcher’s name, to find their public work address.</li>
           <li><strong>MapTiler</strong> (maps): when you open the map, your browser contacts it directly, so it receives your IP address and the map area you view.</li>
           <li><strong>Google</strong>: if you choose to sign in with Google{BUILT.gmailSend ? ', open a draft in Gmail or send an email through Gmail' : ' or open a draft in Gmail'}. Our mailbox is also Gmail, so it holds what you email us.</li>
           {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you, such as a confirmation or password reset.</li>}
@@ -133,7 +133,7 @@ const SECTIONS: Section[] = [
     ) : (
       <>
         <p>Scholarly doesn’t send email to researchers for you. You send your draft yourself, for example by copying it into your own mail app.</p>
-        <p>If you use “Open in Gmail”, a new Gmail tab opens with the address you typed, the subject and the message. They go from your browser to Google inside the link, which can stay in your browser history, and you press Send there. We don’t ask Google for any permission or read anything from your Gmail.</p>
+        <p>If you use “Open in Gmail”, a new Gmail tab opens with the address in the To box, the subject and the message. They go from your browser to Google inside the link, which can stay in your browser history, and you press Send there. We don’t ask Google for any permission or read anything from your Gmail.</p>
       </>
     ),
   },
@@ -202,9 +202,9 @@ const SECTIONS: Section[] = [
     title: 'If you are a researcher',
     body: (
       <>
-        <p>Scholarly shows researchers’ names, institutions, publications and grants taken from public sources: OpenAlex, NSF, NIH and sites that host open-access papers. We don’t add email addresses or phone numbers, though public text such as a grant summary may contain one.</p>
+        <p>Scholarly shows researchers’ names, institutions, publications and grants taken from public sources: OpenAlex, NSF, NIH and sites that host open-access papers. We don’t publish a list of email addresses or add phone numbers. When a signed-in user opens an email draft to you, we may fill in your public work address, taken from an NSF grant record or from the affiliation line of your own paper. We look it up at that moment and don’t save it. Public text such as a grant summary may also contain contact details.</p>
         <p>If something about you is wrong, or you don’t want to appear, email <Email /> and ask us to correct or remove it. Records can also be corrected at the source.</p>
-        {BUILT.safetyFixes && <p>If you ask to be removed, we hide you from researcher lists, name search, profiles and project links. Your name can still appear in a paper’s list of authors.</p>}
+        {BUILT.safetyFixes && <p>If you ask to be removed, we hide you from researcher lists, name search, profiles and project links, and we don’t fill in your address. Your name can still appear in a paper’s list of authors.</p>}
       </>
     ),
   },
