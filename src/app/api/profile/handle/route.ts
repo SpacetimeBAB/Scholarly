@@ -1,14 +1,14 @@
 // Picks or changes the student's @name for their share link.
 import { NextResponse } from 'next/server';
 import { HANDLE_PROBLEMS, isHandle } from '../../../../features/profile/handle';
-import { isAllowedOrigin, requireApiUser } from '../../../../lib/api/guard';
+import { isAllowedOrigin, requireCheckedUser } from '../../../../lib/api/guard';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
   if (!isAllowedOrigin(request)) return fail('Forbidden', 403);
   // A low limit, so nobody can try names over and over to see which are taken.
-  const { supabase, user, response } = await requireApiUser('profile-handle', 10);
+  const { supabase, user, response } = await requireCheckedUser('profile-handle', 10);
   if (!user || response) return response;
 
   let handle: unknown;
