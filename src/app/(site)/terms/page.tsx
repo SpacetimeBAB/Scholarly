@@ -93,7 +93,7 @@ const SECTIONS: Section[] = [
     title: 'Ending your use',
     body: (
       <>
-        <p>You can stop using Scholarly at any time. {BUILT.accountDeletion ? 'You can delete your account with the delete account button.' : <>To delete your account, email <Email />.</>}</p>
+        <p>You can stop using Scholarly at any time. {BUILT.accountDeletion ? 'You can delete your account at the bottom of your Profile page.' : <>To delete your account, email <Email />.</>}</p>
         <p>We may limit or close an account that breaks these terms, puts others at risk or repeatedly infringes copyright. We may also change or shut down parts of Scholarly. Save your own copy of anything you can’t afford to lose.</p>
       </>
     ),
