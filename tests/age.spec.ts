@@ -12,8 +12,9 @@ test('turning 13 counts once the birth month has ended', () => {
 });
 
 test('only a real yes counts, and the block is read from the cookie', () => {
-  expect(signUpDone({ user_metadata: { age_ok: true } })).toBe(true);
-  expect(signUpDone({ user_metadata: { age_ok: 'true' } })).toBe(false);
+  expect(signUpDone({ user_metadata: { age_ok: true, terms_ok: '2026-12-28T00:00:00.000Z' } })).toBe(true);
+  expect(signUpDone({ user_metadata: { age_ok: true } })).toBe(false); // hasn't ticked the Terms box
+  expect(signUpDone({ user_metadata: { age_ok: 'true', terms_ok: '2026-12-28T00:00:00.000Z' } })).toBe(false);
   expect(signUpDone({})).toBe(false);
   expect(ageBlock('a=1; scholarly-age=1700.u1')).toEqual({ since: 1700, account: 'u1' });
   expect(ageBlock('a=1')).toBeNull();

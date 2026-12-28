@@ -9,14 +9,19 @@ const SECTIONS: Section[] = [
   {
     id: 'agreement',
     title: 'The agreement',
-    body: <p>Scholarly is run by <Operator />. These terms are an agreement between you and them, and “we” means Scholarly and the people named here. By using Scholarly you agree to these terms and to the <Link href="/privacy">Privacy Policy</Link>. If you don’t agree, please don’t use it.</p>,
+    body: (
+      <>
+        <p>Scholarly is run by <Operator />. These terms are an agreement between you and them, and “we” means Scholarly and the person named here. {BUILT.agreeStep ? 'You agree to them when you tick the box at sign-up, or by using Scholarly without an account.' : 'By using Scholarly you agree to them.'} If you don’t agree, please don’t use it.</p>
+        <p>Our <Link href="/privacy">Privacy Policy</Link> explains what we do with information. It is a notice, not part of this agreement.</p>
+      </>
+    ),
   },
   {
     id: 'who-can-use',
     title: 'Who can use Scholarly',
     body: (
       <>
-        <p>You must be at least 13. If you’re under 18, you need a parent or guardian’s permission, and they should read these terms too.</p>
+        <p>You must be at least 13. If you’re under 18, you need a parent or guardian’s permission to use Scholarly, and they should read these terms too.</p>
         <p>If you make an account, give accurate information, keep your password to yourself and tell us if someone else gets in. One account is for one person.</p>
       </>
     ),
@@ -26,8 +31,9 @@ const SECTIONS: Section[] = [
     title: 'What Scholarly does',
     body: (
       <>
-        <p>Scholarly helps you find researchers and research projects, read papers, write a profile paper and draft messages to researchers. Core features are free.</p>
-        <p>It does not promise a mentor, an internship, a reply or a place on a project. Researchers listed here haven’t signed up, agreed to take students or endorsed Scholarly, unless we say so on their profile.</p>
+        <p>Scholarly is a tool that helps you find researchers and research projects, read papers, write a profile paper and draft messages. Core features are free.</p>
+        <p>We are not part of anything between you and a researcher or anyone else you find: messages, calls, meetings, mentorships, internships, jobs or other arrangements. We don’t employ, supervise, screen or control them, and they don’t act for us. Researchers listed here haven’t signed up, agreed to take students or endorsed Scholarly. We don’t promise a mentor, a reply or a place on a project.</p>
+        <p>You decide whom to contact, what to send and whether to meet. A disagreement with someone you contact is between you and them.</p>
       </>
     ),
   },
@@ -41,8 +47,9 @@ const SECTIONS: Section[] = [
           <li>Tell a parent, guardian or teacher before you contact a researcher.</li>
           <li>Have one of them join any first call or meeting, and never meet someone alone in private.</li>
           <li>Don’t send your home address, passwords, payment details or ID documents.</li>
-          <li>Stop and tell an adult if anyone asks you to keep the conversation secret or makes you uncomfortable. Then tell us at <Email />.</li>
+          <li>Stop and tell an adult if anyone asks you to keep the conversation secret or makes you uncomfortable.</li>
         </ul>
+        <p>You can report a problem to <Email />. We are not an emergency service and may not see a message right away. If someone is in danger, call 911 or your local emergency number.</p>
       </>
     ),
   },
@@ -54,6 +61,7 @@ const SECTIONS: Section[] = [
         <li>Be honest. Don’t pretend to be someone else or claim work you didn’t do.</li>
         <li>Don’t send spam, mass messages or anything harassing, hateful, sexual, threatening or illegal.</li>
         <li>Don’t post other people’s private information, or pictures and writing you don’t have the right to use.</li>
+        <li>Don’t use a name, link or paper to impersonate or embarrass anyone.</li>
         <li>Don’t scrape the site, get around its limits, attack it or try to reach other people’s accounts.</li>
       </ul>
     ),
@@ -63,8 +71,8 @@ const SECTIONS: Section[] = [
     title: 'Your work',
     body: (
       <>
-        <p>What you write and upload stays yours. You let us store it, copy it and show it only as needed to run Scholarly for you, including showing your profile paper to anyone who has a share link you turned on.</p>
-        <p>We may turn off a share link or remove content that breaks these terms or the law.</p>
+        <p>What you write and upload stays yours. You let us store it, copy it and show it only as needed to run and protect Scholarly, including showing your profile paper to anyone who has a share link you turned on.</p>
+        <p>You are responsible for what you write, upload, share and send. We don’t check it all before it’s shared, but we may review it, turn off a share link or remove content that breaks these terms or the law, or puts someone at risk.</p>
         {BUILT.gmailSend && <p>Emails you send through your Gmail are yours: you choose the recipient and you’re responsible for what you send.</p>}
       </>
     ),
@@ -74,8 +82,9 @@ const SECTIONS: Section[] = [
     title: 'Research information and papers',
     body: (
       <>
-        <p>Information about researchers, projects and papers comes from outside sources such as OpenAlex, NSF, NIH and paper archives. It can be incomplete, out of date or wrong, and a match is only a suggestion. Check important details yourself.</p>
-        <p>Papers belong to their authors and publishers. Follow each paper’s license when you use or share it. If you believe something on Scholarly breaks your copyright or gets you wrong, email <Email /> and we’ll look into it.</p>
+        <p>Information about researchers, projects and papers comes from outside sources: OpenAlex, NSF, NIH and sites that host open-access papers. It can be incomplete, out of date, wrong or attached to the wrong person, and a match is only a suggestion. Check important details yourself.</p>
+        <p>Papers belong to their authors and publishers. Follow each paper’s license when you use or share it.</p>
+        <p>If something on Scholarly uses your work without permission, or gets you wrong, email <Email /> with what it is, where it appears, why it is yours or wrong, and how to reach you. We’ll look into it and remove or correct what we should.</p>
       </>
     ),
   },
@@ -85,7 +94,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>You can stop using Scholarly at any time. {BUILT.accountDeletion ? 'You can delete your account at the bottom of your Profile page.' : <>To delete your account, email <Email />.</>}</p>
-        <p>We may limit or close an account that breaks these terms or puts others at risk. We may also change or shut down parts of Scholarly. Save your own copy of anything you can’t afford to lose.</p>
+        <p>We may limit or close an account that breaks these terms, puts others at risk or repeatedly infringes copyright. We may also change or shut down parts of Scholarly. Save your own copy of anything you can’t afford to lose.</p>
       </>
     ),
   },
@@ -94,8 +103,17 @@ const SECTIONS: Section[] = [
     title: 'No warranties and limits on liability',
     body: (
       <>
-        <p>Scholarly is provided “as is” and “as available”. As far as the law allows, we make no warranties, including that it will always work, be error free or be right for a particular purpose.</p>
-        <p>As far as the law allows, we aren’t responsible for indirect or unexpected losses, or for what researchers, other users or outside services do. Our total responsibility for any claim about Scholarly is limited to US $50. Nothing here removes rights or protections the law doesn’t let you give up.</p>
+        <p>Scholarly is provided “as is” and “as available”. As far as the law allows, we make no warranties, including that it will always work, that its information is accurate, or that anyone you find through it is who they seem or is safe to deal with.</p>
+        <p>As far as the law allows, we aren’t responsible for:</p>
+        <ul>
+          <li>what researchers, other users or anyone else says or does, online or in person;</li>
+          <li>anything that comes out of a contact, meeting or arrangement you make;</li>
+          <li>mistakes in information from outside sources, or what outside services and websites do;</li>
+          <li>lost work, lost opportunities, or other indirect or unexpected losses.</li>
+        </ul>
+        <p>As far as the law allows, our total responsibility for all claims about Scholarly is limited to US $50.</p>
+        <p>If you’re 18 or older and someone makes a claim against us because you broke these terms or the law, you agree to cover our losses and reasonable legal costs from that claim.</p>
+        <p>Nothing here limits responsibility the law doesn’t let us limit, or takes away protections you can’t give up, including ones you have because of your age or where you live. If part of these terms can’t be enforced, the rest still applies.</p>
       </>
     ),
   },
@@ -104,8 +122,8 @@ const SECTIONS: Section[] = [
     title: 'Law, changes and contact',
     body: (
       <>
-        <p>The laws of <Fact value={OPERATOR.state} missing="state" />, United States, apply to these terms.</p>
-        <p>We may update these terms. We’ll change the date at the top and tell you about important changes. If you keep using Scholarly after that, you accept the new terms.</p>
+        <p>The laws of <Fact value={OPERATOR.state} missing="state" />, United States, apply to these terms, and disputes go to the courts there, unless the law where you live gives you the right to use its own law or courts.</p>
+        <p>If we update these terms, we’ll change the date at the top. We’ll tell you about important changes on the site or by email before they take effect. If you don’t accept them, stop using Scholarly; using it after they take effect means you accept them.</p>
         <p>Contact us at <Email />.</p>
       </>
     ),
@@ -116,7 +134,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      summary={<p>The short version: be 13 or older, be honest and kind, stay safe when you contact people, and check what you find. Your work stays yours.</p>}
+      summary={<p>The short version: be 13 or older (with a parent’s permission if you’re under 18), be honest and kind, stay safe when you contact people, and check what you find. Scholarly helps you find people but isn’t part of what happens between you. Your work stays yours.</p>}
       sections={SECTIONS}
     />
   );

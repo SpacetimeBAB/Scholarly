@@ -69,13 +69,19 @@ test('sign-up and reset emails do not depend on the browser that asked for them'
   await page.getByLabel('Password').fill('a-long-password');
   await page.getByLabel('Birth month').selectOption('3');
   await page.getByLabel('Birth year').selectOption('2008');
+  // The box starts empty, and the account isn't made without it.
+  const agree = page.getByRole('checkbox', { name: /I agree/ });
+  await agree.uncheck();
+  await page.locator('form').getByRole('button', { name: 'Sign up' }).click();
+  expect(calls.some((call) => call.includes('/signup'))).toBe(false);
+  await agree.check();
   await page.locator('form').getByRole('button', { name: 'Sign up' }).click();
   await expect(page.getByRole('status')).toContainText('finish signing up');
   const signup = calls.find((call) => call.includes('/signup')) ?? '';
   expect(decodeURIComponent(signup)).toContain(`redirect_to=${new URL(page.url()).origin}/auth/callback`);
   expect(JSON.parse(bodies[0]).code_challenge ?? null).toBeNull();
-  // Only the yes is kept, never the birth date.
-  expect(JSON.parse(bodies[0]).data).toEqual({ age_ok: true });
+  // Only the yes and when they agreed are kept, never the birth date.
+  expect(JSON.parse(bodies[0]).data).toEqual({ age_ok: true, terms_ok: expect.any(String) });
 });
 
 // Fakes Supabase for an opened email link. The dashboard and new-password pages check the sign-in on the server,
@@ -112,6 +118,7 @@ test('a link this browser asked for signs in without asking', async ({ page }) =
   await page.getByLabel('Password').fill('a-long-password');
   await page.getByLabel('Birth month').selectOption('3');
   await page.getByLabel('Birth year').selectOption('2008');
+  await page.getByRole('checkbox', { name: /I agree/ }).check();
   await page.locator('form').getByRole('button', { name: 'Sign up' }).click();
   await expect(page.getByRole('status')).toContainText('finish signing up');
   await page.goto(`/auth/callback${linkHash('signup')}`);

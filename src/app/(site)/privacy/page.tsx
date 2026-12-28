@@ -10,19 +10,20 @@ const SECTIONS: Section[] = [
     title: 'Who we are',
     body: (
       <>
-        <p>Scholarly is run by <Operator />. It helps students and independent researchers find researchers and read research. In this policy, “we” means Scholarly and the people named here.</p>
-        <p>Questions or requests about your information go to <Email />.</p>
+        <p>Scholarly is run by <Operator />. It helps students and independent researchers find researchers and read research. In this policy, “we” means Scholarly and the person named here, who is responsible for your information.</p>
+        <p>This policy is a notice about what we do with information. Questions or requests go to <Email />.</p>
       </>
     ),
   },
   {
     id: 'age',
-    title: 'Age',
+    title: 'Age and parents',
     body: (
       <>
-        <p>Scholarly is for people 13 and older. If you’re under 13, please don’t use it or send us any information. If you’re under 18, read this with a parent or guardian.</p>
+        <p>Scholarly is for people 13 and older. If you’re under 13, please don’t use it or send us any information. If you’re under 18, you need a parent or guardian’s permission to use Scholarly, and please read this with them.</p>
         {BUILT.ageCheck && <p>To make an account, we ask for your birth month and year to check that you’re 13 or older. We save only that you passed, not the date. If the answer is under 13, we don’t keep the account, and a cookie stops that browser from trying again for 24 hours.</p>}
-        <p>If you think a child under 13 has given us information, email <Email /> and we’ll delete it.</p>
+        {BUILT.agreeStep && <p>At sign-up you tick a box to agree to the Terms and, if you’re under 18, to say that a parent or guardian says you can use Scholarly. We save that you ticked it and when. We don’t contact your parent or check their permission.</p>}
+        <p>If you think a child under 13 has given us information, email <Email /> and we’ll delete it. A parent or guardian can also email us about their child’s information. We may need to check who is asking first.</p>
       </>
     ),
   },
@@ -31,7 +32,7 @@ const SECTIONS: Section[] = [
     title: 'What we collect',
     body: (
       <>
-        <p>You can browse researchers and papers without an account. What you choose while signed out stays in your browser, apart from what a search needs (see “Who else receives information”).</p>
+        <p>You can browse researchers and papers without an account. While you’re signed out, your choices and work are kept in your browser, but your searches still reach our servers and some of the services listed below.</p>
         <h3>Your account</h3>
         <ul>
           <li>Your email address and a password. The password is stored scrambled, so we can’t read it.</li>
@@ -42,18 +43,20 @@ const SECTIONS: Section[] = [
         <ul>
           <li>Your research areas and the optional note about what interests you.</li>
           <li>Your profile paper: name, schools, goal, abstract, keywords, skills, projects, classes and reading, and any pictures you add.</li>
-          <li>Drafts of emails to researchers (the subject and message, never their email address) and your notes on papers.</li>
-          <li>Phrases you highlight in a paper to ask about, if explanations are available.</li>
+          <li>Drafts of emails to researchers (subject and message) and your notes on papers, including passages you add to them. A researcher’s email address isn’t saved as part of a draft, but anything you type into the subject or message is.</li>
+          <li>What you send us if you email us.</li>
         </ul>
         <h3>What you do</h3>
         <ul>
           <li>Which papers you’ve read, so we can recommend others.</li>
-          <li>A record of actions such as searching, opening a researcher’s profile, copying or opening an email draft or publishing your paper, with the date and research area. It reveals words on the home page.</li>
+          <li>A record of actions such as searching, opening a researcher’s profile, reading a paper, copying or opening an email draft or publishing your paper, with the date and research area. It tracks your progress on the home page. While you’re signed out it stays in your browser.</li>
         </ul>
-        <h3>Your rough location, only if you choose to give it</h3>
-        <p>You can share your location or type a ZIP code or city. We turn it into an area about 3 miles wide and keep that area, its place name and when you agreed. We never save your exact coordinates or ZIP code with your account. What you type into the place search can appear for a short time in our host’s request logs. “Change” lets you pick another place or remove the saved one.</p>
+        <h3>Your location, only if you choose to give it</h3>
+        {BUILT.coarseInBrowser
+          ? <p>“Use my location” turns your coordinates into an area about 3 miles wide in your browser, before anything is sent. A ZIP code or city you type goes to our server, which matches it against its own list of places. With your account we keep the area, its place name and when you agreed. Words typed into paper and name searches can appear for a limited time in our host’s request logs. “Change” lets you pick another place or remove the saved one.</p>
+          : <p>“Use my location” sends your browser’s exact coordinates to our server, which turns them into an area about 3 miles wide. A ZIP code or city you type also goes to our server, which matches it against its own list of places. With your account we keep the area, its place name and when you agreed, not the exact coordinates or ZIP code. Words typed into search boxes, including a ZIP code or city, can appear for a limited time in our host’s request logs. “Change” lets you pick another place or remove the saved one.</p>}
         <h3>Technical information</h3>
-        <p>Like any website, our servers receive your IP address, browser type and the pages and searches you request. We use this to run the site, fix problems and limit abuse.</p>
+        <p>Like any website, our servers receive your IP address, browser type and the pages and searches you request.</p>
       </>
     ),
   },
@@ -62,20 +65,20 @@ const SECTIONS: Section[] = [
     title: 'How we use it',
     body: (
       <ul>
-        <li>To sign you in and keep your work the same on your devices.</li>
-        <li>To show researchers, research projects and papers that match your areas and rough location.</li>
-        <li>To send account emails, such as confirming your address or resetting your password.</li>
-        <li>To keep the site safe, limit misuse and fix problems.</li>
+        <li>To sign you in, keep your work the same on your devices and show your progress.</li>
+        <li>To show researchers, research projects and papers that match your areas and location.</li>
+        <li>To send account emails, such as confirming your address or resetting your password, and to answer you.</li>
+        <li>To keep the site and the people using it safe, limit misuse, fix problems and meet legal duties.</li>
       </ul>
     ),
   },
   {
     id: 'where',
-    title: 'Where it is kept',
+    title: 'Where it is kept and who can see it',
     body: (
       <>
-        <p><strong>In your browser.</strong> Your choices, drafts, notes, profile paper and reading history are stored in this browser, even when you have an account. Signing out does not erase them. On a shared computer, clear this site’s data in your browser’s settings when you’re done.</p>
-        <p><strong>On our servers, if you’re signed in.</strong> A copy is saved to your account in a database run by Supabase, in the United States. The database is set up so that each account can read only its own saved work, apart from a paper you choose to share. The person who runs Scholarly has access to the database in order to run and fix the site.</p>
+        <p><strong>In your browser.</strong> Your choices, drafts, notes, profile paper and reading history are stored in this browser, even when you have an account. Signing out does not erase them, and what you did while signed out can be added to the next account that signs in on this browser. On a shared computer, clear this site’s data and your browsing history when you’re done.</p>
+        <p><strong>On our servers, if you’re signed in.</strong> A copy is saved to your account in a database run by Supabase, in the United States. Other users can’t read your saved work, apart from a paper you choose to share. The people who run and help build Scholarly can access the database, including drafts and unshared papers, to run, fix and protect the site. We may look at what you’ve saved or shared when it’s reported, when we’re looking into abuse or a safety problem, or when the law requires it.</p>
         <p>No website can promise perfect security. If something goes wrong with your information, we’ll tell you as the law requires.</p>
       </>
     ),
@@ -85,9 +88,9 @@ const SECTIONS: Section[] = [
     title: 'Sharing your profile paper',
     body: (
       <>
-        <p>Your profile paper is private until you create a share link. Then <strong>anyone with the link can read it</strong>, including your name, schools and pictures. We ask search engines not to list these pages, but we can’t control what people do with what they’ve read.</p>
-        <p>You can also pick a personal link like <code>/@YourName</code>. These can be guessed, so don’t use your birthday or anything private. Turning sharing off deletes the shared copy from our server. A name you’ve used stays reserved, even if you change it or delete your account, so an old link can never show someone else.</p>
-        <p>We block sharing when the paper’s text holds what looks like an email address or phone number. Check your pictures yourself.</p>
+        <p>Other users can’t see your profile paper until you create a share link. Then <strong>anyone with the link can read it</strong>, including your name, schools and pictures. We ask search engines not to list these pages, but we can’t control what people do with what they’ve read.</p>
+        <p>You can also pick a personal link like <code>/@YourName</code>. These can be guessed, so don’t use your birthday or anything private. Turning sharing off deletes the shared copy from our server. A name you’ve used, which may include your real name, stays on our list of used names, even if you change it or delete your account, so it isn’t given to someone else.</p>
+        <p>We try to block sharing when the text holds an email address or phone number. That check misses other things, such as social media names, street addresses and anything inside pictures, so read your paper over before you share it.</p>
       </>
     ),
   },
@@ -100,16 +103,17 @@ const SECTIONS: Section[] = [
         <ul>
           <li><strong>Supabase</strong> (database and sign-in): your account and saved work.{!BUILT.resend && ' It also sends our account emails.'}</li>
           <li><strong>Vercel</strong> (hosting): every request you make to the site, including your IP address.</li>
-          <li><strong>OpenAlex</strong> (research data): our server sends it your research areas, search words and questions, researcher names you search for, IDs of papers you’ve read, and profile keywords or highlighted terms used for recommendations. We don’t send your name, email or account.</li>
+          <li><strong>OpenAlex</strong> (research data): our server sends it your research areas, search words and questions, researcher names you search for, IDs of papers you’ve read, and profile keywords used for recommendations. We don’t send your name, email or account.</li>
           <li><strong>NSF and NIH</strong> (public grant databases): our server sends a research area and a US state.</li>
           <li><strong>MapTiler</strong> (maps): when you open the map, your browser contacts it directly, so it receives your IP address and the map area you view.</li>
-          <li><strong>Google</strong>: only if you choose to sign in with Google{BUILT.gmailSend ? ', open a draft in Gmail or send an email through Gmail' : ', or open a draft in Gmail'}.</li>
+          <li><strong>Google</strong>: if you choose to sign in with Google{BUILT.gmailSend ? ', open a draft in Gmail or send an email through Gmail' : ' or open a draft in Gmail'}. Our mailbox is also Gmail, so it holds what you email us.</li>
           {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you, such as a confirmation or password reset.</li>}
           <li><strong>Cloudflare</strong> (our domain name and email forwarding): it forwards email you send to <Email />, so it receives your address and message.</li>
+          <li><strong>Anthropic</strong> (AI tools we use to build and fix the site): these tools can be given access to the database, so they may process information held there.</li>
         </ul>
-        <p>Paper files that open inside Scholarly are fetched by our server, so the paper’s website doesn’t see you. If you follow a link to another site, that site’s own policy applies.</p>
+        <p>Paper files that open inside Scholarly are fetched by our server, which may keep a copy for up to a day, so the paper’s website usually sees our server rather than you. If you follow a link to another site, that site’s own policy applies.</p>
         <p>Typed questions are not saved to your account. Answers are held in our server’s memory for up to a day so the same question isn’t searched twice.</p>
-        <p>We may also share information if the law requires it, or to protect someone’s safety.</p>
+        <p>We may also share information if the law requires it, or to protect someone’s safety. If Scholarly moves to a company or a new owner, your information may move with it, still under this policy, and we’ll tell you first.</p>
       </>
     ),
   },
@@ -124,31 +128,44 @@ const SECTIONS: Section[] = [
       </>
     ) : (
       <>
-        <p>Scholarly doesn’t send email for you. You send your draft yourself, for example by copying it into your own mail app.</p>
-        <p>If you use “Open in Gmail”, a new Gmail tab opens with the address you typed, the subject and the message. They go from your browser to Google inside the link, and you press Send there. We don’t ask Google for any permission or read anything from your Gmail.</p>
-        <p>We never save the researcher’s email address. Your subject and message are saved as drafts, as described above.</p>
+        <p>Scholarly doesn’t send email to researchers for you. You send your draft yourself, for example by copying it into your own mail app.</p>
+        <p>If you use “Open in Gmail”, a new Gmail tab opens with the address you typed, the subject and the message. They go from your browser to Google inside the link, which can stay in your browser history, and you press Send there. We don’t ask Google for any permission or read anything from your Gmail.</p>
       </>
     ),
   },
   {
     id: 'ai',
     title: 'AI features',
-    body: <p>Scholarly has no AI features switched on. Before we turn one on, we’ll update this policy to say what it receives and who provides it. Search by question finds real papers and does not write answers.</p>,
+    body: <p>No AI features are switched on in Scholarly today. Before we turn one on, we’ll update this policy to say what it receives and who provides it.</p>,
   },
   {
     id: 'cookies',
     title: 'Cookies and browser storage',
     body: (
       <>
-        <p><strong>Cookies.</strong> We set cookies to sign you in and keep you signed in{BUILT.ageCheck && ', and, after an under-13 answer to the age question, one that lasts 24 hours'}. We don’t use advertising or analytics cookies, so there’s no cookie pop-up to click through.</p>
-        <p><strong>Browser storage.</strong> The site also saves your choices and work in your browser’s local storage, such as your research areas, drafts, profile paper, and which home page words you’ve seen. It’s what lets you use Scholarly without an account.</p>
+        <p><strong>Cookies.</strong> We use cookies to sign you in and keep you signed in{BUILT.ageCheck && ', and, after an under-13 answer to the age question, one that lasts 24 hours'}. We don’t use advertising or analytics cookies.</p>
+        <p><strong>Browser storage.</strong> The site also saves your choices, work and progress in your browser’s local storage. It’s what lets you use Scholarly without an account.</p>
         <p>You can block or clear both in your browser’s settings. Without cookies you can’t stay signed in, and clearing storage erases anything not saved to an account. We don’t track you across other websites, so there is nothing for a “Do Not Track” signal to change.</p>
       </>
     ),
   },
   {
+    id: 'keeping',
+    title: 'How long we keep it',
+    body: (
+      <ul>
+        <li>Your account, saved work and activity record: until you delete them or your account.</li>
+        <li>Emails you send us: as long as we need them to answer and to keep a record of safety or legal matters.</li>
+        <li>Logs and backups held by the services above: for a limited time under their own settings, so deleted information can remain there for a while.</li>
+        <li>Personal link names that have been used: kept, as described above.</li>
+        <li>Copies in your browser: until you clear them.</li>
+        <li>If Scholarly closes, we’ll try to tell account holders first so you can save your work, then delete account information.</li>
+      </ul>
+    ),
+  },
+  {
     id: 'choices',
-    title: 'Your choices and deleting your information',
+    title: 'Your choices and rights',
     body: (
       <>
         <ul>
@@ -157,9 +174,22 @@ const SECTIONS: Section[] = [
           {BUILT.accountDeletion
             ? <li>Delete your account and the information saved to it with “Delete account” at the bottom of your Profile page. It happens at once and also removes that account’s copy from the browser you’re using.</li>
             : <li>To delete your account and the information saved to it, email <Email /> from your account’s address.</li>}
-          <li>Ask for a copy of your information, or ask us to correct it, by emailing <Email />.</li>
+          <li>Ask for a copy of your information, or ask us to correct or delete it, by emailing <Email />.</li>
         </ul>
-        <p>We’ll reply within 30 days. We keep account information until you delete it or your account. Deleting doesn’t clear copies in your other browsers, or work you did while signed out. Short-term logs expire on their own, and a used personal link name stays reserved as described above.</p>
+        <p>We’ll reply as soon as we can, and within the time the law requires.</p>
+        <h3>If you’re under 18</h3>
+        <p>You can remove anything you’ve shared, for example by turning off your share link or deleting your paper, or you can ask us to remove it. Removing it can’t reach copies other people have already saved, downloaded or posted elsewhere.</p>
+      </>
+    ),
+  },
+  {
+    id: 'europe',
+    title: 'If you are in Europe or the UK',
+    body: (
+      <>
+        <p>We use your information on these legal grounds: to provide what you ask for (your account and saved work); with your consent (your location, which you can withdraw by removing the saved place); for our legitimate interests (keeping the site safe and working, and showing public research information); and to meet legal duties.</p>
+        <p>You can ask to see, correct, delete or get a copy of your information, ask us to limit how we use it, or object. You can also complain to your data protection authority. You don’t have to give us anything, but an account needs an email address.</p>
+        <p>We don’t make automated decisions that have legal or similarly important effects on you. Our recommendations are only suggestions.</p>
       </>
     ),
   },
@@ -168,15 +198,20 @@ const SECTIONS: Section[] = [
     title: 'If you are a researcher',
     body: (
       <>
-        <p>Scholarly shows researchers’ names, institutions, publications and grants taken from public sources: OpenAlex, NSF and NIH. We don’t publish email addresses or phone numbers.</p>
-        <p>If something about you is wrong, or you don’t want to appear, email <Email />. Records can also be corrected at the source.</p>
+        <p>Scholarly shows researchers’ names, institutions, publications and grants taken from public sources: OpenAlex, NSF, NIH and sites that host open-access papers. We don’t add email addresses or phone numbers, though public text such as a grant summary may contain one.</p>
+        <p>If something about you is wrong, or you don’t want to appear, email <Email /> and ask us to correct or remove it. Records can also be corrected at the source.</p>
       </>
     ),
   },
   {
     id: 'changes',
-    title: 'Changes to this policy',
-    body: <p>If we change this policy, we’ll update the date at the top. If a change affects how we use your information in an important way, we’ll tell you on the site or by email first. Scholarly is run from the United States, and your information is processed there.</p>,
+    title: 'Changes and where information goes',
+    body: (
+      <>
+        <p>If we change this policy, we’ll update the date at the top. If a change affects how we use your information in an important way, we’ll tell you on the site or by email before it takes effect.</p>
+        <p>Scholarly is run from the United States. Your information is processed there, and the services above may process it in other countries, where privacy laws can differ from yours.</p>
+      </>
+    ),
   },
 ];
 
@@ -184,7 +219,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      summary={<p>The short version: we keep what you need to use Scholarly, we don’t sell it or show ads, your location is only ever rough, and your profile paper is private unless you share it.</p>}
+      summary={<p>The short version: we keep what you need to use Scholarly, we don’t sell it or show ads, we save only a rough location, and other users see your profile paper only if you share it.</p>}
       sections={SECTIONS}
     />
   );

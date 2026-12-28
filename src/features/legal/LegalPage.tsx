@@ -13,14 +13,14 @@ export function Fact({ value, missing }: { value: string; missing: string }) {
 // Who is behind Scholarly, worded the same way on both pages.
 export const Operator = () => (
   <>
-    <Fact value={OPERATOR.name} missing="operator's full name" />, together with <Fact value={OPERATOR.guardian} missing="parent or guardian's full name" /> as parent or guardian, in <Fact value={OPERATOR.state} missing="state" />, United States
+    <Fact value={OPERATOR.name} missing="operator's full name" />, in <Fact value={OPERATOR.state} missing="state" />, United States
   </>
 );
 
 export const Email = () => <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 
 export default function LegalPage({ title, summary, sections }: { title: string; summary: React.ReactNode; sections: Section[] }) {
-  const draft = !OPERATOR.name || !OPERATOR.guardian || !OPERATOR.state || !OPERATOR.effective; // no effective date until the drafts are approved
+  const draft = !OPERATOR.name || !OPERATOR.state || !OPERATOR.effective; // no effective date until the drafts are approved
   return (
     <main className={styles.page}>
       {/* Title and the short version */}
