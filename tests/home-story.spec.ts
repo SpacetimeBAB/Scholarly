@@ -44,7 +44,12 @@ test('a visitor can take over every demo', async ({ page }) => {
   await expect(reader.getByLabel('Your notes')).toHaveValue('My note');
 
   const email = demo(page, 'Email drafts');
-  await email.getByLabel('Your message').fill('Hello');
+  await email.getByRole('button', { name: /Make a small ask/ }).click();
+  await expect(email.getByRole('textbox', { name: 'days and times' })).toBeFocused();
+  await email.getByRole('textbox', { name: 'your name' }).fill('Ada');
+  await expect(email.getByText('Thank you for your time,')).toContainText('Ada');
+  await expect(email).not.toContainText('@fau.edu');
+  await expect(email).not.toContainText('@barry.edu');
   await email.getByRole('button', { name: 'Open in Gmail' }).click();
   await expect(email.getByRole('status')).toContainText('Off it goes');
 

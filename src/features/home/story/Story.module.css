@@ -93,10 +93,27 @@ button.chip[data-on] { background: var(--highlight); }
 .summary { padding: var(--space-3); border-radius: 12px; background: var(--select-tint); animation: arrive 260ms var(--ease-out); }
 .summary .label { margin-top: 0; }
 
+/* A figure whose demo needs the whole width: words first, then the demo */
+.wide { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.wide > .copy { max-width: 640px; }
+
 /* Email: the draft leaves and a note takes its place */
 .mail { position: relative; }
-.composer { transition: transform 500ms var(--ease-in-out), opacity 500ms var(--ease-in-out); }
-.composer > .primary { margin-top: var(--space-3); }
+.composer { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--space-4); transition: transform 500ms var(--ease-in-out), opacity 500ms var(--ease-in-out); }
+/* The email's page, the guide beside it, and the buttons under both */
+.field .label { display: inline; margin-right: var(--space-2); }
+.field .meta { margin-top: var(--space-1); }
+.body { margin-top: var(--space-4); font-size: 16px; line-height: 1.9; }
+.demo .body p { margin-bottom: var(--space-3); }
+.blank { box-sizing: content-box; max-width: calc(100% - 12px); padding: 0 6px; border: 0; border-radius: 4px; background: var(--highlight-soft); font: inherit; line-height: 1.5; color: var(--ink); text-overflow: ellipsis; }
+.added { animation: arrive 260ms var(--ease-out); }
+.guide { border-left: 1px solid var(--hairline); padding-left: var(--space-4); }
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li { border-bottom: 1px solid var(--hairline); }
+.guide .row { font-size: 13px; font-weight: 600; }
+.guide .chip[aria-pressed='true'], .sheet .chip[aria-pressed='true'] { background: var(--highlight); }
+.foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.demo .foot p { margin: 0; }
 .composer[data-gone] { opacity: 0; transform: translate(40%, -30%) scale(0.4) rotate(8deg); }
 .sent { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); text-align: center; animation: arrive 300ms var(--ease-out) 250ms both; }
 
@@ -117,10 +134,13 @@ button.chip[data-on] { background: var(--highlight); }
 
 /* Tablet and phone: words above each demo */
 @media (max-width: 900px) {
+  .composer { grid-template-columns: minmax(0, 1fr); }
+  .guide { border-left: 0; padding-left: 0; }
   .figure, .flip { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-height: 0; padding: 64px 20px; }
   .flip > .copy { order: 0; }
 }
 @media (max-width: 560px) {
+  .sheet textarea { min-height: 88px; } /* the whole subject shows on a narrow screen */
   .figure, .flip { padding-inline: 16px; }
   /* The whole sample page has to fit on a phone screen */
   .stage { gap: var(--space-2); padding: 64px 16px 12px; }
@@ -136,5 +156,5 @@ button.chip[data-on] { background: var(--highlight); }
 
 @media (prefers-reduced-motion: reduce) {
   .land, .layer, .composer, .word > span, .word::after { transition: none; }
-  .detail, .arcDot, .profile, .reader, .summary, .sent, .sheet[data-fly], .shared { animation: none; }
+  .added, .detail, .arcDot, .profile, .reader, .summary, .sent, .sheet[data-fly], .shared { animation: none; }
 }

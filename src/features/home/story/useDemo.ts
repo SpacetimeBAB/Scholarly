@@ -18,9 +18,12 @@ export function useDemo(total: number) {
   const [seen, setSeen] = useState(false);
   const reduced = useReducedMotion();
 
-  // Plays only while at least 40% of the demo is on screen
+  // Plays only while on screen: 40% of the demo showing, or (for one taller than a phone) 40% of the screen filled by it
   useEffect(() => {
-    const watcher = new IntersectionObserver(([entry]) => setSeen(entry.intersectionRatio >= 0.4), { threshold: [0, 0.4] });
+    const watcher = new IntersectionObserver(
+      ([entry]) => setSeen(entry.intersectionRatio >= 0.4 || entry.intersectionRect.height >= 0.4 * (entry.rootBounds?.height ?? Infinity)),
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    );
     watcher.observe(ref.current!);
     return () => watcher.disconnect();
   }, []);
