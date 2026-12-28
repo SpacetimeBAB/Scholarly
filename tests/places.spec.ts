@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { coarseSource } from '../src/lib/recommendations/geohash';
 import { nearestPlaceLabel, resolvePlaceId, searchPlaces, searchPlacesNearZip } from '../src/lib/places';
 
 test('cities can be found and named outside the US', async () => {
@@ -11,4 +12,9 @@ test('cities can be found and named outside the US', async () => {
   const [oxford] = await searchPlaces('oxford, uk');
   expect((await resolvePlaceId(oxford.id))?.geohash).toHaveLength(5);
   expect((await searchPlacesNearZip('02139'))[0].label).toContain(', MA');
+});
+
+test('a device position is rounded before it leaves the browser', () => {
+  expect(coarseSource({ latitude: 42.3601, longitude: -71.0589 })).toEqual({ geohash: 'drt2z' });
+  expect(coarseSource({ placeId: 'p1' })).toEqual({ placeId: 'p1' });
 });
