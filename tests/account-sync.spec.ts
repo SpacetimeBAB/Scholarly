@@ -1,6 +1,7 @@
 // Account saving in the real pages: a signed-in student's areas and draft follow them to a new browser. Supabase is faked.
 import { test, expect, type Page } from '@playwright/test';
 import { VOCABULARY } from '../src/features/home/vocabulary';
+import { publish, readProfile } from '../src/storage/profile';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -251,12 +252,57 @@ test('starting over also removes the backup of the other draft', async ({ page }
   expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.backup.v1:u1'))).toBeNull();
 });
 
+test('signing out removes the saved work from this browser, and it comes back at the next sign-in', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()], ['paper', paperRow('Ada', 'Kept.')]]);
+  await signedIn(page, rows);
+  await page.goto('/profile');
+  await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Kept.');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const left = () => page.evaluate(() => Object.keys(window.localStorage).filter((k) => /scholarly\.(preferences|profile|sync)\..*:u1/.test(k) && !k.includes('notmine')));
+  await expect.poll(left).toEqual([]);
+  expect(JSON.stringify(rows.get('paper')?.content)).toContain('Kept.');
+  await page.goto('/profile');
+  await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Kept.');
+});
+
+test('a sign-out whose request fails still clears the saved work and its backups', async ({ page }) => {
+  await signedIn(page, new Map([['research', researchRow()], ['paper', paperRow('Ada', 'Kept.')]]));
+  await page.route((url) => url.pathname === '/auth/v1/logout', (route) => route.fulfill({ status: 500, headers: cors, json: { msg: 'no' } }));
+  await page.addInitScript(() => window.localStorage.setItem('scholarly.profile.backup.v1:u1', 'the version not chosen'));
+  await page.goto('/profile');
+  await expect(page.getByRole('textbox', { name: 'Abstract' })).toHaveValue('Kept.');
+  await expect(page.getByText('Saved to your account.')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => page.evaluate(() => window.localStorage.getItem('scholarly.profile.v1:u1'))).toBeNull();
+  expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.backup.v1:u1'))).toBeNull();
+});
+
+test('work the account does not have yet stays in this browser at sign-out', async ({ page }) => {
+  await signedIn(page, new Map([['research', researchRow()]]));
+  // The paper cannot be saved
+  await page.route((url) => url.pathname === '/rest/v1/student_saves', (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && request.postDataJSON()?.kind === 'paper') return route.fulfill({ status: 500, headers: cors, json: { message: 'no' } });
+    return route.fallback();
+  });
+  await page.goto('/profile');
+  await page.getByRole('textbox', { name: 'Abstract' }).fill('Not saved yet.');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  expect(await page.evaluate(() => window.localStorage.getItem('scholarly.profile.v1:u1'))).toContain('Not saved yet.');
+});
+
 // Opens one researcher's email draft, with faked search results
-async function openDraft(page: Page) {
+async function openDraft(page: Page, found: object | null = null, recentPublications: object[] = []) {
   const institution = { id: 'I1', name: 'MIT', city: 'Cambridge', region: 'MA', country_code: 'US', latitude: 42.36, longitude: -71.09 };
   const researcher = { id: 'A1', name: 'Dr. Ada Ray', institution, topics: ['Optics'], matchScore: 1, matchReasons: ['Optics'], distanceKm: 3, recentWorks: 3, affiliationLastSeenYear: 2026 };
   await page.route((url) => url.pathname === '/api/recommendations', (route) => route.fulfill({ json: { recommendations: [researcher], location: { geohash: 'dr5ru', label: 'New York, NY' } } }));
-  await page.route((url) => url.pathname === '/api/researchers/A1', (route) => route.fulfill({ status: 500, json: { error: 'no' } }));
+  await page.route((url) => url.pathname === '/api/researchers/A1', (route) => route.fulfill(recentPublications.length
+    ? { json: { worksCount: 2, recentPublications, topPublications: [], links: { openalex: 'https://openalex.org/A1' } } }
+    : { status: 500, json: { error: 'no' } }));
+  await page.route((url) => url.pathname === '/api/researchers/A1/email', (route) => route.fulfill({ json: { found } }));
   await page.route((url) => url.pathname === '/rest/v1/profiles', (route) =>
     route.fulfill({ headers: cors, json: [{ has_completed_onboarding: true, location_geohash: 'dr5ru', location_label: 'New York, NY' }] }));
   await page.goto('/researchers');
@@ -364,6 +410,7 @@ test('Open in Gmail carries the address, subject and message, and only the addre
   await page.context().route('https://mail.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'gmail' }));
   await openDraft(page);
   const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Your message' }).fill('');
   await expect(dialog.getByRole('button', { name: 'Open in Gmail' })).toBeDisabled();
   await dialog.getByRole('textbox', { name: 'To' }).fill('ray@example.edu');
   await dialog.getByRole('textbox', { name: 'Subject' }).fill('Your optics paper');
@@ -432,6 +479,123 @@ test('signed out, the composer says the draft is on this device only', async ({ 
   await page.addInitScript((value) => window.localStorage.setItem('scholarly.preferences.v1', value),
     JSON.stringify({ ...researchRow().content, location: newYork }));
   await openDraft(page);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('With an account, we fill in a public address', { exact: false })).toBeVisible();
   await page.getByRole('textbox', { name: 'Your message' }).fill('Just here.');
-  await expect(page.getByRole('dialog').getByText('Saved on this device only').first()).toBeVisible();
+  await expect(dialog.getByText('Saved on this device only').first()).toBeVisible();
+  // Copying and sending ask for an account first, and the text stays theirs to read
+  for (const name of ['Copy draft', 'Open in Gmail']) {
+    await dialog.getByRole('button', { name }).click();
+    await expect(dialog.getByText('Sign up to send your email')).toBeVisible();
+    if (process.env.SHOT && name === 'Copy draft') for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: `${process.env.SHOT}-signup-${width}.png`, animations: 'disabled' });
+    }
+    await dialog.getByRole('button', { name: 'Keep editing' }).click();
+  }
+  await dialog.getByRole('link', { name: 'Open in Gmail' }).waitFor({ state: 'detached' });
+  await dialog.getByRole('button', { name: 'Copy draft' }).click();
+  await dialog.getByRole('link', { name: 'Sign up' }).click();
+  await expect(page).toHaveURL(/\/login\?mode=signup/);
+  expect(await page.evaluate(() => window.localStorage.getItem('scholarly.preferences.v1'))).toContain('Just here.');
+});
+
+test('a new draft starts empty, fills a public address, and checks before leaving for Gmail', async ({ page }) => {
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await page.context().route('https://mail.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'gmail' }));
+  await page.route((url) => url.pathname === '/api/profile/share', (route) => route.fulfill({ json: { token: 'abc', name: { handle: 'SamR1234', changeableAt: '2027-01-01T00:00:00.000Z' } } }));
+  const paper = (id: string, title: string, year: number) => ({ id, title, year, venue: null, citedBy: 0 });
+  await openDraft(page, { email: 'ray@example.edu', source: 'paper', year: 2025 }, [paper('W1', 'Bending light in thin films', 2025), paper('W2', 'Slow light in cold gases', 2024)]);
+  const dialog = page.getByRole('dialog');
+  const message = dialog.getByRole('textbox', { name: 'Your message' });
+  await expect(dialog.getByRole('textbox', { name: 'To' })).toHaveValue('ray@example.edu');
+  await expect(dialog.getByText('Public address from their paper (2025).', { exact: false })).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Subject' })).toHaveValue('High school student: a question about your work on Optics');
+  // Nothing is written for them
+  await expect(message).toHaveValue('');
+  await expect(dialog.getByText('Show you read their work')).toBeVisible();
+  // Opening the composer alone saves nothing
+  expect(rows.get('research')?.content.drafts ?? {}).toEqual({});
+  // Copying a sentence from the example brings a gentle warning, and rewording it clears it
+  const nudge = dialog.getByText('Some of this matches the example.', { exact: false });
+  await message.fill('I have spent two summers logging insects in our school garden.');
+  await expect(nudge).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Copy draft' })).toBeEnabled();
+  if (process.env.SHOT) for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${process.env.SHOT}-nudge-${width}.png`, animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await message.fill('I counted bees behind my house.');
+  await expect(nudge).toBeHidden();
+  // Tapping one of their papers puts only its title in
+  await message.fill('I read ');
+  await message.press('End');
+  await dialog.getByRole('button', { name: 'Slow light in cold gases (2024)' }).click();
+  await expect(message).toHaveValue('I read “Slow light in cold gases” (2024)');
+  await message.fill('Dear Dr. Ray,\n\nMy name is [your name].\n\nThank you for your time,');
+
+  // The profile link arrives as a visible sentence above the sign-off, which they can edit
+  await dialog.getByRole('button', { name: 'Attach my profile paper' }).click();
+  await dialog.getByRole('button', { name: /Add a link to it/ }).click();
+  await expect(message).toHaveValue(/what I’ve worked on so far: http:\/\/localhost:3000\/@SamR1234\n\nThank you for your time,/);
+  if (process.env.SHOT) for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${process.env.SHOT}-composer-${width}.png`, animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await dialog.getByRole('button', { name: 'Attach my profile paper' }).click();
+  await dialog.getByRole('button', { name: /Save it as a PDF/ }).click();
+  await dialog.getByRole('button', { name: 'Open in Gmail' }).click();
+  await expect(dialog.getByText('1 blank is still in your email', { exact: false })).toBeVisible();
+  await expect(dialog.getByText('Gmail won’t add it for you', { exact: false })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-reminder.png`, animations: 'disabled' });
+  const opened = page.context().waitForEvent('page');
+  await dialog.getByRole('link', { name: 'Open Gmail' }).click();
+  expect(new URL((await opened).url()).searchParams.get('body')).toContain('attached my Scholarly profile as a PDF');
+  expect(JSON.stringify(rows.get('research')?.content)).not.toContain('ray@example.edu');
+});
+
+test('adding the link when sharing is off opens the share window, and Escape returns to the email', async ({ page }) => {
+  const blank = readProfile(null);
+  const paper = publish({ ...blank, field: 'Physics', name: 'Sam', goal: 'the sky', abstract: 'Light.' }, []);
+  await signedIn(page, new Map<string, Row>([['research', researchRow()], ['paper', { updated_at: '2026-01-01T00:00:00.000Z', content: { profile: paper, figures: [] } }]]));
+  await page.route((url) => url.pathname === '/api/profile/share', (route) => route.fulfill({ json: { token: null, name: null } }));
+  await openDraft(page);
+  await page.getByRole('button', { name: 'Attach my profile paper' }).click();
+  await page.getByRole('button', { name: /Add a link to it/ }).click();
+  const share = page.getByRole('dialog', { name: 'Share your paper' });
+  await expect(share.getByRole('button', { name: 'Create link' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(share).toBeHidden();
+  await expect(page.getByRole('textbox', { name: 'Your message' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Your message' })).not.toHaveValue(/Scholarly profile/);
+});
+
+test('typing while the share link loads is kept', async ({ page }) => {
+  await signedIn(page, new Map<string, Row>([['research', researchRow()]]));
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route((url) => url.pathname === '/api/profile/share', async (route) => { await held; await route.fulfill({ json: { token: 'abc', name: null } }); });
+  await openDraft(page);
+  const dialog = page.getByRole('dialog');
+  const message = dialog.getByRole('textbox', { name: 'Your message' });
+  await dialog.getByRole('button', { name: 'Attach my profile paper' }).click();
+  await dialog.getByRole('button', { name: /Add a link to it/ }).click();
+  await message.fill('Typed while waiting.');
+  answer();
+  await expect(message).toHaveValue(/^Typed while waiting\.\n\n.*\/p\/abc$/);
+});
+
+test('a paper title goes at the end of a saved draft that has not been clicked into', async ({ page }) => {
+  const row = researchRow();
+  (row.content as Record<string, unknown>).drafts = { A1: { name: 'Dr. Ada Ray', text: 'Dear Dr. Ray,\n\nI read', at: '2026-12-01T00:00:00.000Z' } };
+  await signedIn(page, new Map<string, Row>([['research', row]]));
+  await openDraft(page, null, [{ id: 'W1', title: 'Slow light', year: 2024, venue: null, citedBy: 0 }]);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('textbox', { name: 'Your message' })).toHaveValue(/I read/);
+  await dialog.getByRole('button', { name: 'Slow light (2024)' }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Your message' })).toHaveValue('Dear Dr. Ray,\n\nI read “Slow light” (2024)');
 });

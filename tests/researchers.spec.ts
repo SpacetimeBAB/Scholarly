@@ -1,3 +1,5 @@
+import { EXAMPLE, addAboveSignOff, blanksIn, copiesExample, insertTitle, promisesPdf, suggestSubject } from '../src/features/researchers/compose';
+import { emailFromNsf, emailFromPapers, universityDomain } from '../src/lib/researchers/email';
 import { test, expect } from '@playwright/test';
 import { MAX_MILES, MIN_MILES, arcPoints, circleRing, gmailComposeUrl, groupByUniversity, initials, kmFromMiles, miles, talkingPoints, tileWarning, touchesArea, verifiedRecently } from '../src/features/researchers/helpers';
 import { isEmailAddress, rawMessage } from '../src/features/researchers/gmailSend';
@@ -7,6 +9,7 @@ import { authorMergeKeys, topicFilterForInterest } from '../src/lib/recommendati
 import { toAuthorCard, toAuthorMatches } from '../src/lib/recommendations/authors';
 import { openAlexFailureResponse } from '../src/lib/openalex/client';
 import { checkRateLimit } from '../src/lib/rate-limit';
+import { isRemoved } from '../src/lib/removed';
 import type { ResearcherSummary } from '../src/lib/recommendations/types';
 
 const person = (id: string, instId: string): ResearcherSummary => ({
@@ -130,6 +133,18 @@ test('tileWarning ignores a lost tile but reports a map that cannot load', () =>
   expect(tileWarning(true, 3, 0)).toBe(false); // tiles are back
 });
 
+// Universities are pinned at their campuses, not their city's center
+test('university pins sit on campus', async () => {
+  const { default: institutions } = await import('../data/openalex-institutions.json', { with: { type: 'json' } });
+  const at = (name: string) => institutions.find((institution) => institution.name === name)!;
+  expect(at('Florida International University').lat).toBeCloseTo(25.757, 2);
+  expect(at('Florida International University').lng).toBeCloseTo(-80.374, 2);
+  expect(at('Barry University').lat).toBeCloseTo(25.879, 2);
+  expect(at('Columbia University').lat).toBeCloseTo(40.808, 2);
+  // Wikidata has this one at another university's town, so it keeps its own city
+  expect(at('Universidade Federal de Ouro Preto').lat).toBeCloseTo(-20.39, 1);
+});
+
 test('several topics are OR-ed inside one OpenAlex filter', () => {
   expect(topicFilterForInterest({ resolvedTopicIds: ['T1', 'T2'] })).toBe('primary_topic.id:T1|T2');
   expect(topicFilterForInterest({ presetSlug: 'ai-ml' })).toBe('primary_topic.field.id:17');
@@ -169,4 +184,64 @@ test('name search puts the most cited first and picks the university they have b
   expect(card.institution).toEqual({ id: 'I2', name: 'Two', lat: 2, lng: 3 });
   expect(card.affiliationLastSeenYear).toBe(2025);
   expect(toAuthorCard({}, []).institution).toBeNull();
+});
+
+test('someone on the removal list is not suggested by name', () => {
+  const found = toAuthorMatches([{ id: 'https://openalex.org/A1', display_name: 'Ada Ray' }, { id: 'https://openalex.org/A2', display_name: 'Bo Diaz' }], new Set(['A1']));
+  expect(found.map((a) => a.id)).toEqual(['A2']);
+  expect(isRemoved('https://openalex.org/a1', new Set(['A1']))).toBe(true);
+  expect(isRemoved(null, new Set(['A1']))).toBe(false);
+});
+
+test('an email is only taken when it is theirs and at their university', () => {
+  expect(universityDomain('https://www.cs.ufl.edu/')).toBe('ufl.edu');
+  expect(universityDomain('https://www.ox.ac.uk')).toBe('ox.ac.uk');
+  expect(universityDomain(null)).toBeNull();
+  const work = (line: string) => [{ publication_year: 2025, authorships: [{ author: { id: 'https://openalex.org/A1' }, raw_affiliation_strings: [line] }] }];
+  const from = (line: string) => emailFromPapers(work(line), 'A1', 'Ada M. Ray', 'ufl.edu')?.email ?? null;
+  expect(from('Physics, UF. Electronic address: aray@phys.ufl.edu.')).toBe('aray@phys.ufl.edu');
+  expect(from('Physics, UF. aray@old.edu')).toBeNull(); // an old employer
+  expect(from('Physics, UF. office@ufl.edu')).toBeNull(); // not a person
+  expect(from('Physics, UF. aray@notufl.edu')).toBeNull();
+  expect(emailFromPapers(work('aray@ufl.edu'), 'A2', 'Ada Ray', 'ufl.edu')).toBeNull(); // another author's line
+  expect(from('Physics, UF. Corresponding author: bob.ray@ufl.edu')).toBeNull(); // a namesake or co-author
+  expect(from('Physics, UF. bray@ufl.edu')).toBeNull();
+  // only papers from the last five years
+  const dated = (year: number) => emailFromPapers([{ ...work('aray@ufl.edu')[0], publication_year: year }], 'A1', 'Ada Ray', 'ufl.edu', new Date('2026-12-28'));
+  expect(dated(2021)?.year).toBe(2021);
+  expect(dated(2020)).toBeNull();
+  for (const theirs of ['ada.ray', 'ray.ada', 'mray', 'ray', 'ada.ray2']) expect(from(`UF. ${theirs}@ufl.edu`)).toBe(`${theirs}@ufl.edu`);
+});
+
+test('an NSF address needs the full name and the university domain, and only one of them', () => {
+  const award = (piEmail: string, piFirstName = 'Ada') => ({ piFirstName, piLastName: 'Ray', piEmail, startDate: '09/01/2024' });
+  expect(emailFromNsf([award('ada.ray@ufl.edu')], 'Ada Ray', 'ufl.edu')).toEqual({ email: 'ada.ray@ufl.edu', source: 'nsf', year: 2024 });
+  expect(emailFromNsf([award('ada.ray@mit.edu')], 'Ada Ray', 'ufl.edu')).toBeNull();
+  expect(emailFromNsf([award('al.ray@ufl.edu', 'Al')], 'Ada Ray', 'ufl.edu')).toBeNull();
+  expect(emailFromNsf([award('ada.ray@ufl.edu'), award('ray2@ufl.edu')], 'Ada Ray', 'ufl.edu')).toBeNull();
+  expect(emailFromNsf([{ coPDPI: ['Ada Ray ada@ufl.edu'], startDate: '09/01/2024' }], 'Ada Ray', 'ufl.edu')?.email).toBe('ada@ufl.edu');
+  expect(emailFromNsf([{ ...award('ada.ray@ufl.edu'), startDate: '09/01/2015' }], 'Ada Ray', 'ufl.edu')).toBeNull(); // too old
+});
+
+test('the suggested subject, paper titles, old blanks and profile sentence', () => {
+  const paper = { id: 'W1', title: 'Bending light', year: 2025, venue: null, citedBy: 0 };
+  expect(suggestSubject(undefined)).toBe('High school student: a question about your research');
+  // only the title goes in, where the cursor is
+  expect(insertTitle('', paper, 0)).toBe('“Bending light” (2025)');
+  expect(insertTitle('I read today.', paper, 6)).toBe('I read “Bending light” (2025) today.');
+  expect(insertTitle('I read it.', paper, 7, 9)).toBe('I read “Bending light” (2025).');
+  expect(blanksIn('My name is [your name].')).toHaveLength(1);
+  expect(blanksIn('As shown in [1] and [2].')).toEqual([]);
+  const draft = 'Dear Dr. Ray,\n\nHello.\n\nThank you for your time,\nSam';
+  expect(addAboveSignOff(draft, 'My profile.')).toContain('My profile.\n\nThank you for your time,');
+  expect(addAboveSignOff('Hello', 'My profile.')).toBe('Hello\n\nMy profile.');
+  expect(promisesPdf('I’ve attached my Scholarly profile as a PDF, so you can see.')).toBe(true);
+});
+
+test('a copied example sentence is noticed, but greetings, thanks and everyday phrases are not', () => {
+  expect(copiesExample(EXAMPLE.body.join('\n\n'))).toBe(true);
+  expect(copiesExample('Hello. I HAVE spent two summers logging insects in our school garden!')).toBe(true);
+  expect(copiesExample(`${EXAMPLE.greeting}\n\n${EXAMPLE.signOff}\n${EXAMPLE.name}`)).toBe(false);
+  expect(copiesExample('My name is Alex, and I am a junior at Hill High School. Would you have 20 minutes to talk? I am free weekdays after school. Thank you for your time.')).toBe(false);
+  expect(copiesExample('')).toBe(false);
 });

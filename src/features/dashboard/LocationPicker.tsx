@@ -18,7 +18,7 @@ export default function LocationPicker({ onPick, busy = false }: { onPick: (sour
 
   const pick = (source: Source) => { setError(null); setPlaces(null); onPick(source); };
 
-  // Uses the browser's location (the coordinates go to our server once and are reduced to a coarse place).
+  // Uses the browser's location (it is rounded to a coarse area before anything is sent).
   const useMyLocation = () => {
     if (!navigator.geolocation) { setError('This browser cannot share its location. Type a ZIP or city instead.'); return; }
     navigator.geolocation.getCurrentPosition(
@@ -34,7 +34,7 @@ export default function LocationPicker({ onPick, busy = false }: { onPick: (sour
     if (query.trim().length < 2) return;
     setSearching(true); setError(null);
     try {
-      const response = await fetch(`/api/places?q=${encodeURIComponent(query.trim())}`);
+      const response = await fetch('/api/places', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: query.trim() }) });
       const data = await response.json() as { results?: Place[]; error?: string };
       if (!response.ok) throw new Error(data.error ?? 'Could not search places.');
       setPlaces(data.results ?? []);

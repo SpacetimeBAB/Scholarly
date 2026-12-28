@@ -3,6 +3,7 @@
 // useRanked: fetches the ranked researchers around an origin (the saved place or a temporary map spot) within a radius.
 // Only a coarse geohash is ever kept; a temporary spot and radius changes are never saved.
 import { useEffect, useRef, useState } from 'react';
+import { coarseSource } from '../../lib/recommendations/geohash';
 import { updatePreferences, type Interest, type StoredLocation } from '../../storage/preferences';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { recordProgress } from '../../storage/progress';
@@ -28,7 +29,7 @@ export function useRanked(interest: Interest | null, location: StoredLocation | 
     const controller = new AbortController();
     (async () => {
       if (hit) { setDone({ key, interestId: interest.id, results: hit, error: null }); return; }
-      const where = source ?? { geohash: origin };
+      const where = source ? coarseSource(source) : { geohash: origin };
       const response = await fetch('/api/recommendations', {
         method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
         // persist: a newly picked place is saved to the account; map spots and radius changes never are

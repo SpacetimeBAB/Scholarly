@@ -28,10 +28,19 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Search guards (starting values, easy to change): 30 new questions a day per account (15 signed out), answers cached in server memory for a day, preprints and retracted papers left out. Questions are not stored.
 
 ## Email
-- In-app composer: send through the student's own Gmail sign-in, or keep a local draft. The student types the recipient address.
-- Now (Dec 27): To, Subject and message boxes, with "Open in Gmail" (a new Gmail tab, filled in; the student presses Send there; no Google permission or review) and "Copy draft". Sending from inside Scholarly ("Send", with an "are you sure?" step) is built and stays off until Google approves it (`NEXT_PUBLIC_GMAIL_SEND`). When it is on, "Open in Gmail" stays beside it, for school accounts that block Send.
+- In-app composer: send through the student's own Gmail sign-in, or keep a local draft.
+- "Open in Gmail" (a new Gmail tab, filled in; the student presses Send there) and "Copy draft". Sending from inside Scholarly ("Send", with an "are you sure?" step) is built and stays off until Google approves it (`NEXT_PUBLIC_GMAIL_SEND`). When it is on, "Open in Gmail" stays beside it, for school accounts that block Send.
 - The address is never saved. The subject saves with the draft.
 - Gmail send scope is believed "sensitive", not "restricted": confirm against Google's scope table before launch.
+- Redesign (his ask and approved mockup, Dec 28): as large as the reader over a slightly blurred page; To filled with the researcher's public address when known; a suggested subject; a guide beside the email (six steps, their paper titles, an invented example); "Attach my profile paper". No AI.
+- The message starts empty (his change, Dec 28): a ready-made outline would lead to generic, spam-like emails. The guide and the read-only example show how; nothing puts them into the draft. Tapping a paper inserts only its title.
+- Account to send (his yes, Dec 28): anyone can write a draft with the guide. Filling in the researcher's address, Copy draft, Open in Gmail and Send need an account that passed the age and Terms steps; the address lookup refuses everyone else.
+- Gentle warning (his yes, Dec 28): when the message has 8 or more words in a row from the example, a line asks the student to put it in their own words. It never blocks copying or sending; greetings and thanks don't count.
+- The guide follows the structure of a cold-email template a friend gave him. It is in our own words; nothing from the friend's email is used.
+- The profile is never added silently (his rule, Dec 28): a visible sentence the student can edit, with their share link, or saying the PDF is attached. Gmail links can't carry files, so "Open in Gmail" reminds them to attach it.
+- Claude's picks, easy to change: drafts saved while there was an outline still get a reminder about unfilled blanks; in-app Send is off while blanks or the PDF line remain; addresses come from their papers first, then NSF.
+- A paper's address is used only if the paper is from the last 5 years (2021 or later in 2026), otherwise the box stays empty (his yes, Dec 28).
+- The same five years apply to NSF grant records, by the grant's start date (PR review, Dec 28).
 
 ## Login (wireframe: `Scholarly 2.pdf`)
 - Centered white card over a swaying Earth globe with paper icons flying off; Log in / Sign up toggle; "Join a web of scholars"; email and password; Google sign-in; Cloudflare Turnstile.

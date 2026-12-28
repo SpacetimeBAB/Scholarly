@@ -1,4 +1,5 @@
 // The "near me" requests: researchers (onboarding's location step, and the Dashboard outside the US) and projects.
+import { coarseSource } from '../../lib/recommendations/geohash';
 import type { NearbyProjects } from '../../lib/projects/nearby';
 import type { NearbyPreprint } from '../../lib/projects/types';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
@@ -11,7 +12,7 @@ type Where = Source | { geohash: string };
 
 // Posts one search for a location and area. A newly picked place (not a saved geohash) is saved to the account.
 async function post<T>(url: string, location: Where, topic: string, signal: AbortSignal, extra: object = {}) {
-  const response = await fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, topic, ...extra, ...location, persist: !('geohash' in location) }) });
+  const response = await fetch(url, { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ consent: true, topic, ...extra, ...coarseSource(location), persist: !('geohash' in location) }) });
   // A timeout or crash answers with a web page, not JSON.
   const data = await response.json().catch(() => null) as (T & { error?: string }) | null;
   if (!response.ok || !data) throw new Error(data?.error ?? 'Could not load nearby research.');
