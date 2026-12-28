@@ -3,7 +3,7 @@ import { aiEnabled, askClaude } from '../../../../../lib/ai/claude';
 import { ANSWER_MAX, ASKED_MAX, HISTORY_MAX, PASSAGE_MAX, QUESTION_MAX, questionRequest, summaryRequest, type Turn } from '../../../../../lib/ai/paperPrompt';
 import { NoPaperText, paperText } from '../../../../../lib/ai/paperText';
 import { findSummary, saveSummary } from '../../../../../lib/ai/summaryStore';
-import { isAllowedOrigin, requireApiAccess } from '../../../../../lib/api/guard';
+import { isAllowedOrigin, requireCheckedUser } from '../../../../../lib/api/guard';
 import { checkRateLimit, refundRateLimit } from '../../../../../lib/rate-limit';
 import { normalizeWorkId } from '../../../../../lib/papers/mapper';
 import { AI_DAILY_LIMIT } from '../../../../../storage/preferences';
@@ -15,8 +15,8 @@ const short = (value: unknown, max: number): value is string => typeof value ===
 
 // The saved summary of a paper, if anyone has asked for one before. Free, so it doesn't count.
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAccess('paper-summary');
-  if (auth.response) return auth.response;
+  const auth = await requireCheckedUser('paper-summary');
+  if (!auth.user || auth.response) return auth.response;
   const id = normalizeWorkId((await context.params).id);
   if (!id) return fail('Paper id is invalid.', 400);
   if (!aiEnabled()) return fail('AI explanations aren’t switched on yet.', 503);
@@ -25,8 +25,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
 // Summarizes a paper or answers a question about it with Scholarly's own key.
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = await requireApiAccess('paper-ai', 10, 5);
-  if (auth.response) return auth.response;
+  const auth = await requireCheckedUser('paper-ai', 10);
+  if (!auth.user || auth.response) return auth.response;
   if (!isAllowedOrigin(request)) return fail('Origin not allowed.', 403);
   const id = normalizeWorkId((await context.params).id);
   if (!id) return fail('Paper id is invalid.', 400);
@@ -47,7 +47,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   // The daily allowance, counted here as well as in the browser because these answers cost money
-  const day = `ai-day:${auth.caller}`;
+  const day = `ai-day:${auth.user.id}`;
   if (!checkRateLimit(day, AI_DAILY_LIMIT, 86_400_000)) return fail('You have used today’s AI messages. They come back tomorrow.', 429);
   try {
     const paper = await paperText(id);

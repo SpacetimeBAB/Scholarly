@@ -1,9 +1,10 @@
 // The student's share link: create or update it (POST), look it up (GET), turn it off (DELETE).
+// Only POST needs a finished sign-up, so anyone can still see and turn off their link.
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { HANDLE_CHANGE_DAYS } from '../../../../features/profile/handle';
 import { cleanShared, MAX_SHARED_BYTES } from '../../../../features/profile/shared';
-import { isAllowedOrigin, requireApiUser } from '../../../../lib/api/guard';
+import { isAllowedOrigin, requireApiUser, requireCheckedUser } from '../../../../lib/api/guard';
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 // 42P01 / PGRST205 mean the table isn't there yet: the migration still has to be run.
@@ -27,7 +28,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!isAllowedOrigin(request)) return fail('Forbidden', 403);
-  const { supabase, user, response } = await requireApiUser('profile-share', 30);
+  const { supabase, user, response } = await requireCheckedUser('profile-share', 30);
   if (!user || response) return response;
 
   const raw = await request.text();
