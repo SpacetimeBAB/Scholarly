@@ -7,7 +7,7 @@ import styles from './Researchers.module.css';
 
 type Step = 'idle' | 'confirm' | 'sending' | 'sent';
 
-export default function SendGmail({ email, onSent }: { email: Email; onSent: () => void }) {
+export default function SendGmail({ email, onSent, blocked }: { email: Email; onSent: () => void; blocked?: string }) {
   const key = JSON.stringify(email);
   // Each step belongs to the exact email it was taken for, so editing anything starts over.
   const [state, setState] = useState<{ key: string; step: Step; message?: string }>({ key, step: 'idle' });
@@ -57,9 +57,10 @@ export default function SendGmail({ email, onSent }: { email: Email; onSent: () 
           </div>
         </div>
       ) : (
-        <button type="button" className={styles.primary} onClick={review} disabled={!complete || step !== 'idle'}>{step === 'sending' ? 'Sending…' : 'Send'}</button>
+        <button type="button" className={styles.primary} onClick={review} disabled={!complete || Boolean(blocked) || step !== 'idle'}>{step === 'sending' ? 'Sending…' : 'Send'}</button>
       )}
       {step === 'idle' && !complete && <p className={styles.muted}>To send, fill in To, Subject and your message.</p>}
+      {step === 'idle' && complete && blocked && <p className={styles.muted}>{blocked}</p>}
       <p role="status" className={styles.muted}>{message}</p>
     </div>
   );
