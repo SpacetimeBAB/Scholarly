@@ -131,6 +131,18 @@ test('tileWarning ignores a lost tile but reports a map that cannot load', () =>
   expect(tileWarning(true, 3, 0)).toBe(false); // tiles are back
 });
 
+// Universities are pinned at their campuses, not their city's center
+test('university pins sit on campus', async () => {
+  const { default: institutions } = await import('../data/openalex-institutions.json', { with: { type: 'json' } });
+  const at = (name: string) => institutions.find((institution) => institution.name === name)!;
+  expect(at('Florida International University').lat).toBeCloseTo(25.757, 2);
+  expect(at('Florida International University').lng).toBeCloseTo(-80.374, 2);
+  expect(at('Barry University').lat).toBeCloseTo(25.879, 2);
+  expect(at('Columbia University').lat).toBeCloseTo(40.808, 2);
+  // Wikidata has this one at another university's town, so it keeps its own city
+  expect(at('Universidade Federal de Ouro Preto').lat).toBeCloseTo(-20.39, 1);
+});
+
 test('several topics are OR-ed inside one OpenAlex filter', () => {
   expect(topicFilterForInterest({ resolvedTopicIds: ['T1', 'T2'] })).toBe('primary_topic.id:T1|T2');
   expect(topicFilterForInterest({ presetSlug: 'ai-ml' })).toBe('primary_topic.field.id:17');

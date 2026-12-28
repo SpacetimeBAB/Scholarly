@@ -10,7 +10,7 @@ export type RecommendationCandidate = ResearcherCandidate & { interestProfile: I
 export type Recommendation = ResearcherSummary;
 
 export const MATCH_SCORE_CONFIG = {
-  algorithmVersion: 'pass-5f',
+  algorithmVersion: 'pass-5g',
   interest: 0.55,
   recency: 0.2,
   impact: 0.1,
