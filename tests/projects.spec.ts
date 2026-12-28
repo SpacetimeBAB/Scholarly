@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { cleanAbstract, fromNih, fromNsf, fromNsfPublication, matchAuthor, matchInstitution, pickPreprints, relevance, titleCase, unwrapLines } from '../src/lib/projects/map';
+import { cleanAbstract, fromNih, fromNsf, fromNsfPublication, matchAuthor, pickPreprints, relevance, titleCase, unwrapLines } from '../src/lib/projects/map';
+import { matchInstitutions, NAMED_IDS } from '../src/lib/projects/institutions';
+import universities from '../data/openalex-institutions.json';
 
 test('grant records never keep emails or phone numbers', () => {
   const grant = fromNsf({ id: '1', title: 'Dark matter', pdPIName: 'Ada Lee', coPDPI: ['Bo C Diaz bo@uni.edu'], awardeeName: 'Test University', abstractText: 'Write to ada@uni.edu or 305-555-0100.\r\n<br/>This award reflects NSF\'s statutory mission and more.' });
@@ -46,33 +48,51 @@ test('hard-wrapped NIH abstracts become paragraphs', () => {
 const author = (id: string, name: string, works: number, at = 'I1', field = 'Genetics') => ({ id: `https://openalex.org/${id}`, display_name: name, works_count: works, last_known_institutions: [{ id: `https://openalex.org/${at}` }], topics: [{ subfield: { display_name: field } }] });
 
 test('different middle initials are different people', () => {
-  expect(matchAuthor('John A Smith', 'I1', [author('A1', 'John B. Smith', 5)])).toEqual({ researcherId: null, matches: [] });
-  expect(matchAuthor('John A Smith', 'I1', [author('A2', 'John Smith', 5)]).researcherId).toBe('A2');
+  expect(matchAuthor('John A Smith', ['I1'], [author('A1', 'John B. Smith', 5)])).toEqual({ researcherId: null, matches: [] });
+  expect(matchAuthor('John A Smith', ['I1'], [author('A2', 'John Smith', 5)]).researcherId).toBe('A2');
 });
 
 test('people are only linked to a profile when one record at the university clearly fits', () => {
-  const index = [{ name: 'University of Miami' }, { name: 'University of California' }, { name: 'University of California, Berkeley' }];
-  expect(matchInstitution('University of Miami School of Medicine', index)?.name).toBe('University of Miami');
-  expect(matchInstitution('University of California, Berkeley', index)?.name).toBe('University of California, Berkeley');
-  expect(matchInstitution('Miami Dade College', index)).toBeNull();
-  expect(matchAuthor('Kevin P Knudson', 'I1', [author('A1', 'Kevin P. Knudson', 9)]).researcherId).toBe('A1');
-  expect(matchAuthor('Kevin Knudson', 'I1', [author('A2', 'Karl Knudson', 9)]).researcherId).toBeNull();
+  expect(matchAuthor('Kevin P Knudson', ['I1'], [author('A1', 'Kevin P. Knudson', 9)]).researcherId).toBe('A1');
+  expect(matchAuthor('Kevin Knudson', ['I1'], [author('A2', 'Karl Knudson', 9)]).researcherId).toBeNull();
   // A tiny duplicate record is ignored
-  expect(matchAuthor('Anthony Bloch', 'I1', [author('A3', 'Anthony Bloch', 2), author('A4', 'Anthony Bloch', 415)]).researcherId).toBe('A4');
+  expect(matchAuthor('Anthony Bloch', ['I1'], [author('A3', 'Anthony Bloch', 2), author('A4', 'Anthony Bloch', 415)]).researcherId).toBe('A4');
 });
 
 test('a shared name lists the choices at the university instead of guessing', () => {
-  const two = matchAuthor('Thomas Wang', 'I1', [author('A1', 'Thomas Wang', 270, 'I1', 'Radiology'), author('A2', 'Thomas Wang', 604, 'I1', 'Cardiology')]);
+  const two = matchAuthor('Thomas Wang', ['I1'], [author('A1', 'Thomas Wang', 270, 'I1', 'Radiology'), author('A2', 'Thomas Wang', 604, 'I1', 'Cardiology')]);
   expect(two).toEqual({ researcherId: null, matches: [{ id: 'A2', name: 'Thomas Wang', field: 'Cardiology', works: 604 }, { id: 'A1', name: 'Thomas Wang', field: 'Radiology', works: 270 }] });
   // A bigger record that now works elsewhere makes the local one uncertain, and is not offered
-  const moved = matchAuthor('Wei Wang', 'I1', [author('A3', 'Wei Wang', 826, 'I9'), author('A4', 'Wei Wang', 300)]);
+  const moved = matchAuthor('Wei Wang', ['I1'], [author('A3', 'Wei Wang', 826, 'I9'), author('A4', 'Wei Wang', 300)]);
   expect(moved.researcherId).toBeNull();
   expect(moved.matches.map((m) => m.id)).toEqual(['A4']);
   // The only record has moved away, or the search had more results than we read
-  expect(matchAuthor('Ada Lee', 'I1', [author('A5', 'Ada Lee', 50, 'I9')]).researcherId).toBeNull();
-  expect(matchAuthor('Ada Lee', 'I1', [author('A6', 'Ada Lee', 50)], true)).toMatchObject({ researcherId: null, matches: [{ id: 'A6' }] });
+  expect(matchAuthor('Ada Lee', ['I1'], [author('A5', 'Ada Lee', 50, 'I9')]).researcherId).toBeNull();
+  expect(matchAuthor('Ada Lee', ['I1'], [author('A6', 'Ada Lee', 50)], true)).toMatchObject({ researcherId: null, matches: [{ id: 'A6' }] });
   // Never more than five
-  expect(matchAuthor('Li Na', 'I1', Array.from({ length: 8 }, (_, i) => author(`A${i + 10}`, 'Li Na', 100))).matches).toHaveLength(5);
+  expect(matchAuthor('Li Na', ['I1'], Array.from({ length: 8 }, (_, i) => author(`A${i + 10}`, 'Li Na', 100))).matches).toHaveLength(5);
+});
+
+const found = (name: string) => matchInstitutions(name, universities).map((u) => u.name);
+
+test('grant spellings of a university are recognized', () => {
+  expect(found('Regents of the University of Michigan - Ann Arbor')).toEqual(['University of Michigan']);
+  expect(found('Regents of the University of Michigan - Dearborn')).toEqual(['University of Michigan–Dearborn']);
+  expect(found('Univ of North Carolina Chapel Hill')).toEqual(['University of North Carolina at Chapel Hill']);
+  expect(found('University of Illinois at Urbana-Champaign')).toEqual(['University of Illinois Urbana-Champaign']);
+  expect(found('Washington University')).toEqual(['Washington University in St. Louis']);
+  expect(found('Louisiana State Univ HSC Shreveport')).toEqual(['Louisiana State University in Shreveport']);
+  expect(found('University of Miami School of Medicine')).toEqual(['University of Miami']);
+  expect(found('Mayo Clinic Rochester')).toEqual([]);
+  // Every listed id still exists after the university list is rebuilt
+  const ids = new Set(universities.map((u) => u.id));
+  expect(NAMED_IDS.filter((id) => !ids.has(id))).toEqual([]);
+});
+
+test('a name that could be several campuses never links a profile directly', () => {
+  expect(found('University of Colorado').length).toBeGreaterThan(1);
+  const only = matchAuthor('Ada Lee', ['I1', 'I2'], [author('A1', 'Ada Lee', 40, 'I2')]);
+  expect(only).toMatchObject({ researcherId: null, matches: [{ id: 'A1' }] });
 });
 
 test('preprints: small teams near you, no reviews, at most two', () => {
