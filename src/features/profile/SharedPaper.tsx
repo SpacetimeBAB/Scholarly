@@ -5,7 +5,16 @@ import { cleanShared } from './shared';
 import styles from './Profile.module.css';
 
 // Both kinds of link are hidden from search engines and never passed on as a referrer.
-export const SHARED_METADATA = { title: 'Student preprint · Scholarly', robots: { index: false, follow: false }, referrer: 'no-referrer' as const };
+// Shared student profiles: hidden from search engines, and link previews say nothing about the student.
+export const SHARED_METADATA = {
+  title: 'Student preprint',
+  description: 'A preprint written by a student on Scholarly.',
+  robots: { index: false, follow: false, nocache: true },
+  referrer: 'no-referrer' as const,
+  alternates: { canonical: null },
+  openGraph: { title: 'Student preprint · Scholarly', description: 'A preprint written by a student on Scholarly.', url: undefined },
+  twitter: { title: 'Student preprint · Scholarly', description: 'A preprint written by a student on Scholarly.' },
+};
 
 export default function SharedPaper({ data, failed, limited }: { data: unknown; failed: boolean; limited?: boolean }) {
   const paper = data ? cleanShared(data) : null;
