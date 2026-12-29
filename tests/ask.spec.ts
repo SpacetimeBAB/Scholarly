@@ -180,14 +180,16 @@ test.describe('touch screen', () => {
     await line.selectText();
     await expect(field).toBeVisible();
     expect(await gapBelow()).toBeGreaterThanOrEqual(52); // room for the menu between the line and the field
-    // Lower down: right under the line, as before
-    await page.evaluate(() => window.scrollBy(0, -600));
+    // Lower down: right under the line, as before. A shorter screen puts the line in its lower half (always checked, never skipped)
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.mouse.click(5, 5); // clears the selection
     const top = (await line.boundingBox())!.y;
-    if (top > 450) {
-      await line.selectText();
-      await expect(field).toBeVisible();
-      expect(await gapBelow()).toBeLessThan(20);
-    }
+    await page.setViewportSize({ width: 1180, height: Math.floor(top * 2 - 20) });
+    await page.waitForTimeout(500); // the pages are redrawn at the new size
+    const lowTop = (await line.boundingBox())!.y;
+    expect(lowTop).toBeGreaterThan((await page.evaluate(() => window.innerHeight)) / 2);
+    await line.selectText();
+    await expect(field).toBeVisible();
+    expect(await gapBelow()).toBeLessThan(20);
   });
 });
