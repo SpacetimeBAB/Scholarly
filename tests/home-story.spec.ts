@@ -141,3 +141,20 @@ test('on a touch tablet, a toolbar-sized resize moves nothing', async ({ browser
   await expect.poll(() => page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().height)).toBe(750);
   await context.close();
 });
+
+// iPad Chrome can keep the portrait width after turning; the width is faked here to stand in for that
+test('after turning a tablet, a page stuck at the old width is widened', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 820, height: 1100 }, screen: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+  await context.addInitScript(() => {
+    const turn = { type: 'portrait-primary', listeners: [] as Array<() => void> };
+    Object.defineProperty(screen, 'orientation', { value: { get type() { return turn.type; }, addEventListener: (_: string, run: () => void) => turn.listeners.push(run), removeEventListener: () => {} } });
+    Object.defineProperty(Element.prototype, 'clientWidth', { get() { return 820; }, configurable: true });
+    (window as unknown as { rotate: () => void }).rotate = () => { turn.type = 'landscape-primary'; turn.listeners.forEach((run) => run()); };
+  });
+  const page = await context.newPage();
+  await page.goto('/about');
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => (window as unknown as { rotate: () => void }).rotate());
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', 'width=1180, initial-scale=1');
+  await context.close();
+});

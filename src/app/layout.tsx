@@ -4,6 +4,7 @@ import { Inter, Newsreader } from "next/font/google";
 import AccountSync from "../features/account/AccountSync";
 import AgeGate from "../features/account/AgeGate";
 import ProgressSync from "../features/progress/ProgressSync";
+import RotationFix from "../ui/RotationFix";
 import "../styles/globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -23,6 +24,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${inter.variable} ${serif.variable}`}>
       <body>
         {children}
+        {/* Gives the page its new width when an iPad is turned */}
+        <RotationFix />
         {/* Asks a signed-in account for its age if it hasn't answered */}
         <AgeGate />
         {/* Saves a signed-in student's interests and profile draft to their account */}
