@@ -11,6 +11,7 @@ import { unlockLabel, unlockedBy } from './unlocks';
 import { useNewWords } from './useNewWords';
 import FounderNote from './FounderNote';
 import { wordCount, wordText } from './place';
+import { useScreenHeight } from './useScreenHeight';
 import { useWords } from './useWords';
 import { useWordPopup } from './useWordPopup';
 import { buildPaper, HERO_BLOCK, HERO_COLUMN, type Block, type Token } from './layout';
@@ -24,6 +25,7 @@ const EQUATIONS = [
 ];
 
 export default function Hero() {
+  useScreenHeight(); // first, so words are placed on the final height
   const progress = useProgress();
   const wait = useIntro('turn') ? INTRO_MS : 0; // new words and the founder's note let the tagline finish first
   // First visit: the paper reads itself in. The classes come off afterwards, well after the tagline has finished.

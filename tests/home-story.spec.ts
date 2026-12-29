@@ -122,3 +122,22 @@ test('the page never scrolls sideways on a phone', async ({ page }) => {
   await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// iPad browsers resize the page as their toolbar slides away: nothing on Home may move when they do
+test('on a touch tablet, a toolbar-sized resize moves nothing', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--screen') !== '');
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(2800); // the paper has read itself in
+  const where = () => page.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('main [data-hero]')].map((el) => el.getBoundingClientRect().toJSON())]));
+  const before = await where();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(400);
+  expect(await where()).toBe(before);
+  // Turning the tablet is a new shape, so the first screen follows
+  await page.setViewportSize({ width: 1180, height: 750 });
+  await expect.poll(() => page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().height)).toBe(750);
+  await context.close();
+});

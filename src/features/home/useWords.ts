@@ -1,4 +1,4 @@
-// Works out where the words go once the page is on screen, and again when the window changes size.
+// Works out where the words go once the page is on screen, and again when the first screen changes size.
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import { grow, placeWords, type Box } from './place';
 
@@ -19,14 +19,22 @@ export function useWords(paper: RefObject<HTMLDivElement | null>, owner: string 
   const [placed, setPlaced] = useState<{ owner: string | null | undefined; words: Map<string, number> } | null>(null); // null until first worked out
   const [size, setSize] = useState(0);
 
-  // Redoes the placing after a resize, or once the fonts arrive (they change word widths).
+  // Redoes the placing when the first screen itself changes size, or once the fonts arrive (they change word widths).
+  // A window resize that leaves it the same size (a browser toolbar sliding away) moves no words.
   useEffect(() => {
     let timer = 0;
+    let last = '';
     const redo = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setSize((n) => n + 1), 150); };
-    window.addEventListener('resize', redo);
+    const watcher = new ResizeObserver(([entry]) => {
+      const next = `${Math.round(entry.contentRect.width)}x${Math.round(entry.contentRect.height)}`;
+      if (last && next !== last) redo(); // the first report is the size already worked out
+      last = next;
+    });
+    const page = paper.current?.parentElement;
+    if (page) watcher.observe(page);
     if (document.fonts.status !== 'loaded') void document.fonts.ready.then(redo); // skipped when already here: no need to work twice
-    return () => { window.clearTimeout(timer); window.removeEventListener('resize', redo); };
-  }, []);
+    return () => { window.clearTimeout(timer); watcher.disconnect(); };
+  }, [paper]);
 
   useLayoutEffect(() => {
     const el = paper.current;

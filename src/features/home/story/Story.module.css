@@ -4,18 +4,19 @@
 
 /* The story: the sample page stays put while invisible markers scroll past */
 .story { position: relative; }
-.stage { position: sticky; top: 0; height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--space-4); padding: 72px 20px 24px; }
+.stage { position: sticky; top: 0; height: var(--screen); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--space-4); padding: 72px 20px 24px; }
 /* Pulled up so the last marker reaches mid-screen while the page is still pinned */
-.marks { margin-top: -50dvh; padding-bottom: 50dvh; pointer-events: none; }
-.marks > div { height: 55dvh; }
+.marks { margin-top: calc(var(--screen) * -0.5); padding-bottom: calc(var(--screen) * 0.5); pointer-events: none; }
+.marks > div { height: calc(var(--screen) * 0.55); }
 .storyTitle { margin: 0; max-width: 26ch; text-align: center; font-family: var(--font-serif); font-weight: 500; font-size: clamp(28px, 3.4vw, 44px); line-height: 1.08; color: var(--cobalt); text-wrap: balance; }
 /* The sample paper on the left, what is going on in large type on the right */
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); align-items: center; width: min(1064px, 100%); }
 .split > .page { order: -1; }
 .telling { display: flex; flex-direction: column; gap: var(--space-4); }
 .captions { display: grid; }
-.captions > p { grid-area: 1 / 1; align-self: start; opacity: 0; transition: opacity 250ms var(--ease-out); }
-.captions > p[data-on] { opacity: 1; }
+/* The old caption leaves before the new one arrives, so two are never read on top of each other */
+.captions > p { grid-area: 1 / 1; align-self: start; opacity: 0; transition: opacity 120ms var(--ease-out); }
+.captions > p[data-on] { opacity: 1; transition: opacity 220ms var(--ease-out) 120ms; }
 .caption { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: clamp(24px, 2.6vw, 36px); line-height: 1.25; color: var(--ink); text-wrap: balance; }
 .cue { display: flex; flex-direction: column; align-items: center; margin: 0; font-size: 13px; color: var(--ink-soft); transition: opacity 250ms var(--ease-out); }
 .cue span { font-size: 18px; animation: nudge 1.6s var(--ease-in-out) infinite; }
@@ -24,7 +25,7 @@
 @keyframes nudge { 50% { transform: translateY(4px); } }
 .page { box-sizing: border-box; width: 100%; padding: var(--space-6); border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); }
 .pageTitle { margin: 0 0 var(--space-3); font-family: var(--font-serif); font-size: 20px; line-height: 1.6; }
-.pageText { margin: 0; font-size: clamp(12px, 1.9dvh, 16px); line-height: 2; color: var(--ink); }
+.pageText { margin: 0; font-size: clamp(12px, var(--screen) * 0.019, 16px); line-height: 2; color: var(--ink); }
 /* A word and the grey bar over it trade places */
 .word { position: relative; display: inline-block; margin-right: 0.35em; }
 .word > span { opacity: 0; transition: opacity 300ms var(--ease-out); transition-delay: inherit; }
@@ -42,7 +43,7 @@
 .question { margin: 0 auto; padding: 96px 20px 0; }
 
 /* A figure: words on one side, the demo on the other, alternating */
-.figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: 80dvh; margin: 0 auto; padding: 96px 28px; }
+.figure { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-12); align-items: center; max-width: 1120px; min-height: calc(var(--screen) * 0.8); margin: 0 auto; padding: 96px 28px; }
 .flip { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .flip > .copy { order: 2; }
 .copy > p { margin: 0 0 var(--space-3); }
@@ -54,6 +55,11 @@
 .demo { box-sizing: border-box; min-height: 440px; padding: var(--space-6); border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .demo p { margin: 0 0 var(--space-2); }
 .control { display: block; min-height: 40px; margin: var(--space-2) 0 0 auto; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-soft); font: 500 13px var(--font-ui); cursor: pointer; }
+
+/* Each figure rises into view the first time it is scrolled to: its words, then its demo (useReveal.ts) */
+.figure > * { transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out); }
+.figure > .side { transition-delay: 120ms; }
+.figure[data-waiting] > * { opacity: 0; transform: translateY(24px); transition: none; }
 
 /* Pieces shared by the demos */
 .rows { margin: 0 0 var(--space-4); padding: 0; list-style: none; border-bottom: 1px solid var(--hairline); }
@@ -142,7 +148,7 @@ button.chip[data-on] { background: var(--highlight); }
 .composer[data-gone] { opacity: 0; transform: translate(40%, -30%) scale(0.4) rotate(8deg); }
 .sent { position: absolute; inset: 0; display: flex; flex-direction: column; text-align: center; animation: arrive 300ms var(--ease-out) 250ms both; }
 /* Centred in the draft's space, but held on screen when the draft is taller than a phone */
-.sent > div { position: sticky; top: 30dvh; bottom: 30dvh; margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.sent > div { position: sticky; top: calc(var(--screen) * 0.3); bottom: calc(var(--screen) * 0.3); margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
 
 /* Profile paper: it lifts off, then a fresh copy settles back */
 .launchArea { margin-top: var(--space-3); }
@@ -183,7 +189,7 @@ button.chip[data-on] { background: var(--highlight); }
   .cue { flex-direction: row; gap: var(--space-1); }
   .cue span { font-size: 14px; }
   .pageTitle { font-size: 16px; line-height: 1.4; margin-bottom: var(--space-2); }
-  .pageText { font-size: clamp(11px, 1.65dvh, 13px); line-height: 1.6; }
+  .pageText { font-size: clamp(11px, var(--screen) * 0.0165, 13px); line-height: 1.6; }
   .credit { margin-top: var(--space-2); }
   .demo { padding: var(--space-4); }
   .reader { grid-template-columns: minmax(0, 1fr); }
