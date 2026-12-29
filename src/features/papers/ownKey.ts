@@ -2,6 +2,7 @@
 // The key never reaches Scholarly, and nothing answered this way is shared with other students.
 import { questionRequest, replyText, summaryRequest, type PaperText, type Turn } from '../../lib/ai/paperPrompt';
 import { textOf } from '../../lib/ai/pdfText';
+import { readReply } from '../../lib/ai/safety';
 import type { Paper } from '../../lib/papers/mapper';
 
 const texts = new Map<string, PaperText>();
@@ -37,7 +38,8 @@ export async function askWithOwnKey(key: string, paper: Paper, asked: { kind: 's
   const client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 });
   try {
     const params = asked.kind === 'summary' ? summaryRequest(text) : questionRequest(text, asked.history, asked.question, asked.passage);
-    return { reply: replyText(await client.messages.create(params)), source: text.source };
+    const reply = readReply(replyText(await client.messages.create(params)));
+    return { reply: reply.text, kind: reply.kind, source: text.source };
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) throw new Error('Anthropic didn’t accept your key.');
     if (error instanceof Anthropic.RateLimitError) throw new Error('Your key is being rate limited. Try again in a minute.');

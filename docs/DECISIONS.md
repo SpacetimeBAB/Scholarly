@@ -69,7 +69,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - The coarse location (5-character geohash and place name) is also saved to the account when picked, and "Change" removes it (Dec 22).
 - Email drafts to researchers are saved the same way: one per researcher, message text only (no address is ever typed or stored), deletable with Undo. Signed out they stay in the browser and are offered at sign-in ("Are these email drafts yours?"). The newest edit of a draft wins (coordinator's call, Dec 22, he left the choice to us).
 - The composer shows a spinner, then a checkmark, at its bottom right. It saves to the account after 3 seconds without typing (at once on close, tab hide or sign out), and says "Saved" only once the account has it (his request, Dec 22).
-- The daily AI count and any AI key stay in the browser only, one copy per account.
+- Any AI key stays in the browser only, one copy per account. The daily AI count is kept there too, and on the server for Scholarly’s own answers (Dec 28).
 - The profile page is for signed-in students; signed-out visitors log in and come back. Share links stay public. Signed-out visitors can pick areas but get no profile invite (Dec 22).
 - Signed-out areas move into an account that has none saved yet. A signed-out paper still asks "Is this paper yours?".
 - Two different drafts: ask which to keep and back up the other on the device (coordinator's call, Dec 22; not yet confirmed by Jeremías). Areas changed in two places are combined.
@@ -99,11 +99,19 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - AI (his picks, Dec 23): Claude Haiku 5.5; summaries are saved by paper ID and shared by every student; follow-up questions reuse Claude's prompt cache; a student's own key stays an option. It stays off until `ANTHROPIC_API_KEY` is set on the server.
 - Only Scholarly's own server saves a shared summary, from text it fetched itself, never from a browser or a student's key. Saving needs migration `202612240001` and `SUPABASE_SERVICE_ROLE_KEY`. A summary made from the abstract only because the full copy failed to download is not saved.
 - With their own key, the browser talks to Anthropic directly; the key is never sent to Scholarly. A saved summary doesn't count against the 5 a day.
-- Starting values, easy to change: the cache lasts 5 minutes after the last question; about 250,000 characters of a paper are read; the server also counts the 5 a day, in memory, so a restart resets it.
+- Starting values, easy to change: the cache lasts 5 minutes after the last question; about 250,000 characters of a paper are read; the server counts the 5 a day in the database (Dec 28).
 - Starting values, easy to change: a paper counts as read after 30 seconds on screen; a highlighted phrase of up to 4 words that gets explained can appear on Home.
 - Recommendations follow the area being researched (his ask, Dec 24); other areas show only subtly. How: at most one paper connecting a heavily read other area (Claude's pick).
 - A read or noted paper counts toward its own subject, not the one selected (his yes, Dec 26). One matching none of the student's subjects counts toward none (Claude's pick).
 - Sci-Hub is not built in (recommended to him Dec 23; he has not replied yet).
+
+## AI safeguards for students (his approved plan, Dec 28)
+- The panel says it is AI and not a person; answers are labeled "AI answer". The AI only explains the paper and research around it.
+- A student who writes that they're in danger sees a fixed help message (988, 741741, Childhelp, findahelpline.com). Nobody is alerted and nothing is stored.
+- "Report this answer" emails help@bescholarly.org. No chats are saved and there is no second AI filter.
+- 5 questions a day per student and 60 new answers a day for everyone, counted in the database. Without the count the AI stays closed.
+- His pick: a student's own Anthropic key stays, although it skips the account check on the server, limits and logs.
+- Plan: https://claude.ai/artifact/FmSMFnHTW6sgkSyg6fVG7u
 
 ## Assets and scope
 - Logo (Dec 23): the Map Arc mark alone, with no wordmark. White on blue for the favicon and app icons, black and white in exported profiles.

@@ -5,6 +5,7 @@ import { signedInRecently, signUpDone } from '../../../features/account/age';
 import { isAllowedOrigin, requireApiUser } from '../../../lib/api/guard';
 
 // Every table holding a student's rows, and the column that names the student. A new table of that kind belongs here.
+// (ai_usage isn't listed: the database removes it with the sign-in, and listing it would break deletion before that migration.)
 // Their @names are retired by the database as sign-in is removed (migration 202612280001).
 const OWNED = [
   ['student_profiles', 'user_id'], // the shared copy of their paper (turns their share link off)
