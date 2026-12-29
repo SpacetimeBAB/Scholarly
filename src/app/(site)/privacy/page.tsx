@@ -55,6 +55,7 @@ const SECTIONS: Section[] = [
         <ul>
           <li>Which papers you’ve read, so we can recommend others.</li>
           <li>A record of actions such as searching, opening a researcher’s profile, reading a paper, copying or opening an email draft or publishing your paper, with the date and research area. It tracks your progress on the home page. While you’re signed out it stays in your browser.</li>
+                  {BUILT.searchLimits && <li>How many paper searches your account and your network used each day, kept as scrambled codes (not your account or IP address) for 2 days, plus a total for everyone. This keeps one person from using up everyone’s daily allowance.</li>}
         </ul>
         <h3>Your location, only if you choose to give it</h3>
         {BUILT.safetyFixes
@@ -117,7 +118,7 @@ const SECTIONS: Section[] = [
           <li><strong>MapTiler</strong> (maps): when you open the map, your browser contacts it directly, so it receives your IP address and the map area you view.</li>
           <li><strong>Google</strong>: if you choose to sign in with Google{BUILT.gmailSend ? ', open a draft in Gmail or send an email through Gmail' : ' or open a draft in Gmail'}. Our mailbox is also Gmail, so it holds what you email us.</li>
           {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you, such as a confirmation or password reset.</li>}
-          <li><strong>Cloudflare</strong> (our domain name and email forwarding): it forwards email you send to <Email />, so it receives your address and message.</li>
+          <li><strong>Cloudflare</strong> (our domain name and email forwarding{BUILT.botCheck && ', and a security check when you sign up, log in or reset a password'}): it forwards email you send to <Email />, so it receives your address and message.{BUILT.botCheck && ' The check runs in your browser and sends Cloudflare your IP address and details about your browser to tell people from bots; Cloudflare’s own policy applies.'}</li>
           <li><strong>Anthropic</strong> (AI tools we use to build and fix the site): these tools can be given access to the database, so they may process information held there.{AI && ' It also provides the AI explanations, described under “AI features”.'}</li>
         </ul>
         <p>Paper files that open inside Scholarly are fetched by our server, which may keep a copy for up to a day, so the paper’s website usually sees our server rather than you. If you follow a link to another site, that site’s own policy applies.</p>

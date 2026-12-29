@@ -10,9 +10,11 @@ type CspOptions = {
   ai?: boolean;
   /** Sending through Gmail is switched on, so a page may load Google's permission window. */
   gmailSend?: boolean;
+  /** The sign-up "are you a person" check is switched on, so a page may load Cloudflare's Turnstile. */
+  turnstile?: boolean;
 };
 
-export function buildCsp({ nonce, isDev, supabaseUrl, frameAncestors = "'none'", objectSrc = "'none'", ai = false, gmailSend = false }: CspOptions): string {
+export function buildCsp({ nonce, isDev, supabaseUrl, frameAncestors = "'none'", objectSrc = "'none'", ai = false, gmailSend = false, turnstile = false }: CspOptions): string {
   const supabaseOrigin = new URL(supabaseUrl).origin;
   const connectSources = [
     "'self'",
@@ -26,13 +28,13 @@ export function buildCsp({ nonce, isDev, supabaseUrl, frameAncestors = "'none'",
 
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}${gmailSend ? " https://accounts.google.com/gsi/client" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}${gmailSend ? " https://accounts.google.com/gsi/client" : ""}${turnstile ? " https://challenges.cloudflare.com" : ""}`,
     "style-src 'self' 'unsafe-inline' https://api.maptiler.com",
     "img-src 'self' data: blob: https://api.maptiler.com",
     "font-src 'self'",
     `connect-src ${connectSources.join(" ")}`,
     "worker-src 'self'",
-    `frame-src 'self' blob:${gmailSend ? " https://accounts.google.com/gsi/" : ""}`,
+    `frame-src 'self' blob:${gmailSend ? " https://accounts.google.com/gsi/" : ""}${turnstile ? " https://challenges.cloudflare.com" : ""}`,
     `object-src ${objectSrc}`,
     "base-uri 'self'",
     "form-action 'self'",

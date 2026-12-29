@@ -2,10 +2,11 @@
 
 // The white card on the globe: Sign up / Log in, password reset, and Google sign-in.
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { getSupabaseClient } from '../../../lib/supabase/client';
 import { ageBlock, blockAge, isOldEnough, SORRY } from '../account/age';
 import Agree from './Agree';
+import Captcha, { turnstileSiteKey, type CaptchaHandle } from './Captcha';
 import BirthFields, { type Birth } from './BirthFields';
 import { emailLinkClient, rememberLinkEmail } from './emailLinks';
 import { authMessage } from './errors';
@@ -28,6 +29,8 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
   const [born, setBorn] = useState<Birth>({ month: '', year: '' });
   const [agreed, setAgreed] = useState(false);
   const [refused, setRefused] = useState(false); // just answered under 13
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null); // from the "are you a person" check, when it is switched on
+  const captcha = useRef<CaptchaHandle>(null);
   const wasRefused = useSyncExternalStore(() => () => {}, () => ageBlock(document.cookie) !== null, () => false);
   const blocked = mode === 'signup' && (refused || wasRefused); // no new account from this browser for a day
 
@@ -46,6 +49,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
     setError('');
     setSent('');
     setPassword('');
+    setCaptchaToken(null); // the check is drawn again for the new form
   }
 
   // Sends the form: create an account, sign in, or email a reset link.
@@ -58,17 +62,18 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
       setRefused(true);
       return;
     }
+    if (turnstileSiteKey() && !captchaToken) { setError('Finish the security check first.'); return; }
     setBusy(true);
     const { auth } = getSupabaseClient();
     const callback = `${window.location.origin}/auth/callback`;
     const back = next === '/dashboard' ? callback : `${callback}?next=${next}`; // where emailed and Google sign-ins land
     try {
       if (mode === 'reset') {
-        const { error: failed } = await emailLinkClient().resetPasswordForEmail(email, { redirectTo: `${callback}?next=/login/new-password` });
+        const { error: failed } = await emailLinkClient().resetPasswordForEmail(email, { redirectTo: `${callback}?next=/login/new-password`, captchaToken: captchaToken ?? undefined });
         if (failed) setError(authMessage(failed));
         else { rememberLinkEmail(email); setSent(`If ${email} has an account, a reset link is on its way.`); }
       } else if (mode === 'signup') {
-        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: back, data: { age_ok: true, terms_ok: new Date().toISOString() } } });
+        const { data, error: failed } = await emailLinkClient().signUp({ email, password, options: { emailRedirectTo: back, captchaToken: captchaToken ?? undefined, data: { age_ok: true, terms_ok: new Date().toISOString() } } });
         if (failed) setError(authMessage(failed));
         else if (data.session) {
           const { error: notSaved } = await auth.setSession(data.session);
@@ -77,13 +82,14 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
         }
         else { rememberLinkEmail(email); setSent(`Check ${email} for a link to finish signing up.`); }
       } else {
-        const { error: failed } = await auth.signInWithPassword({ email, password });
+        const { error: failed } = await auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken ?? undefined } });
         if (failed) setError(authMessage(failed));
         else { router.replace(next); return; }
       }
     } catch {
       setError(authMessage({}));
     }
+    captcha.current?.reset(); // each check works for one try
     setBusy(false);
   }
 
@@ -133,6 +139,8 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
             {mode === 'signup' && <BirthFields value={born} onChange={setBorn} />}
             {mode === 'signup' && <Agree checked={agreed} onChange={setAgreed} />}
             {mode === 'login' && <button type="button" className={`${styles.quiet} ${styles.forgot}`} onClick={() => switchTo('reset')}>Forgot password?</button>}
+            {/* Keyed by mode, so each form gets its own check */}
+            <Captcha key={mode} ref={captcha} onToken={setCaptchaToken} onProblem={() => setError('The security check could not load. Check your connection and reload the page.')} />
             <p className={styles.error} role="alert">{error}</p>
             <button type="submit" className={styles.primary} disabled={busy}>
               {mode === 'signup' ? 'Sign up' : mode === 'login' ? 'Log in' : 'Send reset link'}
