@@ -86,4 +86,5 @@ test('Markdown marks are removed from answers, and ordinary symbols are left alo
   const read = (text: string) => replyText({ content: [{ type: 'text', text }], stop_reason: 'end_turn' } as unknown as Anthropic.Message);
   expect(read('- **The problem:** schools\n## Results')).toBe('- The problem: schools\nResults');
   expect(read('2**3 is 8 and 4**2 is 16, p < .05**')).toBe('2**3 is 8 and 4**2 is 16, p < .05**');
+  expect(read('Use `**` for power, as in `a**b`, and **bold**.\n```\n# comment **x**\n```')).toBe('Use `**` for power, as in `a**b`, and bold.\n```\n# comment **x**\n```');
 });

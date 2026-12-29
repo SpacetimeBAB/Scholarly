@@ -57,7 +57,9 @@ export function questionRequest(paper: PaperText, history: Turn[], question: str
 }
 
 // Answers show as plain text, so Markdown bold and heading marks that slip through are removed
-const plain = (text: string) => text.replace(/(?<![\w*])\*\*(?=[^\s*])([^\n]*?[^\s*])\*\*(?![\w*])/g, '$1').replace(/^#{1,6} +/gm, '');
+// Code (fenced or `inline`) is left exactly as written, so `**` or a # comment inside it survives
+const plain = (text: string) => text.split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((part, i) => (i % 2 ? part
+  : part.replace(/(?<![\w*])\*\*(?=[^\s*])([^\n]*?[^\s*])\*\*(?![\w*])/g, '$1').replace(/^#{1,6} +/gm, ''))).join('');
 
 /** The answer's text. Throws when Claude gave none or was cut off, so nothing empty or half-written is shown or saved. */
 export function replyText(message: Anthropic.Message): string {
