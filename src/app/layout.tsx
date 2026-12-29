@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { Inter, Newsreader } from "next/font/google";
 import AccountSync from "../features/account/AccountSync";
 import AgeGate from "../features/account/AgeGate";
 import ProgressSync from "../features/progress/ProgressSync";
-import RotationFix from "../ui/RotationFix";
+import SizeReadout from "../ui/SizeReadout";
 import "../styles/globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -18,14 +18,18 @@ export const metadata: Metadata = {
   manifest: "/images/favi/site.webmanifest",
 };
 
+// No "width=device-width": iPad Chrome takes that as the upright width even when sideways, leaving the page narrow.
+// With the scale alone, the browser uses its real width in either direction.
+export const viewport: Viewport = { width: undefined, initialScale: 1 };
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await connection(); // dynamic rendering so the per-request CSP nonce applies
   return (
     <html lang="en" className={`${inter.variable} ${serif.variable}`}>
       <body>
         {children}
-        {/* Gives the page its new width when an iPad is turned */}
-        <RotationFix />
+        {/* Temporary: screen sizes for the iPad sideways problem, only with ?sizes=1. Remove before merging. */}
+        <SizeReadout />
         {/* Asks a signed-in account for its age if it hasn't answered */}
         <AgeGate />
         {/* Saves a signed-in student's interests and profile draft to their account */}

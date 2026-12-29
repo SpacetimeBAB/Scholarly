@@ -2,7 +2,6 @@
 // toolbar slides away on scroll, which moved the paper and the story under the reader's finger.
 // Only a real change of shape (turning the device, resizing the window) sets a new height, as --screen.
 import { useLayoutEffect } from 'react';
-import { SETTLED } from '../../ui/RotationFix';
 
 export function useScreenHeight() {
   useLayoutEffect(() => {
@@ -10,7 +9,7 @@ export function useScreenHeight() {
     const root = document.documentElement;
     let width = 0;
     let height = 0;
-    let settle = 0;
+    let settle: number[] = [];
     const set = () => {
       width = window.innerWidth;
       height = window.innerHeight;
@@ -20,8 +19,8 @@ export function useScreenHeight() {
       if (window.innerWidth !== width) {
         set();
         // Some browsers report the old height for a moment while the device turns
-        window.clearTimeout(settle);
-        settle = window.setTimeout(set, 350);
+        settle.forEach(window.clearTimeout);
+        settle = [350, 1000].map((ms) => window.setTimeout(set, ms));
         return;
       }
       // Same width: a toolbar (small change) or a keyboard (someone is typing) is left alone
@@ -30,11 +29,9 @@ export function useScreenHeight() {
     };
     set();
     window.addEventListener('resize', check);
-    window.addEventListener(SETTLED, set);
     return () => {
-      window.clearTimeout(settle);
+      settle.forEach(window.clearTimeout);
       window.removeEventListener('resize', check);
-      window.removeEventListener(SETTLED, set);
       root.style.removeProperty('--screen');
     };
   }, []);
