@@ -1,7 +1,7 @@
 -- Counts paper searches ("Anything on your mind?") per day, so the limits survive restarts and are the same on every server:
 -- a few per account, a few per network for signed-out visitors only (a school shares one network, so signed-in students
 -- never count against it), and a cap for the whole site
--- (OpenAlex's free plan allows roughly 1,000 a day). Only Scholarly's server (service role) can touch these tables.
+-- (OpenAlex's free $1 a day covers every call the site makes; the app sets the numbers). Only Scholarly's server (service role) can touch these tables.
 -- The "who" column holds a scrambled code, never an account id or an IP address; rows are deleted after 2 days.
 create table if not exists public.search_usage (
   who text not null,
