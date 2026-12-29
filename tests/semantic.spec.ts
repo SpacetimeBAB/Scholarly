@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { checkRateLimit, refundRateLimit } from '../src/lib/rate-limit';
-import { limitMessage, returnSearch, networkOf, scramble, takeSearch, DAILY_SEARCHES } from '../src/lib/papers/searchUsage';
+import { ANONYMOUS_DAILY_SEARCHES, limitMessage, returnSearch, networkOf, scramble, takeSearch, DAILY_SEARCHES } from '../src/lib/papers/searchUsage';
 import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, questionWords, searchFailure } from '../src/lib/papers/semantic';
 
 test('questions are tidied and length checked', () => {
@@ -79,6 +79,15 @@ test('without a database, limits fall back to memory: per account, per network a
     }
     // and signed-in searches don't use up the signed-out allowance of that network
     expect((await takeSearch(null, '198.51.100.3')).result).toBe('ok');
+    // all signed-out visitors share one pool, so bots on many networks can't empty the site
+    let signedOut = 0;
+    for (let n = 0; ; n++) {
+      const turn = await takeSearch(null, `10.${Math.floor(n / 250)}.${n % 250}.1`);
+      if (turn.result !== 'ok') { expect(turn.result).toBe('anonymous'); break; }
+      signedOut += 1;
+    }
+    expect(signedOut).toBeLessThanOrEqual(ANONYMOUS_DAILY_SEARCHES);
+    expect((await takeSearch('class-0-again', '203.0.113.99')).result).toBe('ok'); // signed-in students still get through
   } finally { console.warn = warn; }
   expect(limitMessage('everyone')).toContain('everyone together');
   expect(limitMessage('user')).toContain('midnight UTC');

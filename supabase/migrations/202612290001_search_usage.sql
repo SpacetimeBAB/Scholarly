@@ -21,10 +21,10 @@ alter table public.search_usage_total enable row level security;
 revoke all on public.search_usage, public.search_usage_total from anon, authenticated;
 grant select, insert, update, delete on public.search_usage, public.search_usage_total to service_role;
 
--- Takes one search: 'ok', or which limit is used up ('user', 'ip' or 'everyone'). Days are UTC.
+-- Takes one search: 'ok', or which limit is used up ('user', 'ip', 'anonymous' = all signed-out visitors together, or 'everyone'). Days are UTC.
 -- p_user is null when signed out: only then does the network limit apply and count. Signed-in students are limited
 -- by their own account alone, whatever their network has used. Nothing is counted unless all the limits have room.
-create or replace function public.take_search(p_user text, p_user_limit integer, p_ip text, p_ip_limit integer, p_total_limit integer)
+create or replace function public.take_search(p_user text, p_user_limit integer, p_ip text, p_ip_limit integer, p_anon_limit integer, p_total_limit integer)
 returns text language plpgsql set search_path = '' as $$
 declare
   today date := (now() at time zone 'utc')::date;
@@ -38,6 +38,10 @@ begin
   if p_user is null and coalesce((select used from public.search_usage where who = p_ip and day = today), 0) >= p_ip_limit then
     return 'ip';
   end if;
+  -- all signed-out visitors together, so bots can't use up the searches signed-in students need
+  if p_user is null and coalesce((select used from public.search_usage where who = 'anon:all' and day = today), 0) >= p_anon_limit then
+    return 'anonymous';
+  end if;
   if coalesce((select used from public.search_usage_total where day = today), 0) >= p_total_limit then
     return 'everyone';
   end if;
@@ -47,6 +51,8 @@ begin
   end if;
   if p_user is null then
     insert into public.search_usage (who, day, used) values (p_ip, today, 1)
+      on conflict (who, day) do update set used = public.search_usage.used + 1;
+    insert into public.search_usage (who, day, used) values ('anon:all', today, 1)
       on conflict (who, day) do update set used = public.search_usage.used + 1;
   end if;
   insert into public.search_usage_total (day, used) values (today, 1)
@@ -58,12 +64,12 @@ end $$;
 create or replace function public.return_search(p_user text, p_ip text)
 returns void language sql set search_path = '' as $$
   update public.search_usage set used = used - 1
-    where who = coalesce(p_user, p_ip) and day = (now() at time zone 'utc')::date and used > 0;
+    where (who = coalesce(p_user, p_ip) or (p_user is null and who = 'anon:all')) and day = (now() at time zone 'utc')::date and used > 0;
   update public.search_usage_total set used = used - 1
     where day = (now() at time zone 'utc')::date and used > 0;
 $$;
 
-revoke execute on function public.take_search(text, integer, text, integer, integer) from public, anon, authenticated;
+revoke execute on function public.take_search(text, integer, text, integer, integer, integer) from public, anon, authenticated;
 revoke execute on function public.return_search(text, text) from public, anon, authenticated;
-grant execute on function public.take_search(text, integer, text, integer, integer) to service_role;
+grant execute on function public.take_search(text, integer, text, integer, integer, integer) to service_role;
 grant execute on function public.return_search(text, text) to service_role;
