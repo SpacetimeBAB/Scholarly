@@ -21,6 +21,8 @@
   --globe-land: #43b95a;       /* login Earth coastlines */
   --mist-blue: #b3d6f7;        /* onboarding mist: a light sky blue */
 
+  --screen: 100svh;            /* Home's screen height; held still on touch devices (useScreenHeight.ts) */
+
   --radius-panel: 20px;
   --radius-pill: 999px;
   --space-1: 4px;

@@ -1,9 +1,10 @@
 /* Home: one continuous 4-column redacted paper filling the viewport. */
-.page { position: relative; height: 100dvh; min-height: 520px; overflow: hidden; background: var(--panel); }
+.page { position: relative; height: var(--screen); min-height: 520px; overflow: hidden; background: var(--panel); }
 .paper { height: 100%; box-sizing: border-box; padding: 76px 28px 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(20px, 2.6vw, 36px); overflow: hidden; grid-auto-rows: max-content; align-content: start; -webkit-mask: linear-gradient(#000 calc(100% - 160px), transparent); mask: linear-gradient(#000 calc(100% - 160px), transparent); }
 .column { min-width: 0; overflow: hidden; }
 /* Desktop: the headline column is a flex stack so the headline sits at a fixed share of the screen height (about 45%) whatever the screen size */
 .above { display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+.above > * { flex-shrink: 0; } /* WebKit squeezed paragraphs into each other on a short screen */
 .above > :last-child { margin-bottom: 12px; }
 /* This text hangs from the bottom, so painting it half-loaded would make it jump as the rest arrives.
    It is drawn only once the headline after it is there, which means it is complete. */
@@ -60,12 +61,12 @@
 
 @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
 
-/* Tablet: two columns, headline column first */
+/* Tablet: two columns, the headline column second */
 @media (max-width: 900px) {
   .paper { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-inline: 20px; }
   /* Two columns: the headline column plus the first column, both full height so the headline keeps its 45% anchor */
   .paper { grid-template-rows: minmax(0, 1fr); }
-  .heroColumn { order: -1; display: flex; flex-direction: column; height: 100%; }
+  .heroColumn { display: flex; flex-direction: column; height: 100%; }
   .above { flex: 0 0 calc(45% - 83px); }
   .column:nth-child(2), .column:nth-child(4) { display: none; }
 }
@@ -98,14 +99,14 @@
 @keyframes read { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 @keyframes settle { from { scale: 1.05; } to { scale: 1; } }
 
-/* Tablet: the headline column is on the left, so it reads first */
+/* Tablet: two columns, left then right (the headline column) */
 @media (max-width: 900px) {
-  .reading { --sweep: 550ms; --title-at: 250ms; --intro-wait: 300ms; --button-at: 400ms; }
-  .reading .column:nth-child(3) { --start: 0ms; }
-  .reading .column:nth-child(1) { --start: 450ms; }
+  .reading { --sweep: 550ms; --title-at: 550ms; --intro-wait: 600ms; --button-at: 700ms; }
+  .reading .column:nth-child(3) { --start: 300ms; }
 }
 /* Phone: one column, top to bottom */
 @media (max-width: 560px) {
+  .reading .column:nth-child(3) { --start: 0ms; }
   .reading { --sweep: 1000ms; --title-at: 450ms; --intro-wait: 500ms; --button-at: 600ms; }
 }
 

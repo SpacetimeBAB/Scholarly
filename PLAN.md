@@ -73,6 +73,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 
 ## Later
 - [x] Home scroll sections: story and five self-playing demos (Dec 28). His revisions (Dec 28): continuous faded background, frosted nav on scroll, two-column story with research-habit captions (wording awaits his OK), map colors, no pretend share link. Reviewed with the pr-review skill (Dec 28): reduced-motion, phone and short-screen fixes. Open: "guides to writing" emails (not built)
+- [x] His iPad test (Dec 29): Home no longer moves or re-places words when the browser toolbar slides away; turning the tablet resizes it; figures fade in; the title block is in the second column on two-column screens. Tested by simulation only, awaiting his check on the iPad
 - [ ] Paywalled-paper sources (discuss first)
 
 ## Before launch (reminder from Jeremías)

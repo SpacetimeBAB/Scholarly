@@ -122,3 +122,40 @@ test('the page never scrolls sideways on a phone', async ({ page }) => {
   await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// iPad browsers resize the page as their toolbar slides away: nothing on Home may move when they do
+test('on a touch tablet, a toolbar-sized resize moves nothing', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 820, height: 1100 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--screen') !== '');
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(2800); // the paper has read itself in
+  const where = () => page.evaluate(() => JSON.stringify([document.documentElement.scrollHeight, ...[...document.querySelectorAll('main [data-hero]')].map((el) => el.getBoundingClientRect().toJSON())]));
+  const before = await where();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForTimeout(400);
+  expect(await where()).toBe(before);
+  // Turning the tablet is a new shape, so the first screen follows
+  await page.setViewportSize({ width: 1180, height: 750 });
+  await expect.poll(() => page.evaluate(() => document.querySelector('main')!.getBoundingClientRect().height)).toBe(750);
+  await context.close();
+});
+
+// The story stays pinned however the tablet was held when the page loaded, and after each turn
+for (const [name, first, then] of [['upright', [820, 1100], [1180, 750]], ['sideways', [1180, 750], [820, 1100]]] as const) {
+  test(`loaded ${name} and then turned, the story stays pinned`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: first[0], height: first[1] }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto('/');
+    for (const [width, height] of [first, then]) {
+      await page.setViewportSize({ width, height });
+      const story = page.locator('section[aria-labelledby="story-title"]');
+      await expect.poll(() => story.locator('> div').first().evaluate((el) => el.clientHeight)).toBe(height);
+      expect(await page.evaluate(() => window.innerWidth)).toBe(width);
+      await story.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + window.innerHeight));
+      await expect.poll(() => story.locator('> div').first().evaluate((el) => Math.round(el.getBoundingClientRect().top))).toBe(0);
+    }
+    await context.close();
+  });
+}
