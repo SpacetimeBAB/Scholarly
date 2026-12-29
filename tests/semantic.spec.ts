@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { checkRateLimit, refundRateLimit } from '../src/lib/rate-limit';
-import { limitMessage, returnSearch, scramble, takeSearch, DAILY_SEARCHES } from '../src/lib/papers/searchUsage';
+import { limitMessage, returnSearch, networkOf, scramble, takeSearch, DAILY_SEARCHES } from '../src/lib/papers/searchUsage';
 import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, questionWords, searchFailure } from '../src/lib/papers/semantic';
 
 test('questions are tidied and length checked', () => {
@@ -45,6 +45,13 @@ test('a refused try is given back to the daily limit', () => {
   expect(checkRateLimit('refund', 1, 60_000)).toBe(false);
 });
 
+test('IPv6 addresses count by their /64, so one home or school is one network', () => {
+  expect(networkOf('203.0.113.7')).toBe('203.0.113.7');
+  expect(networkOf('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:1:2');
+  expect(networkOf('2001:DB8:1:2::5')).toBe('2001:db8:1:2');
+  expect(networkOf('2001:db8::1')).toBe('2001:db8:0:0');
+});
+
 test('search counts are kept under scrambled codes that change daily', () => {
   const day = new Date('2026-12-29T12:00:00Z');
   const a = scramble('ip', '203.0.113.7', 'secret', day);
@@ -65,9 +72,13 @@ test('without a database, limits fall back to memory: per account, per network a
     expect(turn.result).toBe('ok');
     await returnSearch(turn);
     expect((await takeSearch('user-1', '198.51.100.2')).result).toBe('ok'); // a refunded try doesn't count
-    // signing out after searching while signed in doesn't give a fresh allowance
-    for (let i = 0; i < DAILY_SEARCHES.anonymous; i++) await takeSearch('user-2', '198.51.100.3');
-    expect((await takeSearch(null, '198.51.100.3')).result).toBe('ip');
+    // a whole class on one network: signed-in students each keep their own full allowance
+    for (let student = 0; student < 3; student++) {
+      for (let i = 0; i < DAILY_SEARCHES.account; i++) expect((await takeSearch(`class-${student}`, '198.51.100.3')).result).toBe('ok');
+      expect((await takeSearch(`class-${student}`, '198.51.100.3')).result).toBe('user');
+    }
+    // and signed-in searches don't use up the signed-out allowance of that network
+    expect((await takeSearch(null, '198.51.100.3')).result).toBe('ok');
   } finally { console.warn = warn; }
   expect(limitMessage('everyone')).toContain('everyone together');
   expect(limitMessage('user')).toContain('midnight UTC');

@@ -55,7 +55,7 @@ const SECTIONS: Section[] = [
         <ul>
           <li>Which papers you’ve read, so we can recommend others.</li>
           <li>A record of actions such as searching, opening a researcher’s profile, reading a paper, copying or opening an email draft or publishing your paper, with the date and research area. It tracks your progress on the home page. While you’re signed out it stays in your browser.</li>
-                  {BUILT.searchLimits && <li>How many paper searches your account and your network used each day, kept as scrambled codes (not your account or IP address) for 2 days, plus a total for everyone. This keeps one person from using up everyone’s daily allowance.</li>}
+                  {BUILT.searchLimits && <li>How many paper searches your account (or, if you are not logged in, your network) used each day, kept as scrambled codes (not your account or IP address) for 2 days, plus a total for everyone. This keeps one person from using up everyone’s daily allowance.</li>}
         </ul>
         <h3>Your location, only if you choose to give it</h3>
         {BUILT.safetyFixes

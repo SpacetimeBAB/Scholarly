@@ -1,5 +1,6 @@
 -- Counts paper searches ("Anything on your mind?") per day, so the limits survive restarts and are the same on every server:
--- a few per account, a few per network (so signing out doesn't give more), and a cap for the whole site
+-- a few per account, a few per network for signed-out visitors only (a school shares one network, so signed-in students
+-- never count against it), and a cap for the whole site
 -- (OpenAlex's free plan allows roughly 1,000 a day). Only Scholarly's server (service role) can touch these tables.
 -- The "who" column holds a scrambled code, never an account id or an IP address; rows are deleted after 2 days.
 create table if not exists public.search_usage (
@@ -21,7 +22,8 @@ revoke all on public.search_usage, public.search_usage_total from anon, authenti
 grant select, insert, update, delete on public.search_usage, public.search_usage_total to service_role;
 
 -- Takes one search: 'ok', or which limit is used up ('user', 'ip' or 'everyone'). Days are UTC.
--- p_user is null when signed out. Nothing is counted unless all the limits have room.
+-- p_user is null when signed out: only then does the network limit apply and count. Signed-in students are limited
+-- by their own account alone, whatever their network has used. Nothing is counted unless all the limits have room.
 create or replace function public.take_search(p_user text, p_user_limit integer, p_ip text, p_ip_limit integer, p_total_limit integer)
 returns text language plpgsql set search_path = '' as $$
 declare
@@ -33,7 +35,7 @@ begin
   if p_user is not null and coalesce((select used from public.search_usage where who = p_user and day = today), 0) >= p_user_limit then
     return 'user';
   end if;
-  if coalesce((select used from public.search_usage where who = p_ip and day = today), 0) >= p_ip_limit then
+  if p_user is null and coalesce((select used from public.search_usage where who = p_ip and day = today), 0) >= p_ip_limit then
     return 'ip';
   end if;
   if coalesce((select used from public.search_usage_total where day = today), 0) >= p_total_limit then
@@ -43,8 +45,10 @@ begin
     insert into public.search_usage (who, day, used) values (p_user, today, 1)
       on conflict (who, day) do update set used = public.search_usage.used + 1;
   end if;
-  insert into public.search_usage (who, day, used) values (p_ip, today, 1)
-    on conflict (who, day) do update set used = public.search_usage.used + 1;
+  if p_user is null then
+    insert into public.search_usage (who, day, used) values (p_ip, today, 1)
+      on conflict (who, day) do update set used = public.search_usage.used + 1;
+  end if;
   insert into public.search_usage_total (day, used) values (today, 1)
     on conflict (day) do update set used = public.search_usage_total.used + 1;
   return 'ok';
@@ -54,7 +58,7 @@ end $$;
 create or replace function public.return_search(p_user text, p_ip text)
 returns void language sql set search_path = '' as $$
   update public.search_usage set used = used - 1
-    where who in (p_user, p_ip) and day = (now() at time zone 'utc')::date and used > 0;
+    where who = coalesce(p_user, p_ip) and day = (now() at time zone 'utc')::date and used > 0;
   update public.search_usage_total set used = used - 1
     where day = (now() at time zone 'utc')::date and used > 0;
 $$;
