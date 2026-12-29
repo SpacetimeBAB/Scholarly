@@ -4,8 +4,10 @@ export const SITE_URL = 'https://bescholarly.org';
 export const SITE_NAME = 'Scholarly';
 export const SITE_TAGLINE = 'Where students become scholars';
 // Real facts only (no counts, ratings or claims we can't back up).
+// The headline search result: the words students actually search for (researchers near me, papers), kept under ~60 characters.
+export const SITE_TITLE = `${SITE_NAME}: Find Researchers Near You and Read Their Papers`;
 export const SITE_DESCRIPTION =
-  'Scholarly helps high school students find researchers near them, read their papers, and write to them. Search by topic, see who works nearby on a map, and build a profile to share.';
+  'Scholarly helps high school students find researchers near them, read their papers, and email them. Search by topic and see who works nearby on a map.';
 
 // Only the real domain is indexed. Preview and *.vercel.app addresses stay out of search results.
 const INDEXABLE_HOSTS = new Set(['bescholarly.org', 'www.bescholarly.org']);

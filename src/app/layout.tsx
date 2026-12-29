@@ -4,7 +4,7 @@ import { Inter, Newsreader } from "next/font/google";
 import AccountSync from "../features/account/AccountSync";
 import AgeGate from "../features/account/AgeGate";
 import ProgressSync from "../features/progress/ProgressSync";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "../lib/seo/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "../lib/seo/site";
 import "../styles/globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -14,18 +14,18 @@ const serif = Newsreader({ subsets: ["latin"], variable: "--font-serif-loaded" }
 // Search and link-preview details shared by every page; each page adds its own title and description.
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${SITE_NAME}: ${SITE_TAGLINE}`, template: `%s · ${SITE_NAME}` },
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    title: `${SITE_NAME}: ${SITE_TAGLINE}`,
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     locale: "en_US",
     images: [{ url: "/images/og.png", width: 1200, height: 630, alt: "Scholarly: where students become scholars" }],
   },
-  twitter: { card: "summary_large_image", title: `${SITE_NAME}: ${SITE_TAGLINE}`, description: SITE_DESCRIPTION, images: ["/images/og.png"] },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION, images: ["/images/og.png"] },
   icons: { icon: "/images/favi/favicon.ico", apple: "/images/favi/apple-touch-icon.png" },
   manifest: "/images/favi/site.webmanifest",
 };

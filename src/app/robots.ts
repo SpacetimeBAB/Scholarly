@@ -8,8 +8,9 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   // Preview deployments and any other address: ask crawlers to stay away entirely.
   if (!isIndexableHost(host)) return { rules: { userAgent: '*', disallow: '/' } };
   return {
-    // /p/ and /@name links are NOT blocked here on purpose: a crawler has to fetch them to see their "noindex".
-    rules: { userAgent: '*', allow: '/', disallow: ['/api/', '/auth/', '/dashboard', '/researchers', '/papers', '/projects', '/profile', '/login'] },
+    // Only the API and auth endpoints are blocked. App screens, /p/ and /@name links are NOT blocked on purpose:
+    // a crawler has to fetch them to see their "noindex", and a blocked page can still show up in results as a bare link.
+    rules: { userAgent: '*', allow: '/', disallow: ['/api/', '/auth/'] },
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   };
