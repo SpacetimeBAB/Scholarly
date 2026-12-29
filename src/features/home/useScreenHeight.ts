@@ -6,11 +6,10 @@ import { useLayoutEffect } from 'react';
 export function useScreenHeight() {
   useLayoutEffect(() => {
     if (!window.matchMedia('(pointer: coarse)').matches) return; // with a mouse, the CSS default follows the window
-    if (window.location.pathname === '/width-test-home') return; // TEMPORARY test page, remove with it
     const root = document.documentElement;
     let width = 0;
     let height = 0;
-    let settle: number[] = [];
+    let settle = 0;
     const set = () => {
       width = window.innerWidth;
       height = window.innerHeight;
@@ -20,8 +19,8 @@ export function useScreenHeight() {
       if (window.innerWidth !== width) {
         set();
         // Some browsers report the old height for a moment while the device turns
-        settle.forEach(window.clearTimeout);
-        settle = [350, 1000].map((ms) => window.setTimeout(set, ms));
+        window.clearTimeout(settle);
+        settle = window.setTimeout(set, 350);
         return;
       }
       // Same width: a toolbar (small change) or a keyboard (someone is typing) is left alone
@@ -31,7 +30,7 @@ export function useScreenHeight() {
     set();
     window.addEventListener('resize', check);
     return () => {
-      settle.forEach(window.clearTimeout);
+      window.clearTimeout(settle);
       window.removeEventListener('resize', check);
       root.style.removeProperty('--screen');
     };
