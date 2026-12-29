@@ -52,7 +52,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   // The daily allowances, counted in the database because these answers cost money
   const taken = await takeAnswer(auth.user.id);
-  if (taken === 'user') return fail('You have used today’s AI messages. They come back tomorrow.', 429);
+  if (taken === 'user') return NextResponse.json({ error: 'You have used today’s AI messages. They come back tomorrow.', usedUp: true }, { status: 429 });
   if (taken === 'everyone') return fail(EVERYONE_LIMIT_MESSAGE, 429);
   if (taken === 'closed') return fail('AI explanations aren’t available right now.', 503);
   let spent = false; // whether Anthropic was paid for this try

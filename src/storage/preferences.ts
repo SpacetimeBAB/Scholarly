@@ -272,6 +272,11 @@ export function updatePreferences(change: (current: Preferences) => Preferences)
   emit();
 }
 
+/** The server says today's messages are gone (used on another device, say), so the count shows none left. */
+export function markAiUsedUp() {
+  updatePreferences((p) => ({ ...p, ai: { day: today(), used: AI_DAILY_LIMIT } }));
+}
+
 /** Counts one AI message against today's allowance. */
 export function spendAiMessage() {
   updatePreferences((p) => {
