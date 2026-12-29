@@ -160,3 +160,36 @@ test('highlighting in full screen offers the Questions field, and closing the no
   await notes.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(notes.getByText('Galaxies rotate quickly')).toBeVisible();
 });
+
+// On touch screens (iPad in either direction) the system's copy menu can drop under a highlight near the top, so "Questions?" moves down past it there
+test.describe('touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1180, height: 820 } }); // iPad landscape: wide, but touch
+
+  test('the Questions field sits just under a low highlight and clear of the system menu under a high one', async ({ page }) => {
+    await onboard(page);
+    await page.route((url) => url.pathname === '/api/papers/W2', (route) => route.fulfill({ json: { paper: paper(2), readable: true } }));
+    await page.route((url) => url.pathname === '/api/papers/W2/pdf', (route) => route.fulfill({ contentType: 'application/pdf', body: tinyPdf('Galaxies rotate quickly') }));
+    await page.goto('/papers?id=W2');
+    const line = page.getByText('Galaxies rotate quickly');
+    await line.waitFor();
+    const field = page.getByRole('textbox', { name: 'Your question about the highlighted text' });
+    const gapBelow = async () => { const [f, l] = [await field.boundingBox(), await line.boundingBox()]; return f!.y - (l!.y + l!.height); };
+    // Near the top of the screen
+    await line.scrollIntoViewIfNeeded();
+    await page.evaluate(() => { const el = [...document.querySelectorAll('span')].find((s) => s.textContent?.includes('Galaxies rotate quickly')); if (el) window.scrollBy(0, el.getBoundingClientRect().top - 100); });
+    await line.selectText();
+    await expect(field).toBeVisible();
+    expect(await gapBelow()).toBeGreaterThanOrEqual(52); // room for the menu between the line and the field
+    // Lower down: right under the line, as before. A shorter screen puts the line in its lower half (always checked, never skipped)
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.mouse.click(5, 5); // clears the selection
+    const top = (await line.boundingBox())!.y;
+    await page.setViewportSize({ width: 1180, height: Math.floor(top * 2 - 20) });
+    await page.waitForTimeout(500); // the pages are redrawn at the new size
+    const lowTop = (await line.boundingBox())!.y;
+    expect(lowTop).toBeGreaterThan((await page.evaluate(() => window.innerHeight)) / 2);
+    await line.selectText();
+    await expect(field).toBeVisible();
+    expect(await gapBelow()).toBeLessThan(20);
+  });
+});
