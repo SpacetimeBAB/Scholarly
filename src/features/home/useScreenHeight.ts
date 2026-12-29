@@ -6,6 +6,7 @@ import { useLayoutEffect } from 'react';
 export function useScreenHeight() {
   useLayoutEffect(() => {
     if (!window.matchMedia('(pointer: coarse)').matches) return; // with a mouse, the CSS default follows the window
+    if (window.location.pathname === '/width-test-home') return; // TEMPORARY test page, remove with it
     const root = document.documentElement;
     let width = 0;
     let height = 0;

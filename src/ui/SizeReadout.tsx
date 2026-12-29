@@ -1,32 +1,29 @@
 'use client';
 
-// TEMPORARY, remove before merging: with ?sizes=1 in the address, shows what the browser reports about the screen.
+// TEMPORARY, remove before merging: shows in the middle of a test page what the browser reports about the screen.
 import { useEffect, useState } from 'react';
 
-export default function SizeReadout() {
+export default function SizeReadout({ name }: { name: string }) {
   const [lines, setLines] = useState<string[]>([]);
 
   useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has('sizes')) return;
-    const read = () => {
-      const root = document.documentElement;
-      const stage = document.querySelector('section[aria-labelledby="story-title"] > div')?.getBoundingClientRect();
-      setLines([
-        `inner ${window.innerWidth} x ${window.innerHeight}`,
-        `outer ${window.outerWidth} x ${window.outerHeight}`,
-        `page width ${root.clientWidth}, scrolls ${root.scrollWidth}`,
-        `visual ${Math.round(window.visualViewport?.width ?? 0)} x ${Math.round(window.visualViewport?.height ?? 0)} at ${window.visualViewport?.scale.toFixed(2)}`,
-        `screen ${screen.width} x ${screen.height}`,
-        `angle ${screen.orientation?.angle ?? window.orientation}, ${window.matchMedia('(orientation: landscape)').matches ? 'landscape' : 'portrait'}`,
-        `held height ${root.style.getPropertyValue('--screen') || 'none'}`,
-        stage ? `story top ${Math.round(stage.top)}, height ${Math.round(stage.height)}` : 'no story',
-        document.querySelector<HTMLMetaElement>('meta[name="viewport"]')?.content ?? 'no viewport tag',
-      ]);
-    };
+    const read = () => setLines([
+      name,
+      `page width ${document.documentElement.clientWidth}`,
+      `inner ${window.innerWidth} x ${window.innerHeight}`,
+      `outer ${window.outerWidth} x ${window.outerHeight}`,
+      `screen ${screen.width} x ${screen.height}`,
+      `zoom ${window.visualViewport?.scale.toFixed(2)}`,
+    ]);
     const timer = window.setInterval(read, 400);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [name]);
 
-  if (!lines.length) return null;
-  return <pre style={{ position: 'fixed', left: 8, bottom: 8, zIndex: 999, margin: 0, padding: 8, background: '#fff', border: '1px solid #000', font: '13px/1.4 ui-monospace, monospace', pointerEvents: 'none' }}>{lines.join('\n')}</pre>;
+  return (
+    <>
+      {/* Reaches both edges only if the page is as wide as the screen */}
+      <div style={{ position: 'fixed', left: 0, right: 0, top: '40%', height: 10, zIndex: 999, background: '#d11', pointerEvents: 'none' }} />
+      <pre style={{ position: 'fixed', left: '50%', top: '45%', transform: 'translateX(-50%)', zIndex: 999, margin: 0, padding: 12, background: '#fff', border: '2px solid #000', font: '16px/1.5 ui-monospace, monospace', pointerEvents: 'none' }}>{lines.join('\n')}</pre>
+    </>
+  );
 }
