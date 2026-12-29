@@ -43,6 +43,10 @@ const ScreenIcon = ({ exit }: { exit?: boolean }) => (
   </svg>
 );
 
+// On touch screens: the upper share of the screen where the system copy menu may land under a highlight, and the height it needs
+const TOP_ZONE = 0.5;
+const SYSTEM_MENU_HEIGHT = 52;
+
 export default function Reader({ id, title, aiReady }: { id: string; title: string; aiReady: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ paper: null, readable: false, error: null });
@@ -181,7 +185,12 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
         if (!selection || selection.isCollapsed || text.length < 2 || !body.current?.contains(selection.getRangeAt(0).commonAncestorContainer)) return setPicked(null);
         const box = selection.getRangeAt(0).getBoundingClientRect();
         const half = Math.min(150, window.innerWidth / 2 - 8);
-        setPicked({ text: text.slice(0, 1200), x: Math.min(Math.max(box.left + box.width / 2, half + 8), window.innerWidth - half - 8), y: Math.min(box.bottom + 8, window.innerHeight - 56), range: selection.getRangeAt(0).cloneRange() });
+        const x = Math.min(Math.max(box.left + box.width / 2, half + 8), window.innerWidth - half - 8);
+        // Touch screens: the system's copy menu sits above the highlight, but drops below it when the highlight is near the top, right where this field goes.
+        // So in the upper half the field moves down past where that menu would be (harmless if the menu stayed above).
+        let y = Math.min(box.bottom + 8, window.innerHeight - 56);
+        if (window.matchMedia('(pointer: coarse)').matches && box.top < window.innerHeight * TOP_ZONE) y = Math.min(box.bottom + 8 + SYSTEM_MENU_HEIGHT, window.innerHeight - 56);
+        setPicked({ text: text.slice(0, 1200), x, y, range: selection.getRangeAt(0).cloneRange() });
       }, 200);
     };
     document.addEventListener('selectionchange', look);
