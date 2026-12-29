@@ -81,3 +81,10 @@ test('the server reads the text of a PDF', async () => {
   pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   expect(await extractPdfText(new TextEncoder().encode(pdf))).toBe('Galaxies rotate quickly');
 });
+
+test('Markdown marks are removed from answers, and ordinary symbols are left alone', () => {
+  const read = (text: string) => replyText({ content: [{ type: 'text', text }], stop_reason: 'end_turn' } as unknown as Anthropic.Message);
+  expect(read('- **The problem:** schools\n## Results')).toBe('- The problem: schools\nResults');
+  expect(read('2**3 is 8 and 4**2 is 16, p < .05**')).toBe('2**3 is 8 and 4**2 is 16, p < .05**');
+  expect(read('Use `**` for power, as in `a**b`, and **bold**.\n```\n# comment **x**\n```')).toBe('Use `**` for power, as in `a**b`, and bold.\n```\n# comment **x**\n```');
+});

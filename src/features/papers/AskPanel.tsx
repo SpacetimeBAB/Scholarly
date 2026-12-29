@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ANSWER_MAX, PASSAGE_MAX, QUESTION_MAX, questionWords, type PaperSource, type Turn } from '../../lib/ai/paperPrompt';
 import { AI_NOTICE, needsSupport, SUPPORT_MESSAGE, type Reply } from '../../lib/ai/safety';
 import type { Paper } from '../../lib/papers/mapper';
-import { AI_DAILY_LIMIT, aiRemaining, isTerm, spendAiMessage, updatePreferences } from '../../storage/preferences';
+import { AI_DAILY_LIMIT, aiRemaining, isTerm, spendAiMessage, updatePreferences, markAiUsedUp } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
 import { useMember } from '../researchers/useMember';
 import { CONTACT } from '../legal/facts';
@@ -49,7 +49,8 @@ export default function AskPanel({ paper, passage, typed, summarize, aiReady, on
   // Calls Scholarly's server; a message is only counted when a new answer was made.
   const viaScholarly = async (body: object): Promise<Answer> => {
     const response = await fetch(`/api/papers/${paper.id}/ai`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const data = await response.json().catch(() => ({})) as Partial<Answer> & { error?: string };
+    const data = await response.json().catch(() => ({})) as Partial<Answer> & { error?: string; usedUp?: boolean };
+    if (data.usedUp) markAiUsedUp(); // the server's count wins over this browser's
     if (!response.ok || !data.reply) throw new Error(data.error ?? 'The AI could not answer right now.');
     const kind = data.kind ?? 'answer';
     if (!data.saved && kind !== 'support') spendAiMessage(); // asking for help doesn't use a question
