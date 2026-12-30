@@ -9,6 +9,9 @@
 /* This text hangs from the bottom, so painting it half-loaded would make it jump as the rest arrives.
    It is drawn only once the headline after it is there, which means it is complete. */
 .above:not(:has(~ *)) { visibility: hidden; }
+/* The founder's message column: level with the headline, but on a short screen it starts higher, so the message never sinks into the bottom fade */
+.besideColumn { display: grid; grid-template-rows: minmax(0, calc(45% - 83px)) auto minmax(150px, 1fr); height: 100%; }
+.rest { min-height: 0; overflow: hidden; }
 @media (min-width: 901px) {
   .paper { grid-template-rows: minmax(0, 1fr); }
   .heroColumn { display: flex; flex-direction: column; height: 100%; }
@@ -55,11 +58,19 @@
 .cta { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--radius-pill); background: var(--cobalt); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
 .cta:hover { background: var(--cobalt-deep); }
 .cta:active { transform: scale(0.97); }
-.founder { position: absolute; z-index: 5; margin: 0; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); font-size: 14px; line-height: 1.5; color: var(--ink); visibility: hidden; opacity: 0; transform: scale(0.97); }
-.founderShown { visibility: visible; opacity: 1; transform: none; transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); }
-.founder em { display: block; margin-top: 4px; font-style: normal; color: var(--ink-soft); }
-
-@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+/* The founder's message: a paragraph of real words, set exactly like the deciphered ones, a little closer together so it reads as a sentence */
+.message { gap: 4px 0.3em; }
+.messageWord { flex: none; font: 600 20px/1.3 var(--font-ui); color: var(--ink); transition: opacity 450ms var(--ease-out); }
+.signature { color: var(--ink-soft); }
+.messageBreak { flex: 0 0 100%; height: 0; margin: 4px 0 0; }
+.coffee { position: relative; font: 500 16px/1.3 var(--font-ui); color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--hairline); text-underline-offset: 3px; transition: opacity 450ms var(--ease-out) 700ms, color 160ms var(--ease-out); }
+.coffee::after { content: ''; position: absolute; inset: -8px -8px; } /* easier to tap */
+.above > .message:last-child { margin-bottom: 26px; } /* on a phone it is the last paragraph above the headline */
+.coffee:hover { color: var(--cobalt); text-decoration-color: currentColor; }
+@media (max-width: 560px) { .messageWord { font-size: 15px; } .coffee { font-size: 13px; } }
+/* Short phones: a little smaller, so the first lines are not cut off under the menu */
+@media (max-width: 560px) and (max-height: 620px) { .messageWord { font-size: 13px; } .above > .message:last-child { margin-bottom: 8px; } }
+.message[data-state='hidden'] .messageWord, .message[data-state='hidden'] .coffee { opacity: 0; transition: none; }
 
 /* Tablet: two columns, the headline column second */
 @media (max-width: 900px) {
@@ -93,8 +104,6 @@
 .reading .title, .reading .tagline, .reading .cta { animation: settle 320ms var(--ease-out) var(--title-at) both; }
 .reading .tagline { transform-origin: left center; animation-delay: var(--intro-wait); }
 .reading .cta { animation-delay: var(--button-at); }
-/* The founder's note, if already there, arrives with the page */
-.reading .founderShown { animation: reveal 300ms var(--ease-out) var(--intro-wait) both; }
 
 @keyframes read { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 @keyframes settle { from { scale: 1.05; } to { scale: 1; } }
@@ -113,5 +122,5 @@
 @media (prefers-reduced-motion: reduce) {
   .reading { --intro-wait: 0ms; }
   .reading .column { -webkit-mask: none; mask: none; animation: none; }
-  .reading .title, .reading .tagline, .reading .cta, .reading .founderShown { animation: none; }
+  .reading .title, .reading .tagline, .reading .cta { animation: none; }
 }
