@@ -42,7 +42,7 @@ export default function EmailGuide() {
               <tr><td>3</td><th scope="row">Say who you are, honestly</th><td>Include what you haven’t studied yet.<Cite n={1} /> Mention a summer program or dual enrollment if you have one. If you have a school or university email that is really yours, using it may boost your chances. Never use an address that isn’t yours.</td></tr>
               <tr><td>4</td><th scope="row">Make one small ask</th><td>A short call, or whether the lab ever takes high schoolers.<Cite n={1} /></td></tr>
               <tr><td>5</td><th scope="row">Say when you’re free</th><td>Keep the whole email to about four short paragraphs.</td></tr>
-              <tr><td>6</td><th scope="row">If nobody replies</th><td>Send one polite follow-up after a week or two, then try someone else, including community colleges and national labs.<Cite n={2} /></td></tr>
+              <tr><td>6</td><th scope="row">If nobody replies</th><td>Send one polite follow-up after a week or two, then try someone else. Community colleges and national labs are worth trying too.<Cite n={2} /></td></tr>
             </tbody>
           </table>
           <p className={styles.next}><Link href="/researchers">Find a researcher near you on Scholarly</Link>, and see their recent papers to read before you write.</p>
