@@ -69,3 +69,11 @@ test.describe('content security policy', () => {
     expect(consoleErrors).toEqual([]);
   });
 });
+
+test('Cloudflare Turnstile is allowed only when the check is on', () => {
+  const base = { nonce: 'n', isDev: false, supabaseUrl: 'https://project.supabase.co' };
+  expect(buildCsp(base)).not.toContain('challenges.cloudflare.com');
+  const on = buildCsp({ ...base, turnstile: true });
+  expect(on).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+  expect(on).toMatch(/frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+});

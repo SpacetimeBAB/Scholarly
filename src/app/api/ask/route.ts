@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { isAllowedOrigin, requireApiAccess } from '../../../lib/api/guard';
 import { OpenAlexError } from '../../../lib/openalex/client';
-import { bookSlot, cachedAnswer, cleanQuestion, DAILY_SEARCHES, keepAnswer, searchByMeaning, searchByWords, searchFailure } from '../../../lib/papers/semantic';
+import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, searchByMeaning, searchByWords, searchFailure } from '../../../lib/papers/semantic';
 import { MAX_QUESTION, MIN_QUESTION } from '../../../lib/papers/question';
-import { checkRateLimit, refundRateLimit } from '../../../lib/rate-limit';
+import { limitMessage, returnSearch, takeSearch } from '../../../lib/papers/searchUsage';
 
 export const maxDuration = 30;
 const QUEUE_RETRY_SECONDS = 5; // used when nobody told us how long to wait
@@ -23,10 +23,9 @@ export async function POST(request: Request) {
   const known = cachedAnswer(question);
   if (known) return NextResponse.json({ results: known });
 
-  // Daily cap per person, so one student can't use up everyone's allowance
-  const limit = auth.user ? DAILY_SEARCHES.account : DAILY_SEARCHES.anonymous;
-  const dayKey = `ask-day:${auth.caller}`;
-  if (!checkRateLimit(dayKey, limit, 86_400_000)) return fail("You've reached today's search limit. Try again tomorrow.", 429);
+  // Daily caps kept in the database: per account, per network, and for the whole site (OpenAlex's free allowance)
+  const turn = await takeSearch(auth.user?.id ?? null, auth.ip);
+  if (turn.result !== 'ok') return NextResponse.json({ error: limitMessage(turn.result), limit: turn.result }, { status: turn.result === 'everyone' ? 503 : 429 });
 
   // Busy: nothing was searched, so the try doesn't count and the student chooses what to do next
   const busy = (retryAfter: number) => {
@@ -37,7 +36,7 @@ export async function POST(request: Request) {
     if (byWords) return NextResponse.json({ results: await searchByWords(question), matched: 'words' }); // not cached as an answer by meaning
     const wait = bookSlot(); // null: our own queue for searches by meaning is full
     if (wait === null) {
-      refundRateLimit(dayKey);
+      await returnSearch(turn);
       return busy(QUEUE_RETRY_SECONDS);
     }
     await new Promise((resolve) => setTimeout(resolve, wait));
@@ -45,7 +44,7 @@ export async function POST(request: Request) {
     keepAnswer(question, results);
     return NextResponse.json({ results });
   } catch (error) {
-    refundRateLimit(dayKey); // a search that gave the student nothing doesn't count against their day
+    await returnSearch(turn); // a search that gave the student nothing doesn't count against their day
     const known = error instanceof OpenAlexError ? error : null;
     if (!byWords && known?.kind === 'rate_limited' && !known.outOfBudget) return busy(known.retryAfter ?? QUEUE_RETRY_SECONDS);
     const failure = searchFailure(known);

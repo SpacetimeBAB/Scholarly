@@ -15,6 +15,7 @@ export async function proxy(request: NextRequest) {
     supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL!,
     ai: Boolean(process.env.ANTHROPIC_API_KEY), // a student's own key talks to Anthropic from the page
     gmailSend: gmailSendClientId() !== null,
+    turnstile: Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY),
   });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
