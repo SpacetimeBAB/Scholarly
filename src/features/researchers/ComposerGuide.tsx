@@ -1,6 +1,7 @@
 'use client';
 
 // ComposerGuide: the writing guide beside the email: six steps, the researcher's paper titles, and an invented example.
+import Link from 'next/link';
 import { useState } from 'react';
 import { EXAMPLE, GUIDE } from './compose';
 import type { Publication } from './helpers';
@@ -27,6 +28,7 @@ export default function ComposerGuide({ papers, onPaper }: {
               </li>
             ))}
           </ol>
+          <p className={styles.small}><Link href="/guides/how-to-email-a-professor" target="_blank" rel="noopener">Read the full guide</Link>, with real stories of what worked and what didn’t.</p>
           {titles.length > 0 && (
             <div className={styles.titles}>
               <p>From their papers. Tap to put a title in your email:</p>
