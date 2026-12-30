@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PersonLookup, ProjectPerson } from '../../lib/projects/types';
+import { localReset } from '../../lib/resetTime';
 import { initials } from '../researchers/helpers';
 import styles from '../researchers/Researchers.module.css';
 import own from './Project.module.css';
@@ -53,7 +54,7 @@ export default function PersonRow({ project, index, person }: { project: string;
       const response = await fetch(`/api/projects/${encodeURIComponent(project)}/people/${index}`, { signal: controller.signal });
       if (!response.ok) {
         const failure = await response.json().catch(() => null) as { error?: string } | null;
-        setProblem(failure?.error ?? '');
+        setProblem(localReset(failure?.error ?? ''));
         throw new Error();
       }
       const data = await response.json() as PersonLookup;

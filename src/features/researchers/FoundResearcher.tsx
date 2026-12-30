@@ -3,6 +3,7 @@
 // FoundResearcher: the full profile of someone picked from the name search, wherever in the world they are.
 import { useEffect, useRef, useState } from 'react';
 import type { AuthorCard, AuthorMatch } from '../../lib/recommendations/authors';
+import { localReset } from '../../lib/resetTime';
 import { decodeGeohash, distanceInKilometers } from '../../lib/recommendations/geohash';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import Profile from './Profile';
@@ -31,7 +32,7 @@ export default function FoundResearcher({ match, origin, from, customSpot, mappe
     fetch(`/api/researchers/${match.id}`, { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json().catch(() => null) as (AuthorCard & { name: string; error?: string }) | null;
-        if (!response.ok || !data) throw new Error(data?.error ?? 'Could not load this profile.');
+        if (!response.ok || !data) throw new Error(localReset(data?.error ?? 'Could not load this profile.'));
         setCard(data);
       })
       .catch((e: unknown) => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Could not load this profile.'); });

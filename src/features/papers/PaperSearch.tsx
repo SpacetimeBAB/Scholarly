@@ -4,6 +4,7 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useReportLoading } from '../dashboard/loadingStore';
 import type { Paper } from '../../lib/papers/mapper';
+import { localReset } from '../../lib/resetTime';
 import { recordProgress } from '../../storage/progress';
 import PaperCard from './PaperCard';
 import styles from './Papers.module.css';
@@ -15,7 +16,7 @@ type State = { papers: Paper[]; page: number; hasMore: boolean; loading: boolean
 async function fetchPage(query: string, page: number, signal?: AbortSignal) {
   const response = await fetch(`/api/papers?search=${encodeURIComponent(query)}&page=${page}&sort=relevance`, { signal });
   const data = await response.json().catch(() => ({})) as { results?: Paper[]; hasMore?: boolean; error?: string };
-  if (!response.ok || !data.results) throw new Error(data.error ?? 'Could not search papers.');
+  if (!response.ok || !data.results) throw new Error(localReset(data.error ?? 'Could not search papers.'));
   return { results: data.results, hasMore: data.hasMore === true };
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Could not search papers.');

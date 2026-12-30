@@ -1,4 +1,4 @@
-// The daily paper-search limits, counted in the database so a restart doesn't reset them (migration 202612290001).
+// The daily paper-search limits (the question box and the Papers search bar each have their own count), counted in the database so a restart doesn't reset them (migration 202612290001).
 import { createHmac } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { checkRateLimit, refundRateLimit } from '../rate-limit';
@@ -35,9 +35,11 @@ export function scramble(kind: 'u' | 'ip', value: string, secret: string, now = 
 
 // Takes one search. If the database can't be reached, this server's own memory counts instead (and says so in the log),
 // so a hiccup lowers the protection a little rather than switching search off.
-export async function takeSearch(userId: string | null, ip: string): Promise<SearchTurn> {
+export async function takeSearch(userId: string | null, ip: string, box: 'question' | 'papers' = 'question'): Promise<SearchTurn> {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY ?? 'local';
-  const turn = { user: userId ? scramble('u', userId, secret) : null, ip: scramble('ip', networkOf(ip), secret), stored: false };
+  // The search bar counts under its own codes. The pool for all signed-out visitors is one, shared by both boxes.
+  const own = box === 'papers' ? 'papers|' : '';
+  const turn = { user: userId ? scramble('u', own + userId, secret) : null, ip: scramble('ip', own + networkOf(ip), secret), stored: false };
   const db = database();
   if (db) {
     const { data, error } = await db.rpc('take_search', {

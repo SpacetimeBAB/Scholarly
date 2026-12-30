@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test';
 import { checkRateLimit, refundRateLimit } from '../src/lib/rate-limit';
 import { ANONYMOUS_DAILY_SEARCHES, limitMessage, returnSearch, networkOf, scramble, takeSearch, DAILY_SEARCHES } from '../src/lib/papers/searchUsage';
 import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, questionWords, searchFailure } from '../src/lib/papers/semantic';
+import { alreadySearched, rememberSearch } from '../src/lib/papers/searchedPages';
+import { localReset } from '../src/lib/resetTime';
 
 test('questions are tidied and length checked', () => {
   expect(cleanQuestion('  why   is the sky\nblue? ')).toBe('why is the sky blue?');
@@ -91,3 +93,27 @@ test('without a database, limits fall back to memory: per account and per networ
   } finally { console.warn = warn; }
   expect(limitMessage('user')).toContain('midnight UTC');
 });
+
+test('the Papers search bar has its own daily count, per account and per network', async () => {
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const warn = console.warn; console.warn = () => {};
+  try {
+    for (let i = 0; i < DAILY_SEARCHES.account; i++) expect((await takeSearch('two-boxes', '192.0.2.1', 'papers')).result).toBe('ok');
+    expect((await takeSearch('two-boxes', '192.0.2.1', 'papers')).result).toBe('user');
+    expect((await takeSearch('two-boxes', '192.0.2.1')).result).toBe('ok'); // the question box still has its own
+  } finally { console.warn = warn; }
+});
+
+test('a page of results already fetched is not counted again for a day', () => {
+  rememberSearch('gene editing', 1, 0);
+  expect(alreadySearched('gene editing', 1, 1000)).toBe(true);
+  expect(alreadySearched('gene editing', 2, 1000)).toBe(false);
+  expect(alreadySearched('gene editing', 1, 86_400_001)).toBe(false);
+});
+
+test('the reset time is given on the student’s own clock', () => {
+  const now = new Date('2026-12-30T04:00:00Z');
+  expect(localReset('They reset at midnight UTC.', now, 'America/New_York')).toBe('They reset at 7:00 PM.');
+  expect(localReset('It resets at midnight UTC.', now, 'Asia/Kolkata')).toBe('It resets at 5:30 AM.');
+});
+

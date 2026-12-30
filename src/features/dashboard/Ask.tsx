@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
 import { MAX_QUESTION, MIN_QUESTION } from '../../lib/papers/question';
+import { localReset } from '../../lib/resetTime';
 import { updatePreferences, type Preferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { useSync } from '../account/syncStore';
@@ -50,7 +51,7 @@ export default function Ask({ prefs }: { prefs: Preferences }) {
         setRefused({ question, wait, left: wait });
         return;
       }
-      if (!response.ok || !data.results) throw new Error(data.error ?? 'Could not search papers.');
+      if (!response.ok || !data.results) throw new Error(localReset(data.error ?? 'Could not search papers.'));
       last = { owner, answer: { question, papers: data.results, byWords: data.matched === 'words' }, shown: PAGE };
       if (data.results.length && prefs.activeId) recordProgress('search', prefs.activeId); // counts once per research area, like other searches
     } catch (e) {
