@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { interestKeywords } from '../../../lib/recommendations/matching';
-import { mapWork, type Work } from '../../../lib/papers/mapper';
+import { mapWork } from '../../../lib/papers/mapper';
+import { searchPage } from '../../../lib/papers/searchPage';
 import { PAPERS_CONFIG, PAPERS_VERSION, rankPapers } from '../../../lib/papers/ranking';
-import { fetchOpenAlex, OpenAlexError, OUT_OF_BUDGET_MESSAGE } from '../../../lib/openalex/client';
+import { OpenAlexError, OUT_OF_BUDGET_MESSAGE } from '../../../lib/openalex/client';
 import { limitMessage, returnSearch, takeSearch, type SearchTurn } from '../../../lib/papers/searchUsage';
 import { alreadySearched, rememberSearch } from '../../../lib/papers/searchedPages';
 import { isValidPage, requireApiAccess } from '../../../lib/api/guard';
@@ -38,23 +39,17 @@ export async function GET(request: NextRequest) {
       if (turn.result !== 'ok') return NextResponse.json({ error: limitMessage(turn.result), limit: turn.result }, { status: 429 });
       taken = turn;
     }
-    const response = await fetchOpenAlex('works', 'works', {
-      search: query,
-      'per-page': String(PAPERS_CONFIG.poolSize),
-      page: String(page),
-      select: 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index',
-    }, { next: { revalidate: 86400 } });
+    const data = await searchPage(query, page);
     timing.mark('openalex');
-    const data = await response.json() as { results?: Work[]; meta?: { count?: number } };
     taken = null; // the student got their results, so the search stays counted
-    rememberSearch(query, page);
+    if (turn) rememberSearch(query, page); // only a new fetch starts the day; showing it again doesn't extend it
     const keywords = interestKeywords({ customInterest: interest });
-    const papers = (data.results ?? []).map((work) => {
+    const papers = data.works.map((work) => {
       const text = JSON.stringify(work).toLowerCase();
       const match = keywords.length ? Math.min(1, keywords.filter((keyword) => text.includes(keyword.toLowerCase())).length / keywords.length) : 0;
       return mapWork(work, match);
     });
-    return timing.finish(NextResponse.json({ version: PAPERS_VERSION, results: request.nextUrl.searchParams.get('sort') === 'relevance' ? papers : rankPapers(papers, true), page, hasMore: page * PAPERS_CONFIG.poolSize < (data.meta?.count ?? 0) }));
+    return timing.finish(NextResponse.json({ version: PAPERS_VERSION, results: request.nextUrl.searchParams.get('sort') === 'relevance' ? papers : rankPapers(papers, true), page, hasMore: page * PAPERS_CONFIG.poolSize < data.count }));
   } catch (error) {
     if (taken) await returnSearch(taken);
     if (error instanceof OpenAlexError) {

@@ -4,6 +4,8 @@ import { ANONYMOUS_DAILY_SEARCHES, limitMessage, returnSearch, networkOf, scramb
 import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, questionWords, searchFailure } from '../src/lib/papers/semantic';
 import { alreadySearched, rememberSearch } from '../src/lib/papers/searchedPages';
 import { localReset } from '../src/lib/resetTime';
+import { slimWorks } from '../src/lib/papers/searchPage';
+import { mapWork } from '../src/lib/papers/mapper';
 
 test('questions are tidied and length checked', () => {
   expect(cleanQuestion('  why   is the sky\nblue? ')).toBe('why is the sky blue?');
@@ -109,6 +111,13 @@ test('a page of results already fetched is not counted again for a day', () => {
   expect(alreadySearched('gene editing', 1, 1000)).toBe(true);
   expect(alreadySearched('gene editing', 2, 1000)).toBe(false);
   expect(alreadySearched('gene editing', 1, 86_400_001)).toBe(false);
+});
+
+test('a kept search page stays small however many authors a paper has', () => {
+  const authorships = Array.from({ length: 100 }, (_, i) => ({ author: { display_name: `Author ${i}` } }));
+  const [work] = slimWorks([{ id: 'W1', authorships }]);
+  expect(work.authorships).toHaveLength(3);
+  expect(mapWork(work).authors).toBe('Author 0, Author 1, Author 2');
 });
 
 test('the reset time is given on the student’s own clock', () => {
