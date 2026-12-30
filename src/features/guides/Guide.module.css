@@ -1,5 +1,5 @@
-/* Guides: a printed handout. Warm paper, one serif for everything you read, hairline rules, numbered sections, remarks in the right margin. */
-.root { --paper: #fbf8f1; --text: 640px; --margin: 220px; --gap: 48px; min-height: 100svh; padding: 96px 0 24px; background: var(--paper); color: var(--ink); overflow-x: clip; }
+/* Guides: a printed handout. The same faint blurred redacted lines as Home and About, one serif for everything you read, hairline rules, numbered sections, remarks in the right margin. */
+.root { --text: 640px; --margin: 220px; --gap: 48px; min-height: 100svh; padding: 96px 0 24px; background: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.6)), var(--panel) url('/images/redacted-faint.svg') repeat center top; color: var(--ink); overflow-x: clip; }
 .page { box-sizing: border-box; max-width: calc(var(--text) + var(--gap) + var(--margin) + 56px); margin: 0 auto; padding: 0 28px; }
 
 /* ---- Header: metadata row between hairlines, title, author, abstract ---- */
