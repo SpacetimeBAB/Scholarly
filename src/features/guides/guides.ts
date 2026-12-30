@@ -27,6 +27,18 @@ export const GUIDES: GuideMeta[] = [
     updated: '2026-12-30',
     leadsTo: { href: '/researchers', label: 'Find a researcher near you' },
   },
+  {
+    slug: 'how-to-read-a-research-paper',
+    number: 2,
+    topic: 'Reading papers',
+    minutes: 4,
+    title: 'How to read a research paper for the first time',
+    answer: 'You won’t understand everything in a research paper, and you don’t have to. Start with a foundational paper, read the title and abstract, take notes, and stop when you have the big ideas.',
+    abstract: 'You will not understand everything in a research paper, especially in high school, and that is fine. Start with a foundational paper, read the title and then the abstract, and look for the big ideas. Skip what you can, take notes as you go, and when you know enough, start working. The one thing I wish somebody had told me: you don’t need to read the whole thing perfectly, just make sure you have the ideas.',
+    published: '2026-12-30',
+    updated: '2026-12-30',
+    leadsTo: { href: '/papers', label: 'Find a first paper' },
+  },
 ];
 
 // The author line on every guide: his name, linked to his profile only while that public page is switched on
