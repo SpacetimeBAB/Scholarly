@@ -40,6 +40,23 @@ test('an alert carries no address, query or error message', async () => {
   expect(JSON.stringify(sent[0])).not.toMatch(/student@|secret-token|private|session/);
 });
 
+test('Vercel is asked to keep running until the email is sent', async () => {
+  const held: Promise<unknown>[] = [];
+  const context = Symbol.for('@vercel/request-context');
+  const globals = globalThis as unknown as Record<symbol, unknown>;
+  globals[context] = { get: () => ({ waitUntil: (promise: Promise<unknown>) => held.push(promise) }) };
+  try {
+    await capture('test-key', () => onRequestError(
+      new Error('x'),
+      { path: '/x', method: 'GET', headers: {} },
+      { routerKind: 'App Router', routePath: '/x', routeType: 'render', renderSource: 'server-rendering', revalidateReason: undefined },
+    ));
+  } finally {
+    delete globals[context];
+  }
+  expect(held).toHaveLength(1);
+});
+
 test('one key per hour, so a flood of errors sends one email', async () => {
   const at = (time: string) => sendErrorAlert('/x', 'Error', 'crash', new Date(time));
   const sent = await capture('test-key', async () => {
