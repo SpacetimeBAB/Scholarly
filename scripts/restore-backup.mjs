@@ -17,22 +17,47 @@ export function openBackup(locked, privateKey) {
   return JSON.parse(gunzipSync(Buffer.concat([decipher.update(bytes(file.data)), decipher.final()])).toString());
 }
 
-// Only adds what is missing: an account or row that still exists is never overwritten.
+// Only adds what is missing: an account or row that still exists is never overwritten. Returns what couldn't be restored.
 export async function restore(admin, snapshot) {
+  const failed = [];
+
+  // Adds rows in one go; if the database refuses, adds them one by one so a single bad row doesn't stop the rest
+  async function add(table, rows, onConflict, ignoreDuplicates = true) {
+    if (!rows.length) return;
+    const options = { onConflict, ignoreDuplicates, defaultToNull: false };
+    if (!(await admin.from(table).upsert(rows, options)).error) return;
+    for (const row of rows) {
+      const { error } = await admin.from(table).upsert([row], options);
+      if (error) failed.push(`${table}: ${error.message}`);
+    }
+  }
+
+  const orders = Object.fromEntries(TABLES);
+  const profiles = snapshot.tables.profiles ?? [];
+  await add('research_interests', snapshot.tables.research_interests ?? [], orders.research_interests); // profiles point at these
+
   for (const { id, email, phone, email_confirmed_at, user_metadata, app_metadata } of snapshot.users) {
+    if ((await admin.auth.admin.getUserById(id)).data?.user) continue;
     const { error } = await admin.auth.admin.createUser({
       id, email, phone: phone || undefined, email_confirm: Boolean(email_confirmed_at), user_metadata, app_metadata,
     });
-    if (error && !['email_exists', 'phone_exists', 'user_already_exists'].includes(error.code)) throw new Error(`Account ${id}: ${error.message}`);
+    if (error) failed.push(`Account ${id}: ${error.message}`);
+    // The database gives a new account a blank profile, so the saved one has to replace it
+    else await add('profiles', profiles.filter((row) => row.id === id), orders.profiles, false);
   }
+
   for (const [table, order] of TABLES) {
+    if (table === 'research_interests') continue;
     let rows = snapshot.tables[table] ?? [];
+    let conflict = order;
     // The database numbers recent searches itself; keeping old numbers would collide with new ones
-    if (table === 'recent_searches') rows = rows.map((row) => ({ ...row, id: undefined }));
-    if (!rows.length) continue;
-    const { error } = await admin.from(table).upsert(rows, { onConflict: table === 'recent_searches' ? undefined : order, ignoreDuplicates: true, defaultToNull: false });
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (table === 'recent_searches') {
+      rows = rows.map((row) => Object.fromEntries(Object.entries(row).filter(([column]) => column !== 'id')));
+      conflict = 'user_id,kind,query';
+    }
+    await add(table, rows, conflict);
   }
+  return failed;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -50,7 +75,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const { NEXT_PUBLIC_SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: key } = process.env;
     if (!url || !key) throw new Error('Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY first.');
     const { createClient } = await import('@supabase/supabase-js');
-    await restore(createClient(url, key, { auth: { persistSession: false } }), snapshot);
-    console.log('Restored. Now delete accounts that had been removed since this backup was taken.');
+    const failed = await restore(createClient(url, key, { auth: { persistSession: false } }), snapshot);
+    for (const line of failed) console.log(`Not restored. ${line}`);
+    console.log(failed.length ? `Finished, but ${failed.length} items were not restored.` : 'Restored.');
+    console.log('Accounts deleted after this backup was taken may be back. Delete any you know of.');
+    if (failed.length) process.exitCode = 1;
   }
 }

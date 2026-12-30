@@ -15,25 +15,26 @@ export type Snapshot = { taken: string; users: Record<string, unknown>[]; tables
 export async function takeSnapshot(admin: SupabaseClient, now = new Date()): Promise<Snapshot> {
   // Accounts, without passwords: Supabase's admin list never includes them
   const users: Snapshot['users'] = [];
+  // Both loops stop only at an empty page: the server may hand out fewer per page than asked for
   for (let page = 1; ; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: PAGE });
     if (error) throw new Error(`Accounts not read: ${error.message}`);
+    if (!data.users.length) break;
     users.push(...data.users.map(({ id, email, phone, created_at, email_confirmed_at, user_metadata, app_metadata }) =>
       ({ id, email, phone, created_at, email_confirmed_at, user_metadata, app_metadata })));
-    if (data.users.length < PAGE) break;
   }
 
   const saved: Snapshot['tables'] = {};
   for (const [table, order] of BACKUP_TABLES) {
     const rows: unknown[] = [];
-    for (let from = 0; ; from += PAGE) {
+    for (let from = 0; ; from = rows.length) {
       let query = admin.from(table).select('*');
       for (const column of order.split(',')) query = query.order(column);
       const { data, error } = await query.range(from, from + PAGE - 1);
       // One unreadable table fails the whole backup: a partial copy must never look complete
       if (error) throw new Error(`${table} not read: ${error.message}`);
+      if (!data.length) break;
       rows.push(...data);
-      if (data.length < PAGE) break;
     }
     saved[table] = rows;
   }
