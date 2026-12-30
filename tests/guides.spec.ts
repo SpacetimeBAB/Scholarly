@@ -15,6 +15,9 @@ test('the email guide reads without an account and links onward', async ({ page 
   const source = page.getByRole('link', { name: /pcur.princeton.edu/ });
   await expect(source).toHaveAttribute('target', '_blank');
   await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+  // The hairlines that arrive together are ruled one after another (the delay the script sets reaches the line)
+  await page.locator('section[data-rule]').first().evaluate((el) => (el as HTMLElement).style.setProperty('--delay', '80ms'));
+  expect(await page.locator('section[data-rule]').first().evaluate((el) => getComputedStyle(el, '::before').transitionDelay)).toBe('0.08s');
   // No drafting leftovers on the public page
   await expect(page.locator('main')).not.toContainText('⟦');
 });

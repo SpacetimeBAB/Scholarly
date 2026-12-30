@@ -105,5 +105,5 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Privacy requests (copy, correct, delete): how to check who is asking; reply within one month
 
 ### Guides (Dec 30)
-- [x] /guides and the first guide, "How to email a professor about research" (PR 55): handout layout, sidenotes, ruled table, references, Article markup, sitemap, footer "Guides" link and a link from the email writing guide. Later guides only when Jeremías says.
+- [x] /guides and the first guide, "How to email a professor about research" (PR 55): handout layout, sidenotes, ruled table, references, Article markup, sitemap, footer "Guides" link and a link from the email writing guide. Later guides only when Jeremías says. Reviewed with the pr-review skill (Dec 30): its spec now runs, the rule stagger works, an unsupported citation is gone.
 - [ ] Count clicks on the guide's "Find a researcher" buttons without identifying anyone (his yes); add it to the Privacy Policy when built

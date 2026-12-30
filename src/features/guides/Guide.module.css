@@ -24,7 +24,7 @@
 .article { display: grid; gap: clamp(36px, 6svh, 56px); margin-top: clamp(36px, 6svh, 56px); font-family: var(--font-serif); font-size: clamp(18px, 1.5vw, 20px); line-height: 1.6; }
 .article section { display: grid; gap: var(--space-4); scroll-margin-top: 88px; }
 /* A hairline above each section, ruled in left to right the first time it is scrolled to (GuideMotion.tsx); the words are never dimmed */
-.article section[data-rule]::before { content: ''; grid-column: 1 / -1; height: 1px; margin-bottom: var(--space-4); background: var(--hairline); transform-origin: left; transition: transform 700ms var(--ease-out); }
+.article section[data-rule]::before { content: ''; grid-column: 1 / -1; height: 1px; margin-bottom: var(--space-4); background: var(--hairline); transform-origin: left; transition: transform 700ms var(--ease-out) var(--delay, 0ms); }
 .article section[data-rule][data-waiting]::before { transform: scaleX(0); }
 .article h2 { scroll-margin-top: 88px; }
 .article p { margin: 0; text-wrap: pretty; }

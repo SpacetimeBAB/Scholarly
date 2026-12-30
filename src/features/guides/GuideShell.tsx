@@ -6,7 +6,7 @@ import GuideMotion from './GuideMotion';
 import { formatDate, GUIDE_AUTHOR, guidePath, type GuideMeta } from './guides';
 import styles from './Guide.module.css';
 
-export type GuideReference = { author: string; title: string; year?: string; href: string; note: string };
+export type GuideReference = { author: string; title: string; year?: string; accessed: string; href: string; note: string };
 
 // A numbered citation in the text, e.g. [1], that jumps to its reference
 export const Cite = ({ n }: { n: number }) => <sup className={styles.cite}><a href={`#ref-${n}`} aria-label={`Reference ${n}`}>[{n}]</a></sup>;
@@ -69,7 +69,7 @@ export default function GuideShell({ guide, references, children }: { guide: Gui
               {references.map((r, i) => (
                 <li key={r.href} id={`ref-${i + 1}`} className={styles.ref}>
                   <span className={styles.refNo}>[{i + 1}]</span>
-                  <span>{r.author}{r.year ? ` (${r.year})` : ''}. “{r.title}.” <a href={r.href} target="_blank" rel="noopener noreferrer">{r.href.replace(/^https:\/\//, '')}</a>. Accessed {formatDate(guide.updated)}. {r.note}</span>
+                  <span>{r.author}{r.year ? ` (${r.year})` : ''}. “{r.title}.” <a href={r.href} target="_blank" rel="noopener noreferrer">{r.href.replace(/^https:\/\//, '')}</a>. Accessed {formatDate(r.accessed)}. {r.note}</span>
                 </li>
               ))}
             </ol>

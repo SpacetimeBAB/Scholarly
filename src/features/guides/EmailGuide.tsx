@@ -5,9 +5,9 @@ import styles from './Guide.module.css';
 
 // Pages the advice outside his own story was taken from (each was opened and read)
 export const EMAIL_GUIDE_REFERENCES: GuideReference[] = [
-  { author: 'Princeton Center for Undergraduate Research', year: '2025', title: 'Cracking Cold Emails: Reaching Out to Professors in a Way that Works', href: 'https://pcur.princeton.edu/2025/04/cracking-cold-emails-reaching-out-to-professors-in-a-way-that-works', note: 'Read their work first, be specific, say who you are, make a clear ask, and avoid generic emails.' },
-  { author: 'Stanford', title: 'Research Experiences for High School Students', href: 'https://ggg.stanford.edu/research-experiences-high-school-students', note: 'Write a short note that shows you know their work, and try community colleges and national labs. Its program dates and links are old.' },
-  { author: 'American Academy of Pediatrics', title: 'Signs of dangerous online encounters', href: 'https://www.aap.org/en/patient-care/media-and-children/center-of-excellence-on-social-media-and-youth-mental-health/qa-portal/qa-portal-library/qa-portal-library-questions/signs-of-dangerous-online-encounters/', note: 'The warning signs, and what to do about them.' },
+  { author: 'Princeton Center for Undergraduate Research', year: '2025', accessed: '2026-12-30', title: 'Cracking Cold Emails: Reaching Out to Professors in a Way that Works', href: 'https://pcur.princeton.edu/2025/04/cracking-cold-emails-reaching-out-to-professors-in-a-way-that-works', note: 'Read their work first, be specific, say who you are, make a clear ask, and avoid generic emails.' },
+  { author: 'Stanford', accessed: '2026-12-30', title: 'Research Experiences for High School Students', href: 'https://ggg.stanford.edu/research-experiences-high-school-students', note: 'Write a short note that shows you know their work, and try community colleges and national labs. Its program dates and links are old.' },
+  { author: 'American Academy of Pediatrics', accessed: '2026-12-30', title: 'Signs of dangerous online encounters', href: 'https://www.aap.org/en/patient-care/media-and-children/center-of-excellence-on-social-media-and-youth-mental-health/qa-portal/qa-portal-library/qa-portal-library-questions/signs-of-dangerous-online-encounters/', note: 'The warning signs, and what to do about them.' },
 ];
 
 export default function EmailGuide() {
@@ -41,7 +41,7 @@ export default function EmailGuide() {
               <tr><td>2</td><th scope="row">Read before you write</th><td>One paper or abstract, plus their lab page. Pick one specific thing that interested you.<Cite n={1} /> I remember reading a paper by a professor at NSU that applied Newton’s bucket thought experiment to electromagnetism, and I became absolutely fascinated.</td></tr>
               <tr><td>3</td><th scope="row">Say who you are, honestly</th><td>Include what you haven’t studied yet.<Cite n={1} /> Mention a summer program or dual enrollment if you have one. If you have a school or university email that is really yours, using it may boost your chances. Never use an address that isn’t yours.</td></tr>
               <tr><td>4</td><th scope="row">Make one small ask</th><td>A short call, or whether the lab ever takes high schoolers.<Cite n={1} /></td></tr>
-              <tr><td>5</td><th scope="row">Say when you’re free</th><td>Keep the whole email to about four short paragraphs.<Cite n={1} /></td></tr>
+              <tr><td>5</td><th scope="row">Say when you’re free</th><td>Keep the whole email to about four short paragraphs.</td></tr>
               <tr><td>6</td><th scope="row">If nobody replies</th><td>Send one polite follow-up after a week or two, then try someone else, including community colleges and national labs.<Cite n={2} /></td></tr>
             </tbody>
           </table>
