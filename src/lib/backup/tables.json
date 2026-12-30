@@ -1,0 +1,14 @@
+[
+  ["research_interests", "id"],
+  ["profiles", "id"],
+  ["user_interests", "id"],
+  ["saved_papers", "id"],
+  ["saved_researchers", "user_id,researcher_id"],
+  ["recent_searches", "id"],
+  ["student_saves", "user_id,kind"],
+  ["student_profiles", "user_id"],
+  ["progress_events", "user_id,event,item"],
+  ["profile_handles", "handle"],
+  ["retired_handles", "fingerprint"],
+  ["paper_summaries", "paper_id"]
+]

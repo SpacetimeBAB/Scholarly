@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { signedInRecently, signUpDone } from '../../../features/account/age';
+import { sendErrorAlert } from '../../../lib/alerts/errorAlert';
 import { isAllowedOrigin, requireApiUser } from '../../../lib/api/guard';
 
 // Every table holding a student's rows, and the column that names the student. A new table of that kind belongs here.
@@ -18,7 +19,11 @@ const OWNED = [
   ['profiles', 'id'],
 ] as const;
 
-const failed = (status: number) => NextResponse.json({ error: 'Your account couldn’t be deleted.' }, { status });
+// A student who can't delete their account is emailed to us as an alert
+const failed = async (status: number) => {
+  await sendErrorAlert('/api/account', 'AccountNotDeleted', 'account');
+  return NextResponse.json({ error: 'Your account couldn’t be deleted.' }, { status });
+};
 
 export async function DELETE(request: Request) {
   if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
