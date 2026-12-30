@@ -7,6 +7,7 @@ export const PUBLIC_PROFILE = {
   indexed: true,
   // Said about him on the page's search result and link preview. Only facts he has said himself on About; no contact details (his paper may name his school and city by his choice).
   name: 'Jeremías Branger',
+  alternateName: 'Jeremias Branger', // the same name without the accent, as many people type it
   title: 'Jeremías Branger’s Scholarly Profile',
   description: 'Jeremías Branger is an aspiring physics researcher and the founder of Scholarly. Read his student profile paper.',
 };
