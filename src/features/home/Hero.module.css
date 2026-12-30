@@ -9,6 +9,9 @@
 /* This text hangs from the bottom, so painting it half-loaded would make it jump as the rest arrives.
    It is drawn only once the headline after it is there, which means it is complete. */
 .above:not(:has(~ *)) { visibility: hidden; }
+/* The founder's message column: level with the headline, but on a short screen it starts higher, so the message never sinks into the bottom fade */
+.besideColumn { display: grid; grid-template-rows: minmax(0, calc(45% - 83px)) auto minmax(150px, 1fr); height: 100%; }
+.rest { min-height: 0; overflow: hidden; }
 @media (min-width: 901px) {
   .paper { grid-template-rows: minmax(0, 1fr); }
   .heroColumn { display: flex; flex-direction: column; height: 100%; }
@@ -65,6 +68,8 @@
 .above > .message:last-child { margin-bottom: 26px; } /* on a phone it is the last paragraph above the headline */
 .coffee:hover { color: var(--cobalt); text-decoration-color: currentColor; }
 @media (max-width: 560px) { .messageWord { font-size: 15px; } .coffee { font-size: 13px; } }
+/* Short phones: a little smaller, so the first lines are not cut off under the menu */
+@media (max-width: 560px) and (max-height: 620px) { .messageWord { font-size: 13px; } .above > .message:last-child { margin-bottom: 8px; } }
 .message[data-state='hidden'] .messageWord, .message[data-state='hidden'] .coffee { opacity: 0; transition: none; }
 
 /* Tablet: two columns, the headline column second */

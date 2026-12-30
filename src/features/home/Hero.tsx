@@ -121,7 +121,7 @@ export default function Hero() {
     <main className={`${styles.page} ${reading ? styles.reading : ''}`} ref={page} data-reading={reading || undefined}>
       <div className={styles.paper} ref={paper} onKeyDown={onKeyDown}>
         {columns.map((column, c) => (
-          <div key={column.id} data-column data-clip className={`${styles.column} ${c === HERO_COLUMN || (hasMessage && messageColumn === c) ? styles.heroColumn : ''}`}>
+          <div key={column.id} data-column data-clip className={`${styles.column} ${c === HERO_COLUMN ? styles.heroColumn : hasMessage && messageColumn === c ? styles.besideColumn : ''}`}>
             {c === HERO_COLUMN ? (
               <>
                 {/* Redacted text above the headline: anchored to the headline so there is never a gap, cut off at the top of the screen */}
@@ -137,7 +137,7 @@ export default function Hero() {
                 {/* The founder's message starts level with the headline, in the column beside it */}
                 <div className={styles.above} data-clip>{column.blocks.slice(0, HERO_BLOCK).map(renderBlock)}</div>
                 <FounderMessage phase={phase} />
-                {column.blocks.slice(HERO_BLOCK + 1).map(renderBlock)}
+                <div className={styles.rest} data-clip>{column.blocks.slice(HERO_BLOCK + 1).map(renderBlock)}</div>
               </>
             ) : column.blocks.map(renderBlock)}
           </div>

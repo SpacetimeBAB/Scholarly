@@ -10,7 +10,9 @@ export default function FounderMessage({ phase }: { phase: FounderPhase }) {
   const shown = phase === 'revealed';
   return (
     // Holds its place from the moment it unlocks, so the paper does not shift when the words arrive; hidden and unfocusable until revealed
-    <div className={`${styles.paragraph} ${styles.message}`} data-state={shown ? 'shown' : 'hidden'} role="note" aria-label={shown ? `${MESSAGE} ${SIGNATURE}` : undefined} aria-hidden={shown ? undefined : true} inert={!shown}>
+    <div className={`${styles.paragraph} ${styles.message}`} data-state={shown ? 'shown' : 'hidden'} role="note" aria-hidden={shown ? undefined : true} inert={!shown}>
+      {/* Screen readers get the sentence whole, not word by word */}
+      <span className="sr-only">{MESSAGE} {SIGNATURE}</span>
       {MESSAGE.split(' ').map((word, i) => <span key={i} data-message-word className={styles.messageWord} style={{ transitionDelay: `${i * 16}ms` }} aria-hidden="true">{word}</span>)}
       <span className={styles.messageBreak} aria-hidden="true" />
       {SIGNATURE.split(' ').map((word, i) => <span key={`s${i}`} data-message-word className={`${styles.messageWord} ${styles.signature}`} style={{ transitionDelay: `${(MESSAGE.split(' ').length + i) * 16}ms` }} aria-hidden="true">{word}</span>)}
