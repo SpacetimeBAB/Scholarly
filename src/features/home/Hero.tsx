@@ -12,6 +12,7 @@ import { useNewWords } from './useNewWords';
 import FounderMessage from './FounderMessage';
 import { useFounderReveal } from './useFounderReveal';
 import { useMessageColumn } from './useMessageColumn';
+import { useFounderReplay } from './useFounderReplay';
 import { wordCount, wordText } from './place';
 import { useScreenHeight } from './useScreenHeight';
 import { useWords } from './useWords';
@@ -46,14 +47,15 @@ export default function Hero() {
   const { paper, popup, show, hide, onKeyDown } = useWordPopup();
   const page = useRef<HTMLElement>(null);
   const owner = useSyncExternalStore(subscribeProgress, getOwner, () => undefined);
-  const unlocked = founderUnlocked(progress);
+  const replay = useFounderReplay();
+  const unlocked = founderUnlocked(progress) || replay;
   // Once the founder's message is unlocked, the deciphered words gather into it and it is the only text left deciphered
   const messageColumn = useMessageColumn();
   const hasMessage = unlocked && owner !== undefined;
-  const phase = useFounderReveal(page, owner, unlocked, wait);
+  const phase = useFounderReveal(page, owner, unlocked, wait, replay);
   const showWords = !(unlocked && phase !== 'idle');
-  const words = useWords(paper, owner, field, showWords ? Math.min(MAX_WORDS, wordCount(fraction) + terms.length) : 0, hasMessage ? `message-${messageColumn}` : '', styles.word, terms);
-  const newFrom = useNewWords(words?.size ?? 0);
+  const words = useWords(paper, owner, field, showWords ? Math.min(MAX_WORDS, Math.max(wordCount(fraction) + terms.length, replay ? 30 : 0)) : 0, hasMessage ? `message-${messageColumn}` : '', styles.word, terms);
+  const newFrom = useNewWords(replay ? 0 : words?.size ?? 0); // a preview replay saves nothing
 
   // A redacted bar, or a real word once it has been deciphered
   const renderToken = (token: Token) => {

@@ -11,10 +11,10 @@ const REVEAL_AT = 1500; // when the message starts fading in (the words are near
 
 const point = (box: DOMRect, random: () => number) => ({ x: box.left + 12 + random() * Math.max(box.width - 24, 1), y: box.top + 8 + random() * Math.max(box.height - 16, 1) });
 
-export function useFounderReveal(page: RefObject<HTMLElement | null>, owner: string | null | undefined, unlocked: boolean, wait: number): FounderPhase {
+export function useFounderReveal(page: RefObject<HTMLElement | null>, owner: string | null | undefined, unlocked: boolean, wait: number, replay = false): FounderPhase {
   const [done, setDone] = useState<{ owner: string | null; phase: FounderPhase } | null>(null);
   // Who the message was last shown to is kept on this device, so it plays once
-  const phase: FounderPhase = owner === undefined ? 'idle' : done?.owner === owner ? done.phase : founderSeen(owner) ? 'revealed' : 'idle';
+  const phase: FounderPhase = owner === undefined ? 'idle' : done?.owner === owner ? done.phase : !replay && founderSeen(owner) ? 'revealed' : 'idle';
   const flight = useRef<{ timers: number[]; clones: HTMLElement[] }>({ timers: [], clones: [] });
 
   // Leaving Home midway removes the flying copies; it plays again next time.
@@ -24,9 +24,9 @@ export function useFounderReveal(page: RefObject<HTMLElement | null>, owner: str
   }, []);
 
   const finish = useCallback(() => {
-    markFounderSeen(owner ?? null);
+    if (!replay) markFounderSeen(owner ?? null); // a preview replay never touches the saved progress
     setDone({ owner: owner ?? null, phase: 'revealed' });
-  }, [owner]);
+  }, [owner, replay]);
 
   useEffect(() => {
     if (!unlocked || phase !== 'idle' || owner === undefined) return;
