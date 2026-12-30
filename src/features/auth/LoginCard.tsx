@@ -30,6 +30,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
   const [agreed, setAgreed] = useState(false);
   const [refused, setRefused] = useState(false); // just answered under 13
   const [captchaToken, setCaptchaToken] = useState<string | null>(null); // from the "are you a person" check, when it is switched on
+  const [captchaDown, setCaptchaDown] = useState(false); // the check couldn't start (blocked, or this address isn't on Cloudflare's list): try anyway, Supabase decides
   const captcha = useRef<CaptchaHandle>(null);
   const wasRefused = useSyncExternalStore(() => () => {}, () => ageBlock(document.cookie) !== null, () => false);
   const blocked = mode === 'signup' && (refused || wasRefused); // no new account from this browser for a day
@@ -62,7 +63,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
       setRefused(true);
       return;
     }
-    if (turnstileSiteKey() && !captchaToken) { setError('Finish the security check first.'); return; }
+    if (turnstileSiteKey() && !captchaToken && !captchaDown) { setError('Finish the security check first.'); return; }
     setBusy(true);
     const { auth } = getSupabaseClient();
     const callback = `${window.location.origin}/auth/callback`;
@@ -140,7 +141,7 @@ export default function LoginCard({ initialMode, initialError = '', next = '/das
             {mode === 'signup' && <Agree checked={agreed} onChange={setAgreed} />}
             {mode === 'login' && <button type="button" className={`${styles.quiet} ${styles.forgot}`} onClick={() => switchTo('reset')}>Forgot password?</button>}
             {/* Keyed by mode, so each form gets its own check */}
-            <Captcha key={mode} ref={captcha} onToken={setCaptchaToken} onProblem={() => setError('The security check could not load. Check your connection and reload the page.')} />
+            <Captcha key={mode} ref={captcha} onToken={setCaptchaToken} onProblem={() => setCaptchaDown(true)} />
             <p className={styles.error} role="alert">{error}</p>
             <button type="submit" className={styles.primary} disabled={busy}>
               {mode === 'signup' ? 'Sign up' : mode === 'login' ? 'Log in' : 'Send reset link'}

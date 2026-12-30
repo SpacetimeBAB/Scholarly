@@ -12,6 +12,7 @@ export function authMessage(error: { code?: string; message?: string; status?: n
     case 'email_address_not_authorized': return 'We can’t send email to that address yet. Try Continue with Google.';
     case 'signup_disabled': return 'New sign-ups are turned off right now.';
     case 'over_email_send_rate_limit': return 'Too many emails for now. Wait a while, then try again.';
+    case 'captcha_failed': return 'The security check didn’t pass. Reload the page and try again.';
     case 'over_request_rate_limit': return 'Too many tries. Wait a minute, then try again.';
   }
   if (error.status === 429) return 'Too many tries. Wait a minute, then try again.';

@@ -28,7 +28,7 @@ function loadTurnstile(): Promise<Widget> {
 export type CaptchaHandle = { reset: () => void };
 
 // onToken gets the one-use token (or null when it expires or the check fails); each token works for one request
-const Captcha = forwardRef<CaptchaHandle, { onToken: (token: string | null) => void; onProblem: () => void }>(function Captcha({ onToken, onProblem }, ref) {
+const Captcha = forwardRef<CaptchaHandle, { onToken: (token: string | null) => void; onProblem: () => void /* the check can't run here */ }>(function Captcha({ onToken, onProblem }, ref) {
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<{ api: Widget; id: string } | null>(null);
   const callbacks = useRef({ onToken, onProblem });
