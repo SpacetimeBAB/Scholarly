@@ -1,0 +1,47 @@
+// Guides: public with no account, the short answer and sources are there, the way into Scholarly works, nothing scrolls sideways, and search engines are told the author.
+import { test, expect } from '@playwright/test';
+
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const PATH = '/guides/how-to-email-a-professor';
+
+test('the email guide reads without an account and links onward', async ({ page }) => {
+  await page.goto(PATH);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('How to email a professor');
+  await expect(page.getByText('Short answer.')).toBeVisible();
+  for (const h of ['What I got wrong', 'What to do, step by step', 'Staying safe', 'What actually happened']) await expect(page.getByRole('heading', { name: h })).toBeAttached();
+  await expect(page.getByRole('link', { name: 'Find a researcher near you' }).first()).toHaveAttribute('href', '/researchers');
+  // Sources open in a new tab and never hand over the opener
+  const source = page.getByRole('link', { name: /Cracking Cold Emails/ });
+  await expect(source).toHaveAttribute('target', '_blank');
+  await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+  // No drafting leftovers on the public page
+  await expect(page.locator('main')).not.toContainText('⟦');
+});
+
+test('search engines get the author and dates, and the guide is in the sitemap', async ({ page, request }) => {
+  await page.goto(PATH);
+  const json = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
+  expect(json['@type']).toBe('Article');
+  expect(json.author.name).toContain('Branger');
+  expect(json.datePublished).toBe('2026-12-30');
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(sitemap).toContain('/guides/how-to-email-a-professor');
+});
+
+for (const size of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+  test(`no sideways scroll at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    for (const path of ['/guides', PATH]) {
+      await page.goto(path);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
+  });
+}
+
+test('the guides list and the footer link', async ({ page }) => {
+  await page.goto('/guides');
+  await expect(page.getByRole('link', { name: /How to email a professor/ })).toBeVisible();
+  await page.goto('/about');
+  await expect(page.getByRole('link', { name: 'Guides', exact: true })).toHaveAttribute('href', '/guides');
+});

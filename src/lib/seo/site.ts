@@ -18,7 +18,7 @@ export function isIndexableHost(host: string | null | undefined): boolean {
 }
 
 // The pages that belong in the sitemap: public, the same for every visitor, and cheap to serve.
-export const SITEMAP_PATHS = ['/', '/about', '/privacy', '/terms'] as const;
+export const SITEMAP_PATHS = ['/', '/about', '/guides', '/guides/how-to-email-a-professor', '/privacy', '/terms'] as const;
 
 // Builds the search and link-preview details for one public page (title, description, its own address, preview card).
 export function publicPageMeta({ title, description, path }: { title: string; description: string; path: string }) {
