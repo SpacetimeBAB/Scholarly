@@ -6,6 +6,9 @@
 .who { min-width: 0; overflow-wrap: anywhere; }
 button.person { width: 100%; border-width: 0 0 1px; background: none; font: inherit; text-align: left; cursor: pointer; }
 button.person:hover { background: var(--select-tint); }
+/* While a name is being looked up, and if that fails */
+button.person[aria-busy='true'] { cursor: progress; background: var(--select-tint); }
+.failed { margin: 4px 0; padding: 0 8px 0 56px; font-size: 13px; color: var(--error); }
 /* The possible profiles under a person, indented to line up with their name */
 .matches { padding: 4px 8px 8px 56px; border-bottom: 1px solid var(--hairline); }
 .unsure { margin: 4px 0; font-size: 13px; color: var(--ink-soft); }
@@ -27,6 +30,6 @@ button.person:hover { background: var(--select-tint); }
 .title { text-wrap: balance; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .title { font-size: 24px; } }
 /* The page is too narrow to indent on tablets and phones */
-@media (max-width: 1024px) { .matches { padding-left: 8px; } }
+@media (max-width: 1024px) { .matches, .failed { padding-left: 8px; } }
 .person:focus-visible, .match:focus-visible, .mapButton:focus-visible, .art:focus-visible, .more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .person, .mapButton, .more { transition: none; } }

@@ -1,33 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireApiAccess } from '../../../../lib/api/guard';
 import { getInstitutionIndex } from '../../../../lib/recommendations/institution-index';
-import { fetchOpenAlex } from '../../../../lib/openalex/client';
 import { matchInstitutions } from '../../../../lib/projects/institutions';
-import { matchAuthor, type AuthorHit } from '../../../../lib/projects/map';
-import { isRemoved } from '../../../../lib/removed';
 import { grantPoint } from '../../../../lib/projects/nearby';
 import { grantById } from '../../../../lib/projects/sources';
 import type { ProjectDetail } from '../../../../lib/projects/types';
 
 export const maxDuration = 30;
-const MOST_LOOKED_UP = 8; // people matched to a researcher profile per project
-const NO_MATCH = { researcherId: null, matches: [] };
-
-const SEARCHED = 50; // records read per name; common names have many
-
-// Looks up which researcher profile belongs to a person on a grant, or the profiles they might be
-async function findResearcher(name: string, institutionIds: string[]): Promise<ReturnType<typeof matchAuthor>> {
-  try {
-    const response = await fetchOpenAlex('authors', 'authors', { search: name, filter: `affiliations.institution.id:${institutionIds.join('|')}`, 'per-page': String(SEARCHED), select: 'id,display_name,works_count,last_known_institutions,topics' }, { next: { revalidate: 86400 } });
-    const reply = await response.json() as { meta?: { count?: number }; results?: AuthorHit[] };
-    const found = matchAuthor(name, institutionIds, reply.results ?? [], (reply.meta?.count ?? 0) > SEARCHED);
-    // No profile link, sure or possible, for someone who asked not to be shown
-    if (isRemoved(found.researcherId)) return NO_MATCH;
-    return { ...found, matches: found.matches.filter((match) => !isRemoved(match.id)) };
-  } catch {
-    return NO_MATCH; // the page still links to the name search
-  }
-}
+const MOST_LOOKED_UP = 8; // people per project who can be matched to a researcher profile
 
 // Fetches one project: summary, where it happens and who is on it
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -43,11 +23,9 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   }
   if (!grant) return NextResponse.json({ error: 'This project was not found.' }, { status: 404 });
 
-  const universities = matchInstitutions(grant.institution, await getInstitutionIndex()).map((u) => u.id);
-  const people = await Promise.all(grant.people.map(async (person, i) => ({
-    ...person,
-    ...(universities.length && i < MOST_LOOKED_UP ? await findResearcher(person.name, universities) : NO_MATCH),
-  })));
+  // Names are only matched to profiles when clicked (people/[index]), which takes a university we recognize
+  const known = matchInstitutions(grant.institution, await getInstitutionIndex()).length > 0;
+  const people = grant.people.map((person, i) => ({ name: person.name, lead: person.lead, lookup: known && i < MOST_LOOKED_UP }));
   const point = grantPoint(grant);
   const start = new Date(grant.startDate);
   const end = new Date(grant.endDate);

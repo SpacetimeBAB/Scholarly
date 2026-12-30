@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { interestKeywords } from '../../../lib/recommendations/matching';
 import { mapWork, type Work } from '../../../lib/papers/mapper';
 import { PAPERS_CONFIG, PAPERS_VERSION, rankPapers } from '../../../lib/papers/ranking';
-import { fetchOpenAlex, OpenAlexError } from '../../../lib/openalex/client';
+import { fetchOpenAlex, OpenAlexError, OUT_OF_BUDGET_MESSAGE } from '../../../lib/openalex/client';
 import { isValidPage, requireApiAccess } from '../../../lib/api/guard';
 import { createRequestTiming } from '../../../lib/api/timing';
 
@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
     return timing.finish(NextResponse.json({ version: PAPERS_VERSION, results: request.nextUrl.searchParams.get('sort') === 'relevance' ? papers : rankPapers(papers, true), page, hasMore: page * PAPERS_CONFIG.poolSize < (data.meta?.count ?? 0) }));
   } catch (error) {
     if (error instanceof OpenAlexError) {
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, {
+      return NextResponse.json({ error: error.outOfBudget ? OUT_OF_BUDGET_MESSAGE : 'Research data is temporarily unavailable.' }, {
         status: error.kind === 'rate_limited' ? 503 : 502,
         ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
       });

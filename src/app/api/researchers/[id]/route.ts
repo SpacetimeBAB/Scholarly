@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { mapWork, type Work } from '../../../../lib/papers/mapper';
-import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
+import { fetchOpenAlex, OpenAlexError, OUT_OF_BUDGET_MESSAGE } from '../../../../lib/openalex/client';
 import { requireApiAccess } from '../../../../lib/api/guard';
 import { isRemoved } from '../../../../lib/removed';
 import { toAuthorCard, type AuthorRecord } from '../../../../lib/recommendations/authors';
@@ -37,7 +37,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }, { headers: { 'Cache-Control': 'private, max-age=86400' } });
   } catch (error) {
     if (error instanceof OpenAlexError) {
-      return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, {
+      return NextResponse.json({ error: error.outOfBudget ? OUT_OF_BUDGET_MESSAGE : 'Research data is temporarily unavailable.' }, {
         status: error.kind === 'rate_limited' ? 503 : 502,
         ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
       });

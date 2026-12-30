@@ -62,7 +62,7 @@ test('search counts are kept under scrambled codes that change daily', () => {
   expect(scramble('u', '203.0.113.7', 'secret', day)).not.toBe(a);
 });
 
-test('without a database, limits fall back to memory: per account, per network and for everyone', async () => {
+test('without a database, limits fall back to memory: per account and per network, with no cap for the whole site', async () => {
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   const warn = console.warn; console.warn = () => {};
   try {
@@ -89,6 +89,5 @@ test('without a database, limits fall back to memory: per account, per network a
     expect(signedOut).toBeLessThanOrEqual(ANONYMOUS_DAILY_SEARCHES);
     expect((await takeSearch('class-0-again', '203.0.113.99')).result).toBe('ok'); // signed-in students still get through
   } finally { console.warn = warn; }
-  expect(limitMessage('everyone')).toContain('everyone together');
   expect(limitMessage('user')).toContain('midnight UTC');
 });

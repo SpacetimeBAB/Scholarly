@@ -353,8 +353,8 @@ function getDerivedRecommendations(
 }
 
 // Answers a search that got nothing back from OpenAlex
-function failedSearch(kind: OpenAlexFailureKind | null) {
-  const { error, status } = openAlexFailureResponse(kind);
+function failedSearch(kind: OpenAlexFailureKind | null, outOfBudget = false) {
+  const { error, status } = openAlexFailureResponse(kind, outOfBudget);
   return NextResponse.json({ error }, { status, ...(kind === 'rate_limited' ? { headers: { 'Retry-After': '60' } } : {}) });
 }
 
@@ -417,7 +417,7 @@ export async function POST(request: NextRequest) {
     try {
       resolvedTopics = await resolveTopics(requestedTopic);
     } catch (error) {
-      if (error instanceof OpenAlexError) return failedSearch(error.kind);
+      if (error instanceof OpenAlexError) return failedSearch(error.kind, error.outOfBudget);
       resolvedTopics = [];
     }
   }
@@ -498,7 +498,8 @@ export async function POST(request: NextRequest) {
   if (loaded.length === 0) {
     const reasons = settled.flatMap((result) => (result.status === 'rejected' && result.reason instanceof OpenAlexError ? [result.reason.kind] : []));
     // Being rate limited explains the other failures, so it wins.
-    return failedSearch(reasons.includes('rate_limited') ? 'rate_limited' : reasons[0] ?? null);
+    const spent = settled.some((result) => result.status === 'rejected' && result.reason instanceof OpenAlexError && result.reason.outOfBudget);
+    return failedSearch(reasons.includes('rate_limited') ? 'rate_limited' : reasons[0] ?? null, spent);
   }
   const derived: DerivedRecommendations = loaded[0];
   const partial = loaded.length < batches.length;

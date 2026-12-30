@@ -1,6 +1,6 @@
 // Fetches one shelf of papers from OpenAlex.
 import { NextResponse } from 'next/server';
-import { fetchOpenAlex, OpenAlexError } from '../openalex/client';
+import { fetchOpenAlex, OpenAlexError, OUT_OF_BUDGET_MESSAGE } from '../openalex/client';
 import { mapWork, WORK_SELECT, type Paper, type Work } from './mapper';
 
 // `sort` is most cited unless a search asks for best match.
@@ -15,5 +15,6 @@ export async function shelf(filter: string, sort = 'cited_by_count:desc'): Promi
 }
 
 export function openAlexError(error: unknown) {
-  return NextResponse.json({ error: 'Research data is temporarily unavailable.' }, { status: error instanceof OpenAlexError && error.kind === 'rate_limited' ? 503 : 502 });
+  const spent = error instanceof OpenAlexError && error.outOfBudget;
+  return NextResponse.json({ error: spent ? OUT_OF_BUDGET_MESSAGE : 'Research data is temporarily unavailable.' }, { status: error instanceof OpenAlexError && error.kind === 'rate_limited' ? 503 : 502 });
 }

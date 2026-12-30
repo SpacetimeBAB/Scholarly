@@ -23,9 +23,9 @@ export async function POST(request: Request) {
   const known = cachedAnswer(question);
   if (known) return NextResponse.json({ results: known });
 
-  // Daily caps kept in the database: per account, per network, and for the whole site (OpenAlex's free allowance)
+  // Daily caps kept in the database: per account, and per network for signed-out visitors
   const turn = await takeSearch(auth.user?.id ?? null, auth.ip);
-  if (turn.result !== 'ok') return NextResponse.json({ error: limitMessage(turn.result), limit: turn.result }, { status: turn.result === 'everyone' ? 503 : 429 });
+  if (turn.result !== 'ok') return NextResponse.json({ error: limitMessage(turn.result), limit: turn.result }, { status: 429 });
 
   // Busy: nothing was searched, so the try doesn't count and the student chooses what to do next
   const busy = (retryAfter: number) => {

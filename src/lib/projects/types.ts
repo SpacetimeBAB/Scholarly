@@ -28,9 +28,12 @@ export type ProjectPublication = { title: string; year: number | null; venue: st
 // A profile that might be a person on a grant: same name, same university
 export type ProfileMatch = { id: string; name: string; field: string; works: number };
 
-// Someone on a project. `researcherId` is set only when we are confident which OpenAlex author they are;
+// Someone on a project. `lookup` says whether clicking the name can search for their profile.
+export type ProjectPerson = { name: string; lead: boolean; lookup: boolean };
+
+// What that search finds. `researcherId` is set only when we are confident which OpenAlex author they are;
 // otherwise `matches` holds the profiles the student can choose from (possibly none).
-export type ProjectPerson = { name: string; lead: boolean; researcherId: string | null; matches: ProfileMatch[] };
+export type PersonLookup = { researcherId: string | null; matches: ProfileMatch[] };
 
 // Everything the project page shows
 export type ProjectDetail = {
