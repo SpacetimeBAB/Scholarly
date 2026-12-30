@@ -113,7 +113,7 @@ const SECTIONS: Section[] = [
         <p>We don’t sell your information, show ads or use it for advertising. These services help run Scholarly:</p>
         <ul>
           <li><strong>Supabase</strong> (database and sign-in): your account and saved work.{!BUILT.resend && ' It also sends our account emails.'}</li>
-          <li><strong>Vercel</strong> (hosting): every request you make to the site, including your IP address.</li>
+          <li><strong>Vercel</strong> (hosting): every request you make to the site, including your IP address.{BUILT.backups && ' It also stores our nightly backups.'}</li>
           <li><strong>OpenAlex</strong> (research data): our server sends it your research areas, search words and questions, researcher names you search for, IDs of papers you’ve read, and profile keywords used for recommendations. We don’t send your name, email or account.</li>
           <li><strong>NSF and NIH</strong> (public grant databases): our server sends a research area and a US state. When you’re signed in and open an email draft, it may also send NSF that researcher’s name, to find their public work address.</li>
           <li><strong>MapTiler</strong> (maps): when you open the map, your browser contacts it directly, so it receives your IP address and the map area you view.</li>
@@ -179,6 +179,7 @@ const SECTIONS: Section[] = [
         <li>Your account, saved work and activity record: until you delete them or your account.</li>
         {AI && <li>The daily count of your AI answers: 30 days, or until you delete your account.</li>}
         <li>Emails you send us: as long as we need them to answer and to keep a record of safety or legal matters.</li>
+        {BUILT.backups && <li>Our nightly backup of accounts and saved work, encrypted and without passwords: 7 days. Deleted information stays in it until that copy is removed.</li>}
         <li>Logs and backups held by the services above: for a limited time under their own settings, so deleted information can remain there for a while.</li>
         <li>Personal link names that have been used: kept, as described above.</li>
         <li>Copies in your browser: until {BUILT.safetyFixes && 'sign-out removes them or '}you clear them.</li>

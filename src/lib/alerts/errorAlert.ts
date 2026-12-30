@@ -4,7 +4,7 @@ import { CONTACT } from '../../features/legal/facts';
 
 const FROM = 'Scholarly alerts <alerts@mail.bescholarly.org>';
 
-export async function sendErrorAlert(where: string, what: string, group: 'crash' | 'account' = 'crash', now = new Date()): Promise<void> {
+export async function sendErrorAlert(where: string, what: string, group: 'crash' | 'account' | 'backup' = 'crash', now = new Date()): Promise<void> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return;
   const site = process.env.VERCEL_ENV ?? 'local';

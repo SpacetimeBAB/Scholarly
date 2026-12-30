@@ -8,7 +8,7 @@ export const OPERATOR = {
 };
 
 // Features still being built. Switch one to true in the same change that ships it, so the pages stay accurate.
-export const BUILT: Record<'ageCheck' | 'agreeStep' | 'safetyFixes' | 'hashedHandles' | 'accountDeletion' | 'resend' | 'gmailSend' | 'searchLimits' | 'botCheck', boolean> = {
+export const BUILT: Record<'ageCheck' | 'agreeStep' | 'safetyFixes' | 'hashedHandles' | 'accountDeletion' | 'resend' | 'gmailSend' | 'searchLimits' | 'botCheck' | 'backups', boolean> = {
   ageCheck: true, // sign-up checks that the student is 13 or older
   agreeStep: true, // the box ticked at sign-up to agree to the Terms (and, under 18, to say a parent allows it)
   accountDeletion: true, // a delete-account button
@@ -17,6 +17,7 @@ export const BUILT: Record<'ageCheck' | 'agreeStep' | 'safetyFixes' | 'hashedHan
   resend: true, // account emails sent through Resend
   gmailSend: false, // sending an email draft through the student's own Gmail
   searchLimits: true, // daily paper-search counts kept in the database (needs migration 202612290001 applied)
+  backups: true, // nightly locked copy of accounts and saved work, kept 7 days (docs/backups.md)
   botCheck: false, // Cloudflare Turnstile on sign-up, log-in and reset. Switch to true when the site key and Supabase CAPTCHA are on
 };
 

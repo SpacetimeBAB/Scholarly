@@ -6,7 +6,7 @@ import { isIndexableHost } from './lib/seo/site';
 import { createClient } from './utils/supabase/middleware';
 
 // Research endpoints and screens that work without an account (local-only mode). Saved-* and anything personal stay gated.
-const PUBLIC_API = [/^\/api\/ask$/, /^\/api\/recommendations$/, /^\/api\/papers$/, /^\/api\/places$/, /^\/api\/researchers\/[^/]+$/, /^\/api\/projects(\/[^/]+(\/publications)?)?$/, /^\/api\/saved-papers\/enrich$/, /^\/api\/papers\/foundational$/, /^\/api\/papers\/recommended$/, /^\/api\/papers\/suggest$/, /^\/api\/papers\/W\d+(\/pdf)?$/i];
+const PUBLIC_API = [/^\/api\/ask$/, /^\/api\/recommendations$/, /^\/api\/papers$/, /^\/api\/places$/, /^\/api\/researchers\/[^/]+$/, /^\/api\/projects(\/[^/]+(\/publications)?)?$/, /^\/api\/saved-papers\/enrich$/, /^\/api\/papers\/foundational$/, /^\/api\/papers\/recommended$/, /^\/api\/papers\/suggest$/, /^\/api\/papers\/W\d+(\/pdf)?$/i, /^\/api\/cron\/backup$/]; // the backup checks its own secret
 
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
