@@ -14,7 +14,9 @@ export default function HomeStory() {
     <div className={styles.root}>
       <Decipher />
       {/* The question the five figures answer, set like the story's title */}
-      <h2 className={`${styles.storyTitle} ${styles.question}`}>So how does Scholarly turn a student into a scholar?</h2>
+      <section aria-labelledby="question-title">
+        <h2 id="question-title" className={`${styles.storyTitle} ${styles.question}`}>So how does Scholarly turn a student into a scholar?</h2>
+      </section>
       <NearbyDemo number={1} />
       <MapDemo number={2} />
       <ReaderDemo number={3} />

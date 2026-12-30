@@ -1,8 +1,9 @@
 import Image from 'next/image';
+import { publicPageMeta } from '../../../lib/seo/site';
 import LegalLinks from '../../../features/legal/LegalLinks';
 import styles from './about.module.css';
 
-export const metadata = { title: 'About · Scholarly' };
+export const metadata = publicPageMeta({ title: 'About', description: 'Why Jeremías Branger, an aspiring physics researcher, started Scholarly: to connect curious high school students with the researchers around them.', path: '/about' });
 
 // Founder story blocks. The text is placeholder until the founder writes it (owner's instruction).
 const STORY = [
@@ -17,9 +18,9 @@ export default function AboutPage() {
       <section className={`panel ${styles.founder}`}>
         <p className={styles.role}>Founder</p>
         <Image className={styles.photo} src="/images/Jeremias-Branger.png" alt="Jeremías Branger" width={220} height={220} priority />
-        <p className={styles.intro}>
+        <h1 className={styles.intro}>
           Hey, I&apos;m <span className={styles.blue}>Jeremías Branger</span>, an aspiring physics researcher, and here is why I began <span className={styles.blue}>Scholarly</span>.
-        </p>
+        </h1>
       </section>
       <section className={`panel ${styles.story}`} aria-label="Founder story">
         {STORY.map((item, index) => (

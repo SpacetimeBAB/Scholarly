@@ -1,6 +1,6 @@
 import ResearchersClient from '../../../features/researchers/ResearchersClient';
 
-export const metadata = { title: 'Researchers · Scholarly' };
+export const metadata = { title: 'Researchers', robots: { index: false, follow: false } }; // app screen: results depend on the visitor
 
 type Query = { person?: string; name?: string; university?: string; lat?: string; lng?: string };
 

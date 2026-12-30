@@ -1,9 +1,10 @@
 // The Terms of Service: the rules for using Scholarly.
 import Link from 'next/link';
+import { publicPageMeta } from '../../../lib/seo/site';
 import { BUILT, OPERATOR } from '../../../features/legal/facts';
 import LegalPage, { Email, Fact, Operator, type Section } from '../../../features/legal/LegalPage';
 
-export const metadata = { title: 'Terms of Service · Scholarly' };
+export const metadata = publicPageMeta({ title: 'Terms of Service', description: 'The rules for using Scholarly, written to be read by students.', path: '/terms' });
 
 const SECTIONS: Section[] = [
   {

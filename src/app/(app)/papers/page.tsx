@@ -2,7 +2,7 @@ import PapersHome from '../../../features/papers/PapersHome';
 import Reader from '../../../features/papers/Reader';
 import { aiEnabled } from '../../../lib/ai/claude';
 
-export const metadata = { title: 'Papers · Scholarly' };
+export const metadata = { title: 'Papers', robots: { index: false, follow: false } }; // app screen: results depend on the visitor
 
 // Papers: the shelves and search, or with ?id= the reader for one paper.
 export default async function Page({ searchParams }: { searchParams: Promise<{ id?: string | string[]; q?: string | string[]; view?: string | string[] }> }) {

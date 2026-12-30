@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { getAuthUser } from './lib/auth/get-user';
 import { gmailSendClientId } from './lib/gmail-config';
 import { buildCsp } from './lib/security/csp';
+import { isIndexableHost } from './lib/seo/site';
 import { createClient } from './utils/supabase/middleware';
 
 // Research endpoints and screens that work without an account (local-only mode). Saved-* and anything personal stay gated.
@@ -34,6 +35,12 @@ export async function proxy(request: NextRequest) {
   );
   if (process.env.CSP_REPORT_ONLY === '1') {
     finalResponse.headers.delete('Content-Security-Policy');
+  }
+  // Search engines: only the real domain is indexed, and personal pages (/p/ links, /@name links, API) never are.
+  const path = request.nextUrl.pathname;
+  const personal = path.startsWith('/p/') || path.startsWith('/@') || path.startsWith('/%40') || path.startsWith('/api/');
+  if (personal || !isIndexableHost(request.headers.get('host'))) {
+    finalResponse.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   }
   finalResponse.headers.set('x-nonce', nonce);
   return finalResponse;

@@ -5,6 +5,8 @@ import LoginScreen from '../../features/auth/LoginScreen';
 import { afterLogin } from '../../features/auth/next';
 import { getAuthUser } from '../../lib/auth/get-user';
 
+export const metadata = { title: 'Log in', robots: { index: false, follow: false } }; // sign-in screens are not search results
+
 // Sign up / Log in. Anyone already signed in goes straight on.
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ mode?: string; error?: string; next?: string }> }) {
   const { mode, error, next } = await searchParams;

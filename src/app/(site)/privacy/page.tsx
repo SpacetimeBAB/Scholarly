@@ -1,9 +1,10 @@
 // The Privacy Policy. Every statement here describes what the code does today: update it when the data handling changes.
 import { BUILT } from '../../../features/legal/facts';
+import { publicPageMeta } from '../../../lib/seo/site';
 import { aiEnabled } from '../../../lib/ai/claude';
 import LegalPage, { Email, Operator, type Section } from '../../../features/legal/LegalPage';
 
-export const metadata = { title: 'Privacy Policy · Scholarly' };
+export const metadata = publicPageMeta({ title: 'Privacy Policy', description: 'What information Scholarly collects from students and researchers, how it is used, and how to delete it.', path: '/privacy' });
 
 // The AI wording follows whether AI is switched on where the site is built
 const AI = aiEnabled();
