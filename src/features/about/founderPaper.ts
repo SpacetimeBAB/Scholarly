@@ -4,17 +4,18 @@ import { fetchPaperByName } from '../profile/handleLookup';
 import { cleanShared } from '../profile/shared';
 import { FOUNDER_HANDLE } from '../../lib/seo/public-profile';
 
+// What is kept is the paper without its pictures: the About card never shows them, they would bloat the page,
+// and a paper with large ones is over the data cache's 2 MB limit.
 const readFounderPaper = unstable_cache(async () => {
   const { data, failed } = await fetchPaperByName(FOUNDER_HANDLE);
   if (failed) throw new Error('profile unavailable'); // a failure is not remembered
-  return data ?? null;
+  const paper = data ? cleanShared(data) : null;
+  return paper && !('problem' in paper) ? { profile: paper.profile, figures: [] } : null;
 }, ['about-founder-paper'], { revalidate: 120 });
 
 export async function founderPaper() {
   try {
-    const raw = await readFounderPaper();
-    const paper = raw ? cleanShared(raw) : null;
-    return paper && !('problem' in paper) ? paper : null;
+    return await readFounderPaper();
   } catch {
     return null; // anything wrong: callers show the redacted paper, or keep the page hidden from search
   }
