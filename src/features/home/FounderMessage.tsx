@@ -16,7 +16,7 @@ export default function FounderMessage({ phase }: { phase: FounderPhase }) {
       {SIGNATURE.split(' ').map((word, i) => <span key={`s${i}`} data-message-word className={`${styles.messageWord} ${styles.signature}`} style={{ transitionDelay: `${(MESSAGE.split(' ').length + i) * 16}ms` }} aria-hidden="true">{word}</span>)}
       {/* One quiet line under the message */}
       <span className={styles.messageBreak} aria-hidden="true" />
-      <a className={styles.coffee} href={COFFEE} target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee (opens in a new tab)">Buy me a coffee</a>
+      <a className={styles.coffee} href={COFFEE} target="_blank" rel="noopener noreferrer" aria-label="Support Scholarly by buying me a coffee (opens in a new tab)">Support Scholarly by buying me a coffee</a>
     </div>
   );
 }
