@@ -1,4 +1,4 @@
-// The list of free guides. Public, no account needed.
+// The list of free guides, set like a table of contents. Public, no account needed.
 import Link from 'next/link';
 import { publicPageMeta } from '../../../lib/seo/site';
 import { GUIDES, guidePath } from '../../../features/guides/guides';
@@ -10,22 +10,25 @@ export const metadata = publicPageMeta({ title: 'Free guides for student researc
 export default function GuidesPage() {
   return (
     <main className={styles.root}>
-      <header className={styles.head}>
-        <p className={styles.kind}>Free guides</p>
-        <h1 className={styles.title}>How to get into research, from a student who did</h1>
-      </header>
-      <section className={styles.list} aria-label="Guides">
-        <ul className={styles.entries}>
+      <div className={styles.page}>
+        <header className={styles.head}>
+          <p className={styles.meta}><span>Scholarly</span><span>Free guides</span></p>
+          <h1 className={styles.title}>How to get into research, from a student who did</h1>
+        </header>
+        <ol className={styles.list} aria-label="Guides">
           {GUIDES.map((g) => (
             <li key={g.slug}>
               <Link href={guidePath(g.slug)}>
-                <h2>{g.title}</h2>
-                <p>{g.answer}</p>
+                <span className={styles.listNo}>No. {String(g.number).padStart(2, '0')}</span>
+                <div>
+                  <h2>{g.title}</h2>
+                  <p>{g.answer}</p>
+                </div>
               </Link>
             </li>
           ))}
-        </ul>
-      </section>
+        </ol>
+      </div>
       <LegalLinks />
     </main>
   );

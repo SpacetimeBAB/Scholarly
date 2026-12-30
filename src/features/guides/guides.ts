@@ -3,6 +3,9 @@ import { PUBLIC_PROFILE } from '../../lib/seo/public-profile';
 
 export type GuideMeta = {
   slug: string;
+  number: number;     // Guide No. 01, 02 ...
+  topic: string;      // the one-or-two-word subject shown in the metadata row
+  minutes: number;    // reading time, rounded (about 220 words a minute)
   title: string;      // the question a student types, in plain words
   answer: string;     // the short answer: also the page's search description
   published: string;  // ISO date
@@ -13,6 +16,9 @@ export type GuideMeta = {
 export const GUIDES: GuideMeta[] = [
   {
     slug: 'how-to-email-a-professor',
+    number: 1,
+    topic: 'Cold emailing',
+    minutes: 6,
     title: 'How to email a professor about research when you’re in high school',
     answer: 'Cold emailing is worth doing even though most emails go unanswered. Tell a parent or teacher first, read something the professor wrote, say honestly who you are, and ask for one small thing.',
     published: '2026-12-30',

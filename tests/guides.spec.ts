@@ -8,11 +8,11 @@ const PATH = '/guides/how-to-email-a-professor';
 test('the email guide reads without an account and links onward', async ({ page }) => {
   await page.goto(PATH);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('How to email a professor');
-  await expect(page.getByText('Short answer.')).toBeVisible();
-  for (const h of ['What I got wrong', 'What to do, step by step', 'Staying safe', 'What actually happened']) await expect(page.getByRole('heading', { name: h })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Abstract' })).toBeVisible();
+  for (const h of ['What I got wrong', 'What to do, step by step', 'Staying safe', 'What actually happened', 'References']) await expect(page.getByRole('heading', { name: h })).toBeAttached();
   await expect(page.getByRole('link', { name: 'Find a researcher near you' }).first()).toHaveAttribute('href', '/researchers');
   // Sources open in a new tab and never hand over the opener
-  const source = page.getByRole('link', { name: /Cracking Cold Emails/ });
+  const source = page.getByRole('link', { name: /pcur.princeton.edu/ });
   await expect(source).toHaveAttribute('target', '_blank');
   await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
   // No drafting leftovers on the public page

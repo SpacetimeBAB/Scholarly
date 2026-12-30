@@ -76,7 +76,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Cookie notice (a section of the Privacy Policy; no banner, since only sign-in cookies are set)
 
 ## Later
-- [x] Home scroll sections: story and five self-playing demos (Dec 28). His revisions (Dec 28): continuous faded background, frosted nav on scroll, two-column story with research-habit captions (wording awaits his OK), map colors, no pretend share link. Reviewed with the pr-review skill (Dec 28): reduced-motion, phone and short-screen fixes. Open: "guides to writing" emails (not built)
+- [x] Home scroll sections: story and five self-playing demos (Dec 28). His revisions (Dec 28): continuous faded background, frosted nav on scroll, two-column story with research-habit captions (wording awaits his OK), map colors, no pretend share link. Reviewed with the pr-review skill (Dec 28): reduced-motion, phone and short-screen fixes. Open: "guides to writing" emails (first one built, see Guides)
 - [x] His iPad test (Dec 29): Home no longer moves or re-places words when the browser toolbar slides away; turning the tablet resizes it; figures fade in; the title block is in the second column on two-column screens. Tested by simulation only, awaiting his check on the iPad
 - [ ] Paywalled-paper sources (discuss first)
 
@@ -103,3 +103,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Data breach: who is told and by when (Florida law has a 30-day limit)
 - [ ] Copyright and "this is wrong about me" requests: who answers, how fast, and a list of researchers who asked to be removed
 - [ ] Privacy requests (copy, correct, delete): how to check who is asking; reply within one month
+
+### Guides (Dec 30)
+- [x] /guides and the first guide, "How to email a professor about research" (PR 55): handout layout, sidenotes, ruled table, references, Article markup, sitemap, footer "Guides" link and a link from the email writing guide. Later guides only when Jeremías says.
+- [ ] Count clicks on the guide's "Find a researcher" buttons without identifying anyone (his yes); add it to the Privacy Policy when built
