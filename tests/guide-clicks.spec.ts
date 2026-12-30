@@ -24,6 +24,14 @@ test('clicking the end button sends the count and still opens Researchers', asyn
   expect(JSON.parse(body)).toEqual({ guide: 'how-to-email-a-professor', target: 'end' });
 });
 
+test('a middle click, which opens a new tab, is counted too', async ({ page }) => {
+  let sent = 0;
+  await page.route('**/api/guides/click', (route) => { sent += 1; return route.fulfill({ status: 204 }); });
+  await page.goto('/guides/how-to-email-a-professor');
+  await page.getByRole('link', { name: 'Find a researcher near you' }).last().click({ button: 'middle' });
+  await expect.poll(() => sent).toBe(1);
+});
+
 test('the Privacy Policy says what is counted', async ({ page }) => {
   await page.goto('/privacy');
   await expect(page.getByText('we count how many times each “Find a researcher” button is clicked')).toBeAttached();

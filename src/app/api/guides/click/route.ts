@@ -7,7 +7,7 @@ import { isAllowedOrigin, requireApiAccess } from '../../../../lib/api/guard';
 const done = () => new NextResponse(null, { status: 204 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiAccess('guide-click', 20, 20); // a few a minute is plenty; the limit is per account or network and is not stored
+  const auth = await requireApiAccess('guide-click', 20, 20); // a few a minute is plenty; the limit is per account or network, held only in server memory
   if (auth.response) return done();
   if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403 });
   const body = await request.json().catch(() => null) as { guide?: unknown; target?: unknown } | null;
@@ -17,7 +17,8 @@ export async function POST(request: Request) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (url && key) {
+  if (!url || !key) console.warn('Guide click not counted: SUPABASE_SERVICE_ROLE_KEY is not set.');
+  else {
     const { error } = await createClient(url, key, { auth: { persistSession: false } }).rpc('count_guide_click', { p_guide: guide, p_target: target });
     if (error) console.warn(`Guide click not counted: ${error.message}`); // never bothers the reader
   }

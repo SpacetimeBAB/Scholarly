@@ -119,6 +119,14 @@
   .table tbody th { display: inline; margin-left: 6px; }
   .table td:last-child { margin-top: 4px; }
 }
+/* Printing, or motion switched off: passages not scrolled to yet must still be there */
+@media print, (prefers-reduced-motion: reduce) {
+  .article [data-arrive][data-waiting] { opacity: 1; transform: none; transition: none; }
+  .article section[data-rule][data-waiting]::before { transform: none; }
+}
+@media print {
+  .meta::before, .meta::after, .title, .author, .abstract { animation: none; }
+}
 @media (prefers-reduced-motion: reduce) {
   .meta::before, .meta::after, .title, .author, .abstract { animation: none; }
   .article [data-arrive] { transition: none; }

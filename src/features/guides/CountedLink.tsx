@@ -8,5 +8,6 @@ export default function CountedLink({ guide, target, href, className, children }
 }) {
   // Sent as the page closes, so it never slows the click down or breaks the link if it fails
   const count = () => { try { navigator.sendBeacon('/api/guides/click', new Blob([JSON.stringify({ guide, target })], { type: 'application/json' })); } catch { /* counting is optional */ } };
-  return <Link href={href} className={className} onClick={count}>{children}</Link>;
+  // A middle click opens the page in a new tab without a normal click, so it is counted separately
+  return <Link href={href} className={className} onClick={count} onAuxClick={(e) => { if (e.button === 1) count(); }}>{children}</Link>;
 }

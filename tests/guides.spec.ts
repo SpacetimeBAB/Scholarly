@@ -22,6 +22,16 @@ test('the email guide reads without an account and links onward', async ({ page 
   await expect(page.locator('main')).not.toContainText('⟦');
 });
 
+test('passages not yet scrolled to are still there on paper and with motion off', async ({ page }) => {
+  await page.goto(PATH);
+  const waiting = page.locator('article [data-arrive][data-waiting]').last();
+  await expect(waiting).toHaveCSS('opacity', '0');
+  await page.emulateMedia({ media: 'print' });
+  await expect(waiting).toHaveCSS('opacity', '1');
+  await page.emulateMedia({ media: 'screen', reducedMotion: 'reduce' });
+  await expect(waiting).toHaveCSS('opacity', '1');
+});
+
 test('search engines get the author and dates, and the guide is in the sitemap', async ({ page, request }) => {
   await page.goto(PATH);
   const json = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText());
