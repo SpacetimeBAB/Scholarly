@@ -2,10 +2,14 @@
 import { test, expect } from '@playwright/test';
 import { PUBLIC_PROFILE, isPublicProfile, isPublicProfilePath } from '../src/lib/seo/public-profile';
 
-test('nobody is public while the switch is off', () => {
-  expect(PUBLIC_PROFILE.indexed).toBe(false); // flipping this on is his decision, after he has seen what would be public
-  expect(isPublicProfile(PUBLIC_PROFILE.handle)).toBe(false);
-  expect(isPublicProfilePath(`/@${PUBLIC_PROFILE.handle}`)).toBe(false);
+test('only the founder is public, with any capitals, and nobody else', () => {
+  expect(PUBLIC_PROFILE.indexed).toBe(true); // switched on by him on Dec 30 after seeing the preview
+  expect(isPublicProfile(PUBLIC_PROFILE.handle)).toBe(true);
+  expect(isPublicProfile('jeremiasbranger')).toBe(true);
+  expect(isPublicProfilePath(`/@${PUBLIC_PROFILE.handle}`)).toBe(true);
+  expect(isPublicProfilePath('/%40JeremiasBranger')).toBe(true);
+  expect(isPublicProfile('SomeoneElse')).toBe(false);
+  expect(isPublicProfilePath('/@SomeoneElse')).toBe(false);
 });
 
 test('a badly encoded address never throws', () => {

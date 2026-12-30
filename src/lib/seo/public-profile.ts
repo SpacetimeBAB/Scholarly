@@ -1,11 +1,11 @@
 // The one student profile search engines may list: the founder's own. Every other student's shared paper stays hidden.
-// It is off until he has seen exactly what would be public (he is under 18). Turning it on is one change: `indexed: true`.
+// Switched on Dec 30 after he saw exactly what would be public (he is under 18). Turning it off again is one change: `indexed: false`.
 // With it on, the page always shows his latest published paper; with sharing off, the page is hidden again.
 
 export const PUBLIC_PROFILE = {
   handle: 'JeremiasBranger',
-  indexed: false,
-  // Said about him on the page's search result and link preview. Only facts he has said himself on About; no school, city or contact details.
+  indexed: true,
+  // Said about him on the page's search result and link preview. Only facts he has said himself on About; no contact details (his paper may name his school and city by his choice).
   name: 'Jeremías Branger',
   title: 'Jeremías Branger’s Scholarly Profile',
   description: 'Jeremías Branger is an aspiring physics researcher and the founder of Scholarly. Read his student profile paper.',
