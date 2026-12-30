@@ -1,0 +1,136 @@
+/* About: the founder's story. One grid for every section: a 1280px column, 28px gutters, the Home story's 2:3 split, 48px between columns. */
+.root { background: linear-gradient(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.6)), var(--panel) url('/images/redacted-faint.svg') repeat center top; overflow-x: clip; }
+
+/* ---- Type scale (serif for the story, Inter for everything functional) ---- */
+.wrap { box-sizing: border-box; width: 100%; max-width: 1280px; margin: 0 auto; padding-inline: 28px; }
+.sec { padding-block: clamp(64px, 11svh, 120px); }
+.title { margin: 0 auto clamp(32px, 6svh, 56px); max-width: 22ch; text-align: center; font-family: var(--font-serif); font-weight: 500; font-size: clamp(32px, 4vw, 52px); line-height: 1.08; color: var(--cobalt); text-wrap: balance; }
+.story { margin: 0; font-family: var(--font-serif); font-size: clamp(20px, 2vw, 27px); line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.story + .story { margin-top: var(--space-4); }
+.beat { margin: clamp(40px, 7svh, 72px) auto 0; max-width: 18ch; text-align: center; font-family: var(--font-serif); font-weight: 500; font-size: clamp(32px, 4vw, 52px); line-height: 1.08; color: var(--cobalt); text-wrap: balance; }
+.em { color: var(--cobalt); }
+
+/* ---- 1. Opening: fills the screen at every size; photo, label and caption share one centre line ---- */
+.open { box-sizing: border-box; position: relative; display: grid; place-items: center; min-height: 100svh; padding: 88px 20px 72px; text-align: center; }
+.openIn { display: grid; justify-items: center; gap: clamp(12px, 2.6svh, 28px); }
+.role { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: clamp(20px, min(3vw, 3.6svh), 30px); color: var(--cobalt); }
+.photo { display: block; width: min(36svh, 62vw, 460px); height: auto; aspect-ratio: 1; border-radius: 50%; object-fit: cover; border: 1px solid var(--hairline); background: var(--panel); }
+.hey { margin: 0; max-width: 20ch; font-family: var(--font-serif); font-weight: 500; font-size: clamp(26px, min(4.2vw, 5svh), 56px); line-height: 1.14; color: var(--ink); text-wrap: balance; }
+.hey b { font-weight: 500; color: var(--blue); }
+/* On a short, wide screen (a phone turned sideways) the photo sits beside the words */
+@media (max-height: 500px) and (min-aspect-ratio: 3/2) {
+  .open { padding-block: 72px 48px; }
+  .openIn { grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 5vw; text-align: left; justify-items: start; align-items: center; }
+  .photo { grid-row: 1 / 3; width: min(54svh, 30vw); }
+  .hey { max-width: 22ch; font-size: clamp(22px, 4.4svh, 34px); }
+}
+/* The opening arrives on load without any script: label, photo, then the words one by one */
+.role, .photo, .w { animation: rise 700ms var(--ease-out) both; }
+.photo { animation-delay: 120ms; }
+.w { display: inline-block; animation-delay: calc(560ms + var(--i) * 40ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.cue { position: absolute; bottom: 20px; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); animation: cue 600ms var(--ease-out) 2000ms both; }
+.cue i { width: 1px; height: 26px; background: linear-gradient(var(--ink-soft), transparent); transform-origin: top; animation: drip 1800ms var(--ease-out) infinite; }
+@keyframes cue { from { opacity: 0; } }
+@keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+@media (max-height: 500px) { .cue { display: none; } }
+
+/* ---- Held back below the fold, let in once (AboutMotion.tsx) ---- */
+.root [data-reveal] { transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out); }
+.root [data-reveal][data-waiting] { opacity: 0; transform: translateY(24px); }
+.root [data-lit] { transition: opacity 350ms var(--ease-out); }
+.root [data-lit][data-waiting] { opacity: 0.16; }
+
+/* ---- 2. The cold emails: words and the number side by side, the screenshot below at a size you can read ---- */
+.pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-12); align-items: start; }
+.stat { display: grid; gap: var(--space-2); align-content: start; padding-top: 0.2em; }
+.num { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: clamp(64px, 8vw, 112px); line-height: 1; color: var(--cobalt); font-variant-numeric: tabular-nums; }
+.numCap { margin: 0; max-width: 20ch; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
+/* The screenshot is as wide as the text above it, so it reads at close to full size. Under 1160px it scrolls sideways rather than shrinking past reading. */
+.shot { margin-top: clamp(40px, 6svh, 64px); }
+.shotFrame { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); -webkit-overflow-scrolling: touch; }
+.shotFrame img { display: block; width: 100%; min-width: 1100px; height: auto; }
+.shotFrame:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.shotCap { display: flex; justify-content: space-between; gap: var(--space-3); margin: var(--space-3) 4px 0; font-size: 13px; color: var(--ink-soft); }
+.swipe { display: none; }
+@media (max-width: 1160px) { .swipe { display: inline; } }
+
+/* ---- 3. The numbers game: the same email, again and again, landing on the pile ---- */
+.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-12); align-items: center; }
+.split.flip > :first-child { order: 2; }
+.stack { position: relative; width: min(100%, 520px); aspect-ratio: 5 / 4; margin-inline: auto; }
+.sheet { position: absolute; inset: 6% 12%; box-sizing: border-box; display: grid; align-content: start; gap: 9px; padding: 7% 8%; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); transition: opacity 500ms var(--ease-out), transform 800ms var(--ease-out); }
+.sheet:nth-child(1) { transform: rotate(-4deg) translate(-7%, 4%); }
+.sheet:nth-child(2) { transform: rotate(3deg) translate(7%, -3%); transition-delay: 500ms; }
+.sheet:nth-child(3) { transform: rotate(-1deg) translate(0, 7%); transition-delay: 1000ms; }
+/* Not yet arrived: each later sheet is above the pile and tilted the other way */
+.root [data-draw][data-waiting] .sheet { opacity: 0; transform: translateY(-36px) rotate(-8deg) scale(0.96); }
+.root [data-draw][data-waiting] .sheet:nth-child(1) { opacity: 1; transform: rotate(-4deg) translate(-7%, 4%); }
+.sheet p { margin: 0 0 var(--space-1); font-family: var(--font-serif); font-size: clamp(13px, 1.4vw, 16px); color: var(--ink-soft); }
+.sheet i { display: block; height: 7px; border-radius: 2px; background: var(--redact); }
+.sheet i:first-of-type { width: 46%; height: 9px; background: #c8cbd4; margin-bottom: var(--space-1); }
+.sheet i:nth-of-type(3) { width: 82%; }.sheet i:nth-of-type(5) { width: 64%; }.sheet i:last-child { width: 38%; }
+
+/* ---- 4. What I built: the words and the list, the mark drawing itself on the other side ---- */
+.list { margin: var(--space-6) 0 0; padding: 0; list-style: none; border-top: 1px solid var(--hairline); font-size: 16px; line-height: 1.55; }
+.list li { position: relative; padding: 14px 0 14px 28px; border-bottom: 1px solid var(--hairline); }
+.list li::before { content: ''; position: absolute; left: 4px; top: 23px; width: 8px; height: 8px; border-radius: 50%; background: var(--cobalt); }
+.list[data-waiting] li { opacity: 0; transform: translateY(14px); }
+.list li { transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); }
+.list li:nth-child(2) { transition-delay: 100ms; }.list li:nth-child(3) { transition-delay: 200ms; }.list li:nth-child(4) { transition-delay: 300ms; }.list li:nth-child(5) { transition-delay: 400ms; }
+.brand { display: flex; align-items: center; justify-content: center; gap: clamp(10px, 1.6vw, 20px); color: var(--blue); }
+.brand svg { flex: none; width: clamp(64px, 7vw, 96px); height: auto; overflow: visible; }
+.brand path { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 800ms var(--ease-out); }
+.brand path + path { transition-delay: 500ms; transition-duration: 500ms; }
+.brand .dot { transform-box: fill-box; transform-origin: center; transition: opacity 300ms var(--ease-out) 900ms, transform 500ms var(--ease-out) 900ms; }
+.brand span { font-family: var(--font-serif); font-weight: 500; font-size: clamp(40px, 4.6vw, 64px); line-height: 1; color: var(--cobalt); transition: opacity 600ms var(--ease-out) 1000ms, transform 600ms var(--ease-out) 1000ms; }
+.brand[data-waiting] path { stroke-dashoffset: 1; }
+.brand[data-waiting] .dot { opacity: 0; transform: scale(0.3); }
+.brand[data-waiting] span { opacity: 0; transform: translateX(-12px); }
+
+/* ---- 5. My profile, and the coffee ---- */
+.card { position: relative; display: block; box-sizing: border-box; width: min(440px, 100%); height: 440px; margin-inline: auto; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); color: inherit; text-decoration: none; }
+.cardLink { transition: transform 200ms var(--ease-out); }
+.cardLink:hover { transform: translateY(-4px); }
+.cardLink:active { transform: scale(0.99); }
+.cardLink:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.cardPaper { padding: 26px 26px 0; pointer-events: none; }
+/* A published paper is shrunk by half (zoom), so it is laid out twice as wide, so the card shows a page's worth of it, not just the title */
+.cardLink .cardPaper { zoom: 0.5; padding: 48px 44px 0; }
+/* A published paper fills the card, in the paper's own type, then fades into the caption */
+.cardPaper > article { box-shadow: none; border: 0; padding: 0; margin: 0; max-width: none; }
+.card::after { content: ''; position: absolute; inset: 46% 0 0; background: linear-gradient(transparent, var(--panel) 62%); pointer-events: none; }
+.cardCaption { position: absolute; z-index: 1; left: 0; right: 0; bottom: 24px; padding-inline: 20px; text-align: center; font-family: var(--font-serif); font-weight: 500; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.2; color: var(--cobalt); text-wrap: balance; }
+.cardCaption small { display: block; margin-top: 6px; font: 500 13px var(--font-ui); color: var(--ink-soft); }
+.redTitle { height: 14px; width: 74%; margin: 0 auto 8px; border-radius: 3px; background: #c5c9d6; }
+.redTitle[data-short] { width: 52%; background: var(--redact); }
+.redBy { height: 7px; width: 30%; margin: 14px auto 24px; border-radius: 2px; background: var(--redact); }
+.redCols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.redCols > div { display: grid; gap: 8px; }
+.redCols i { display: block; height: 7px; border-radius: 2px; background: var(--redact); }
+.coffee { display: grid; justify-items: center; gap: var(--space-2); margin-top: clamp(32px, 5svh, 48px); text-align: center; }
+.coffee p { margin: 0; max-width: 40ch; color: var(--ink-soft); text-wrap: balance; }
+.coffeeBtn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; margin-top: var(--space-2); padding: 0 24px; border: 1px solid var(--cobalt); border-radius: var(--radius-pill); color: var(--cobalt); font-size: 15px; font-weight: 500; text-decoration: none; transition: background 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.coffeeBtn:hover { background: var(--highlight-soft); }
+.coffeeBtn:active { transform: scale(0.97); }
+.coffeeBtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.coffee .free { font-size: 13px; }
+
+/* ---- The end: how to reach us, then the usual links ---- */
+.end { display: grid; justify-items: center; gap: var(--space-3); padding: 0 28px 56px; text-align: center; font-size: 14px; color: var(--ink-soft); }
+.end p { margin: 0; }
+.end a { color: var(--blue); text-underline-offset: 2px; }
+.reach { font-size: 15px; color: var(--ink); }
+
+/* ---- Narrow: one column, same order, same spacing ---- */
+@media (max-width: 900px) {
+  .pair, .split { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .split.flip > :first-child { order: 0; }
+  .stat { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: var(--space-4); }
+  .brand { justify-content: flex-start; }
+  .story { max-width: 34em; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .role, .photo, .w, .cue, .cue i { animation: none; }
+}

@@ -1,11 +1,41 @@
 // The page a personal link opens (/@name): the same read-only paper as a /p/ link, while sharing is on.
+import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
+import { founderPaper } from '../../features/about/founderPaper';
 import { isHandle } from '../../features/profile/handle';
 import { allowNameTry, fetchPaperByName } from '../../features/profile/handleLookup';
 import SharedPaper, { SHARED_METADATA } from '../../features/profile/SharedPaper';
+import { PUBLIC_PROFILE, isPublicProfile } from '../../lib/seo/public-profile';
+import { SITE_NAME, SITE_URL } from '../../lib/seo/site';
 
-export const metadata = SHARED_METADATA;
+const nameOf = async (params: Promise<{ handle: string }>) => (await params).handle.replace(/^%40/i, '@').slice(1);
+
+// Hidden from search engines, except the founder's own page, and only while his paper is published with sharing on
+export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
+  const handle = await nameOf(params);
+  if (!isPublicProfile(handle) || !(await founderPaper())) return SHARED_METADATA;
+  const path = `/@${PUBLIC_PROFILE.handle}`;
+  const card = { title: PUBLIC_PROFILE.title, description: PUBLIC_PROFILE.description };
+  return {
+    ...card,
+    alternates: { canonical: path },
+    robots: { index: true, follow: true },
+    openGraph: { ...card, type: 'profile', siteName: SITE_NAME, url: path, images: [{ url: '/images/og.png', width: 1200, height: 630, alt: 'Scholarly: where students become scholars' }] },
+    twitter: { ...card, card: 'summary_large_image', images: ['/images/og.png'] },
+  };
+}
+
+// What the founder's page tells search engines about itself (schema.org): only the name and what he says on About
+function FounderJsonLd() {
+  const graph = {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: `${SITE_URL}/@${PUBLIC_PROFILE.handle}`,
+    mainEntity: { '@type': 'Person', name: PUBLIC_PROFILE.name, description: PUBLIC_PROFILE.description, jobTitle: 'Founder of Scholarly', worksFor: { '@id': `${SITE_URL}/#organization` } },
+  };
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(graph).replace(/</g, '\\u003c') }} />;
+}
 
 export default async function PersonalLinkPage({ params }: { params: Promise<{ handle: string }> }) {
   const raw = (await params).handle.replace(/^%40/i, '@'); // "@" may arrive encoded
@@ -16,5 +46,10 @@ export default async function PersonalLinkPage({ params }: { params: Promise<{ h
   const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (!allowNameTry(ip)) return <SharedPaper data={null} failed={false} limited />;
   const { data, failed } = await fetchPaperByName(handle);
-  return <SharedPaper data={data} failed={failed} />;
+  return (
+    <>
+      {data && isPublicProfile(handle) && <FounderJsonLd />}
+      <SharedPaper data={data} failed={failed} />
+    </>
+  );
 }
