@@ -55,11 +55,16 @@
 .cta { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: var(--radius-pill); background: var(--cobalt); color: #fff; font-size: 15px; font-weight: 500; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
 .cta:hover { background: var(--cobalt-deep); }
 .cta:active { transform: scale(0.97); }
-.founder { position: absolute; z-index: 5; margin: 0; padding: 14px 16px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--panel); font-size: 14px; line-height: 1.5; color: var(--ink); visibility: hidden; opacity: 0; transform: scale(0.97); }
-.founderShown { visibility: visible; opacity: 1; transform: none; transition: opacity 500ms var(--ease-out), transform 500ms var(--ease-out); }
-.founder em { display: block; margin-top: 4px; font-style: normal; color: var(--ink-soft); }
-
-@keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+/* The founder's message: a paragraph of real words, set exactly like the deciphered ones, a little closer together so it reads as a sentence */
+.message { gap: 12px 6px; }
+.messageWord { flex: none; margin: -3.5px 0; font: 600 12px/14px var(--font-ui); color: var(--ink); transition: opacity 450ms var(--ease-out); }
+.signature { color: var(--ink-soft); }
+.messageBreak { flex: 0 0 100%; height: 0; margin: -6px 0 0; }
+.coffee { position: relative; margin: -3.5px 0; font: 500 12px/14px var(--font-ui); color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--hairline); text-underline-offset: 3px; transition: opacity 450ms var(--ease-out) 700ms, color 160ms var(--ease-out); }
+.coffee::after { content: ''; position: absolute; inset: -12px -8px; } /* easier to tap */
+.above > .message:last-child { margin-bottom: 26px; } /* on a phone it is the last paragraph above the headline */
+.coffee:hover { color: var(--cobalt); text-decoration-color: currentColor; }
+.message[data-state='hidden'] .messageWord, .message[data-state='hidden'] .coffee { opacity: 0; transition: none; }
 
 /* Tablet: two columns, the headline column second */
 @media (max-width: 900px) {
@@ -93,8 +98,6 @@
 .reading .title, .reading .tagline, .reading .cta { animation: settle 320ms var(--ease-out) var(--title-at) both; }
 .reading .tagline { transform-origin: left center; animation-delay: var(--intro-wait); }
 .reading .cta { animation-delay: var(--button-at); }
-/* The founder's note, if already there, arrives with the page */
-.reading .founderShown { animation: reveal 300ms var(--ease-out) var(--intro-wait) both; }
 
 @keyframes read { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 @keyframes settle { from { scale: 1.05; } to { scale: 1; } }
@@ -113,5 +116,5 @@
 @media (prefers-reduced-motion: reduce) {
   .reading { --intro-wait: 0ms; }
   .reading .column { -webkit-mask: none; mask: none; animation: none; }
-  .reading .title, .reading .tagline, .reading .cta, .reading .founderShown { animation: none; }
+  .reading .title, .reading .tagline, .reading .cta { animation: none; }
 }

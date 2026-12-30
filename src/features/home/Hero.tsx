@@ -2,14 +2,16 @@
 
 // Hero: the whole homepage is one redacted scientific paper. Every grey bar is a real inline element that turns into a real word as the visitor uses Scholarly.
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { deciphered, founderUnlocked, getOwner, subscribeProgress, topField } from '../../storage/progress';
 import { usePreferences } from '../../storage/usePreferences';
 import { useProgress } from '../../storage/useProgress';
 import ScholarsWord, { INTRO_MS, useIntro } from '../../ui/ScholarsWord';
 import { unlockLabel, unlockedBy } from './unlocks';
 import { useNewWords } from './useNewWords';
-import FounderNote from './FounderNote';
+import FounderMessage from './FounderMessage';
+import { useFounderReveal } from './useFounderReveal';
+import { useMessageColumn } from './useMessageColumn';
 import { wordCount, wordText } from './place';
 import { useScreenHeight } from './useScreenHeight';
 import { useWords } from './useWords';
@@ -45,9 +47,12 @@ export default function Hero() {
   const page = useRef<HTMLElement>(null);
   const owner = useSyncExternalStore(subscribeProgress, getOwner, () => undefined);
   const unlocked = founderUnlocked(progress);
-  const [noteAt, setNoteAt] = useState(''); // where the founder's note sits, so no word goes under it
-  const placeNote = useCallback((where: string) => setNoteAt(where), []);
-  const words = useWords(paper, owner, field, Math.min(MAX_WORDS, wordCount(fraction) + terms.length), noteAt, styles.word, terms);
+  // Once the founder's message is unlocked, the deciphered words gather into it and it is the only text left deciphered
+  const messageColumn = useMessageColumn();
+  const hasMessage = unlocked && owner !== undefined;
+  const phase = useFounderReveal(page, owner, unlocked, wait);
+  const showWords = !(unlocked && phase !== 'idle');
+  const words = useWords(paper, owner, field, showWords ? Math.min(MAX_WORDS, wordCount(fraction) + terms.length) : 0, hasMessage ? `message-${messageColumn}` : '', styles.word, terms);
   const newFrom = useNewWords(words?.size ?? 0);
 
   // A redacted bar, or a real word once it has been deciphered
@@ -114,18 +119,28 @@ export default function Hero() {
     <main className={`${styles.page} ${reading ? styles.reading : ''}`} ref={page} data-reading={reading || undefined}>
       <div className={styles.paper} ref={paper} onKeyDown={onKeyDown}>
         {columns.map((column, c) => (
-          <div key={column.id} data-column data-clip className={`${styles.column} ${c === HERO_COLUMN ? styles.heroColumn : ''}`}>
+          <div key={column.id} data-column data-clip className={`${styles.column} ${c === HERO_COLUMN || (hasMessage && messageColumn === c) ? styles.heroColumn : ''}`}>
             {c === HERO_COLUMN ? (
               <>
                 {/* Redacted text above the headline: anchored to the headline so there is never a gap, cut off at the top of the screen */}
-                <div className={styles.above} data-clip>{column.blocks.slice(0, HERO_BLOCK).map(renderBlock)}</div>
+                {/* On a phone the founder's message is the last paragraph above the headline */}
+                <div className={styles.above} data-clip>
+                  {column.blocks.slice(0, hasMessage && messageColumn === c ? HERO_BLOCK - 1 : HERO_BLOCK).map(renderBlock)}
+                  {hasMessage && messageColumn === c && <FounderMessage phase={phase} />}
+                </div>
                 {column.blocks.slice(HERO_BLOCK).map(renderBlock)}
+              </>
+            ) : hasMessage && messageColumn === c ? (
+              <>
+                {/* The founder's message starts level with the headline, in the column beside it */}
+                <div className={styles.above} data-clip>{column.blocks.slice(0, HERO_BLOCK).map(renderBlock)}</div>
+                <FounderMessage phase={phase} />
+                {column.blocks.slice(HERO_BLOCK + 1).map(renderBlock)}
               </>
             ) : column.blocks.map(renderBlock)}
           </div>
         ))}
       </div>
-      {unlocked && owner !== undefined && <FounderNote key={owner ?? ''} page={page} owner={owner} ready={words !== null} onPlaced={placeNote} wait={wait} />}
       {/* What unlocked the word being pointed at */}
       {popup && <p className={styles.popup} style={{ left: popup.x, top: popup.y }} aria-hidden="true">{popup.text}</p>}
     </main>
