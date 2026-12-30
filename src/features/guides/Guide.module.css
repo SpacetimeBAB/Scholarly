@@ -20,6 +20,13 @@
 .abstract h2 { margin: 0 0 var(--space-2); font-family: var(--font-serif); font-weight: 500; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cobalt); }
 .abstract p { margin: 0; font-family: var(--font-serif); font-size: 19px; line-height: 1.5; text-wrap: pretty; }
 
+/* The header arrives on load, one piece after another (no script needed) */
+.title, .author, .abstract { animation: rise 700ms var(--ease-out) both; }
+.title { animation-delay: 100ms; }
+.author { animation-delay: 220ms; }
+.abstract { animation-delay: 340ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
 /* ---- The article: text column plus a margin column for remarks ---- */
 .article { display: grid; gap: clamp(36px, 6svh, 56px); margin-top: clamp(36px, 6svh, 56px); font-family: var(--font-serif); font-size: clamp(18px, 1.5vw, 20px); line-height: 1.6; }
 .article section { display: grid; gap: var(--space-4); scroll-margin-top: 88px; }
@@ -39,6 +46,14 @@
 .note { font-size: 15px; line-height: 1.5; color: var(--ink); padding-top: 0.25em; }
 .note b { font-weight: 600; font-variant-caps: all-small-caps; letter-spacing: 0.05em; font-size: 1.05em; color: var(--cobalt); }
 
+/* Passages, remarks, headings and table rows arrive once as they scroll into view (GuideMotion.tsx), then stay fully dark.
+   A remark follows its paragraph a beat later, sliding in from the margin like a note being written beside it. */
+.article [data-arrive] { transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out); transition-delay: var(--delay, 0ms); }
+.article [data-arrive][data-waiting] { opacity: 0; transform: translateY(14px); }
+.article .note[data-arrive] { transition-delay: calc(var(--delay, 0ms) + 220ms); }
+.article .note[data-arrive][data-waiting] { transform: translateX(10px); }
+.article tr[data-arrive] { transition-property: opacity; }
+.article tr[data-arrive][data-waiting] { transform: none; }
 /* A quotation: set in, no bar or box */
 .quote { margin: var(--space-2) 0; padding: 0 var(--space-6); }
 .quote p { font-size: 1.15em; line-height: 1.45; font-style: italic; }
@@ -105,7 +120,8 @@
   .table td:last-child { margin-top: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .meta::before, .meta::after { animation: none; }
+  .meta::before, .meta::after, .title, .author, .abstract { animation: none; }
+  .article [data-arrive] { transition: none; }
   .article section[data-rule]::before { transition: none; }
   .ref:target { animation: none; background: var(--highlight-soft); }
 }

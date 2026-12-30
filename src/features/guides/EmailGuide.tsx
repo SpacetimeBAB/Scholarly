@@ -1,5 +1,5 @@
 // The guide "How to email a professor about research": his story and advice, in his words, as the numbered sections of a handout.
-import Link from 'next/link';
+import CountedLink from './CountedLink';
 import { Cite, Row, SectionTitle, type GuideReference } from './GuideShell';
 import styles from './Guide.module.css';
 
@@ -9,6 +9,8 @@ export const EMAIL_GUIDE_REFERENCES: GuideReference[] = [
   { author: 'Stanford', accessed: '2026-12-30', title: 'Research Experiences for High School Students', href: 'https://ggg.stanford.edu/research-experiences-high-school-students', note: 'Write a short note that shows you know their work, and try community colleges and national labs. Its program dates and links are old.' },
   { author: 'American Academy of Pediatrics', accessed: '2026-12-30', title: 'Signs of dangerous online encounters', href: 'https://www.aap.org/en/patient-care/media-and-children/center-of-excellence-on-social-media-and-youth-mental-health/qa-portal/qa-portal-library/qa-portal-library-questions/signs-of-dangerous-online-encounters/', note: 'The warning signs, and what to do about them.' },
 ];
+
+const SLUG = 'how-to-email-a-professor';
 
 export default function EmailGuide() {
   return (
@@ -31,21 +33,21 @@ export default function EmailGuide() {
 
       <section aria-labelledby="steps" data-rule>
         <SectionTitle id="steps" n={2}>What to do, step by step</SectionTitle>
-        <Row>
-          <p>These are principles, not text to copy. If you copy, the professor will notice, and your email will sound like everyone else’s.</p>
+        <Row arrive={false}>
+          <p data-arrive>These are principles, not text to copy. If you copy, the professor will notice, and your email will sound like everyone else’s.</p>
           <table className={styles.table}>
             <caption>Table 1. Six steps for a first email</caption>
             <thead><tr><th scope="col">No.</th><th scope="col">Step</th><th scope="col">What it means</th></tr></thead>
             <tbody>
-              <tr><td>1</td><th scope="row">Tell a parent or teacher</th><td>Say who you plan to write, and ask one of them to read the email first. Use only the researcher’s public university address.</td></tr>
-              <tr><td>2</td><th scope="row">Read before you write</th><td>One paper or abstract, plus their lab page. Pick one specific thing that interested you.<Cite n={1} /> I remember reading a paper by a professor at NSU that applied Newton’s bucket thought experiment to electromagnetism, and I became absolutely fascinated.</td></tr>
-              <tr><td>3</td><th scope="row">Say who you are, honestly</th><td>Include what you haven’t studied yet.<Cite n={1} /> Mention a summer program or dual enrollment if you have one. If you have a school or university email that is really yours, using it may boost your chances. Never use an address that isn’t yours.</td></tr>
-              <tr><td>4</td><th scope="row">Make one small ask</th><td>A short call, or whether the lab ever takes high schoolers.<Cite n={1} /></td></tr>
-              <tr><td>5</td><th scope="row">Say when you’re free</th><td>Keep the whole email to about four short paragraphs.</td></tr>
-              <tr><td>6</td><th scope="row">If nobody replies</th><td>Send one polite follow-up after a week or two, then try someone else. Community colleges and national labs are worth trying too.<Cite n={2} /></td></tr>
+              <tr data-arrive><td>1</td><th scope="row">Tell a parent or teacher</th><td>Say who you plan to write, and ask one of them to read the email first. Use only the researcher’s public university address.</td></tr>
+              <tr data-arrive><td>2</td><th scope="row">Read before you write</th><td>One paper or abstract, plus their lab page. Pick one specific thing that interested you.<Cite n={1} /> I remember reading a paper by a professor at NSU that applied Newton’s bucket thought experiment to electromagnetism, and I became absolutely fascinated.</td></tr>
+              <tr data-arrive><td>3</td><th scope="row">Say who you are, honestly</th><td>Include what you haven’t studied yet.<Cite n={1} /> Mention a summer program or dual enrollment if you have one. If you have a school or university email that is really yours, using it may boost your chances. Never use an address that isn’t yours.</td></tr>
+              <tr data-arrive><td>4</td><th scope="row">Make one small ask</th><td>A short call, or whether the lab ever takes high schoolers.<Cite n={1} /></td></tr>
+              <tr data-arrive><td>5</td><th scope="row">Say when you’re free</th><td>Keep the whole email to about four short paragraphs.</td></tr>
+              <tr data-arrive><td>6</td><th scope="row">If nobody replies</th><td>Send one polite follow-up after a week or two, then try someone else. Community colleges and national labs are worth trying too.<Cite n={2} /></td></tr>
             </tbody>
           </table>
-          <p className={styles.next}><Link href="/researchers">Find a researcher near you on Scholarly</Link>, and see their recent papers to read before you write.</p>
+          <p className={styles.next} data-arrive><CountedLink guide={SLUG} target="steps" href="/researchers">Find a researcher near you on Scholarly</CountedLink>, and see their recent papers to read before you write.</p>
         </Row>
       </section>
 
@@ -94,7 +96,7 @@ export default function EmailGuide() {
           <p>Ultimately, I’m grateful I sent these emails because I got to immerse myself in academia in a way my school had never offered. It can be truly astonishing to see the difference between what we learn in school and what others are actually doing in real life, but it’s totally worth it.</p>
           <div className={styles.cta}>
             <p>Ready to write yours? Find a researcher near you, then write the email in your own words, with a guide beside you.</p>
-            <Link href="/researchers" className={styles.go}>Find a researcher near you</Link>
+            <CountedLink guide={SLUG} target="end" href="/researchers" className={styles.go}>Find a researcher near you</CountedLink>
           </div>
         </Row>
       </section>

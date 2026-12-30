@@ -13,14 +13,14 @@ export const Cite = ({ n }: { n: number }) => <sup className={styles.cite}><a hr
 
 // A section heading with its number, e.g. "§ 2  What to do"
 export const SectionTitle = ({ id, n, children }: { id: string; n: number; children: React.ReactNode }) => (
-  <h2 id={id} className={styles.h2}><span className={styles.sec} aria-hidden="true">§&nbsp;{n}</span> {children}</h2>
+  <h2 id={id} className={styles.h2} data-arrive><span className={styles.sec} aria-hidden="true">§&nbsp;{n}</span> {children}</h2>
 );
 
 // A passage with a remark beside it: in the right margin on wide screens, indented under it on phones
-export const Row = ({ note, label, children }: { note?: React.ReactNode; label?: string; children: React.ReactNode }) => (
+export const Row = ({ note, label, arrive = true, children }: { note?: React.ReactNode; label?: string; arrive?: boolean; children: React.ReactNode }) => (
   <div className={styles.row}>
-    <div className={styles.main}>{children}</div>
-    {note && <aside className={styles.note}><b>{label}</b> {note}</aside>}
+    <div className={styles.main} data-arrive={arrive ? '' : undefined}>{children}</div>
+    {note && <aside className={styles.note} data-arrive={arrive ? '' : undefined}><b>{label}</b> {note}</aside>}
   </div>
 );
 
@@ -54,7 +54,7 @@ export default function GuideShell({ guide, references, children }: { guide: Gui
           <p className={styles.author}><Link href={GUIDE_AUTHOR.url}>{GUIDE_AUTHOR.name}</Link><span>Founder, {SITE_NAME}</span></p>
           <div className={styles.abstract}>
             <h2>Abstract</h2>
-            <p>{guide.answer}</p>
+            <p>{guide.abstract}</p>
           </div>
         </header>
 
