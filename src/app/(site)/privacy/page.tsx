@@ -65,6 +65,7 @@ const SECTIONS: Section[] = [
           : <p>“Use my location” sends your browser’s exact coordinates to our server, which turns them into an area about 3 miles wide. A ZIP code or city you type also goes to our server, which matches it against its own list of places. With your account we keep the area, its place name and when you agreed, not the exact coordinates or ZIP code. Words typed into search boxes, including a ZIP code or city, can appear for a limited time in our host’s request logs. “Change” lets you pick another place or remove the saved one.</p>}
         <h3>Technical information</h3>
         <p>Like any website, our servers receive your IP address, browser type and the pages and searches you request.</p>
+        {BUILT.guideClicks && <p>On our free guides, we count how many times each “Find a researcher” button is clicked, per guide and per day. The count itself holds no account, IP address or device, so it doesn’t show who clicked.</p>}
       </>
     ),
   },
