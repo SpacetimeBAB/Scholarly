@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
 import { areaOfPaper } from '../../lib/papers/recommend';
+import { localReset } from '../../lib/resetTime';
 import { addRead, DRAFT_MAX, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { morph, reducedMotion } from '../../ui/morph';
@@ -146,7 +147,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
     (async () => {
       const response = await fetch(`/api/papers/${id}`, { signal: controller.signal });
       const data = await response.json().catch(() => ({})) as { paper?: Paper; readable?: boolean; error?: string };
-      if (!response.ok || !data.paper) throw new Error(data.error ?? 'Paper details are temporarily unavailable.');
+      if (!response.ok || !data.paper) throw new Error(localReset(data.error ?? 'Paper details are temporarily unavailable.'));
       setState({ paper: data.paper, readable: data.readable === true, error: null });
     })().catch((e: unknown) => {
       if (controller.signal.aborted) return;

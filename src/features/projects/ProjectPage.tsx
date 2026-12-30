@@ -67,11 +67,11 @@ export default function ProjectPage({ id }: { id: string }) {
 
             <div className={styles.profileGrid}>
               <div className={styles.column}>
-                {/* The people on the project: each opens a profile, or the profiles they might be */}
+                {/* The people on the project: clicking one looks up their profile, or the profiles they might be */}
                 <section>
                   <h2 className={styles.sub}>People working on it</h2>
                   <ul className={styles.paperList}>
-                    {project.people.map((person) => <PersonRow key={person.name} person={person} />)}
+                    {project.people.map((person, i) => <PersonRow key={person.name} project={project.id} index={i} person={person} />)}
                   </ul>
                 </section>
                 <section className={styles.locationCard}>

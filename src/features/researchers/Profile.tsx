@@ -4,6 +4,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
+import { localReset } from '../../lib/resetTime';
 import DraftEmail from './DraftEmail';
 import MatchEvidence from './MatchEvidence';
 import { initials, miles, profileContent, touchesArea, verifiedRecently, type Publication } from './helpers';
@@ -38,7 +39,7 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
     fetch(`/api/researchers/${researcher.id}`, { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json().catch(() => null) as (Detail & { error?: string }) | null;
-        if (!response.ok || !data) throw new Error(data?.error ?? 'Could not load this profile.');
+        if (!response.ok || !data) throw new Error(localReset(data?.error ?? 'Could not load this profile.'));
         setLoaded({ id: researcher.id, detail: data, error: null });
       })
       .catch((e: unknown) => {

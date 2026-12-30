@@ -130,3 +130,9 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Old and deleted `/@names` are kept only as scrambled codes.
 - Deleting more than 10 minutes after signing in asks the student to sign in again first.
 - No account needed to search, read, use the map, researcher pages or the writing guide. Emailing, sharing a profile and AI need a checked account (his pick, Dec 28), enforced by the server. A student's own AI key goes straight from the browser to Anthropic, so for that path the rule is only in the page.
+
+## OpenAlex budget (his, Dec 29)
+- No site-wide cap on question-box searches: they run until OpenAlex's budget for the day (free, then prepaid) is spent. Personal limits stay. The question box and the Papers search bar each allow 30 a day per account (signed out, 30 per network; the 130 for all signed-out visitors is shared by both).
+- Reset times are shown in the student's own time.
+- A grant's people are matched to profiles only when a name is clicked.
+

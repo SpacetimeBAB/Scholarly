@@ -33,8 +33,12 @@ export class OpenAlexError extends Error {
   }
 }
 
+// What the student is told when the day's OpenAlex budget (free and prepaid) is gone
+export const OUT_OF_BUDGET_MESSAGE = 'Today’s research searches are used up. They reset at midnight UTC.';
+
 // What the student is told when a research search fails, so an outage, a busy service and a broken search read differently
-export function openAlexFailureResponse(kind: OpenAlexFailureKind | null): { error: string; status: number } {
+export function openAlexFailureResponse(kind: OpenAlexFailureKind | null, outOfBudget = false): { error: string; status: number } {
+  if (outOfBudget) return { error: OUT_OF_BUDGET_MESSAGE, status: 503 };
   if (kind === 'rate_limited') return { error: 'Research data is busy right now. Wait a minute, then try again.', status: 503 };
   if (kind === 'timeout') return { error: 'The research search took too long. Try again, or try a shorter distance.', status: 504 };
   if (kind === 'bad_response') return { error: 'This search could not run. Try a different research area.', status: 502 };
@@ -80,7 +84,9 @@ function rateLimitDetails(response: Response): [number | null, boolean] {
   if (response.status !== 429) return [null, false];
   const retryAfter = Number(response.headers.get('retry-after')) || null;
   const remaining = response.headers.get('x-ratelimit-remaining-usd');
-  return [retryAfter, (remaining !== null && Number(remaining) < 0.001) || (retryAfter !== null && retryAfter > 600)];
+  // Prepaid credit keeps calls going after the free allowance, so both have to be gone
+  const prepaid = Number(response.headers.get('x-ratelimit-prepaid-remaining-usd') ?? 0);
+  return [retryAfter, (remaining !== null && Number(remaining) < 0.001 && prepaid < 0.001) || (retryAfter !== null && retryAfter > 600)];
 }
 
 async function waitForRateLimitRetry() {

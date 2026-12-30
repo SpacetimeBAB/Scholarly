@@ -4,6 +4,7 @@
 // Only a coarse geohash is ever kept; a temporary spot and radius changes are never saved.
 import { useEffect, useRef, useState } from 'react';
 import { coarseSource } from '../../lib/recommendations/geohash';
+import { localReset } from '../../lib/resetTime';
 import { updatePreferences, type Interest, type StoredLocation } from '../../storage/preferences';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { recordProgress } from '../../storage/progress';
@@ -37,7 +38,7 @@ export function useRanked(interest: Interest | null, location: StoredLocation | 
       });
       // A timeout or crash answers with a web page, not JSON.
       const data = await response.json().catch(() => null) as { recommendations?: ResearcherSummary[]; location?: StoredLocation; error?: string; partial?: boolean; unverified?: boolean } | null;
-      if (!response.ok || !data) throw new Error(data?.error ?? 'Could not load researchers.');
+      if (!response.ok || !data) throw new Error(localReset(data?.error ?? 'Could not load researchers.'));
       const results = data.recommendations ?? [];
       const resolved = source && data.location ? { geohash: data.location.geohash, label: data.location.label } : null;
       const doneKey = `${interest.id}@${resolved?.geohash ?? origin}@${radiusKm}`;

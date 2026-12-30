@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
-import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
+import { fetchOpenAlex, OpenAlexError, OUT_OF_BUDGET_MESSAGE } from '../../../../lib/openalex/client';
 import { mapWork, normalizeWorkId, type Work } from '../../../../lib/papers/mapper';
 import { isAllowedOrigin, requireApiAccess } from '../../../../lib/api/guard';
 
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ results, missing: ids.filter((id) => !found.has(id)) });
   } catch (error) {
     if (error instanceof OpenAlexError) {
-      return NextResponse.json({ error: 'Saved paper details are temporarily unavailable.' }, { status: error.kind === 'rate_limited' ? 503 : 502 });
+      return NextResponse.json({ error: error.outOfBudget ? OUT_OF_BUDGET_MESSAGE : 'Saved paper details are temporarily unavailable.' }, { status: error.kind === 'rate_limited' ? 503 : 502 });
     }
     return NextResponse.json({ error: 'Saved paper details are temporarily unavailable.' }, { status: 502 });
   }

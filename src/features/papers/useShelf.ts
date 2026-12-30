@@ -3,6 +3,7 @@
 // Shelf hooks: the foundational papers for an area, and the recommendations built from what the student has done.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { signalsFor, type Recommended } from '../../lib/papers/recommend';
+import { localReset } from '../../lib/resetTime';
 import type { Interest, Preferences } from '../../storage/preferences';
 import { emptyProfile, getProfile, subscribeProfile } from '../../storage/profile';
 
@@ -23,7 +24,7 @@ function useFetched(request: string | null) {
     (async () => {
       const response = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: controller.signal } : { signal: controller.signal });
       const data = await response.json().catch(() => ({})) as { results?: Recommended[]; error?: string };
-      if (!response.ok || !data.results) throw new Error(data.error ?? 'Could not load papers.');
+      if (!response.ok || !data.results) throw new Error(localReset(data.error ?? 'Could not load papers.'));
       setState({ key, papers: data.results, error: null });
     })().catch((e: unknown) => {
       if (controller.signal.aborted) return;

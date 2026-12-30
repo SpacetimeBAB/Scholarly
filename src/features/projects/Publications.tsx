@@ -3,6 +3,7 @@
 // Publications: the papers this grant has produced. Ones we know open in the Papers reader; the rest link to the publisher.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { localReset } from '../../lib/resetTime';
 import type { ProjectPublication, ProjectSource } from '../../lib/projects/types';
 import styles from '../researchers/Researchers.module.css';
 import own from './Project.module.css';
@@ -20,7 +21,7 @@ export default function Publications({ id, source }: { id: string; source: Proje
     fetch(`/api/projects/${encodeURIComponent(id)}/publications`, { signal: controller.signal })
       .then(async (response) => {
         const data = await response.json().catch(() => null) as { publications?: ProjectPublication[]; error?: string } | null;
-        if (!response.ok || !data?.publications) throw new Error(data?.error ?? 'Publications could not be loaded.');
+        if (!response.ok || !data?.publications) throw new Error(localReset(data?.error ?? 'Publications could not be loaded.'));
         setLoaded({ papers: data.publications, error: null });
       })
       .catch((e: unknown) => { if (!controller.signal.aborted) setLoaded({ papers: [], error: e instanceof Error ? e.message : 'Publications could not be loaded.' }); });

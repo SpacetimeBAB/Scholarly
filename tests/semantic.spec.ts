@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 import { checkRateLimit, refundRateLimit } from '../src/lib/rate-limit';
 import { ANONYMOUS_DAILY_SEARCHES, limitMessage, returnSearch, networkOf, scramble, takeSearch, DAILY_SEARCHES } from '../src/lib/papers/searchUsage';
 import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, questionWords, searchFailure } from '../src/lib/papers/semantic';
+import { alreadySearched, rememberSearch } from '../src/lib/papers/searchedPages';
+import { localReset } from '../src/lib/resetTime';
+import { slimWorks } from '../src/lib/papers/searchPage';
+import { mapWork } from '../src/lib/papers/mapper';
 
 test('questions are tidied and length checked', () => {
   expect(cleanQuestion('  why   is the sky\nblue? ')).toBe('why is the sky blue?');
@@ -62,7 +66,7 @@ test('search counts are kept under scrambled codes that change daily', () => {
   expect(scramble('u', '203.0.113.7', 'secret', day)).not.toBe(a);
 });
 
-test('without a database, limits fall back to memory: per account, per network and for everyone', async () => {
+test('without a database, limits fall back to memory: per account and per network, with no cap for the whole site', async () => {
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   const warn = console.warn; console.warn = () => {};
   try {
@@ -89,6 +93,36 @@ test('without a database, limits fall back to memory: per account, per network a
     expect(signedOut).toBeLessThanOrEqual(ANONYMOUS_DAILY_SEARCHES);
     expect((await takeSearch('class-0-again', '203.0.113.99')).result).toBe('ok'); // signed-in students still get through
   } finally { console.warn = warn; }
-  expect(limitMessage('everyone')).toContain('everyone together');
   expect(limitMessage('user')).toContain('midnight UTC');
 });
+
+test('the Papers search bar has its own daily count, per account and per network', async () => {
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const warn = console.warn; console.warn = () => {};
+  try {
+    for (let i = 0; i < DAILY_SEARCHES.account; i++) expect((await takeSearch('two-boxes', '192.0.2.1', 'papers')).result).toBe('ok');
+    expect((await takeSearch('two-boxes', '192.0.2.1', 'papers')).result).toBe('user');
+    expect((await takeSearch('two-boxes', '192.0.2.1')).result).toBe('ok'); // the question box still has its own
+  } finally { console.warn = warn; }
+});
+
+test('a page of results already fetched is not counted again for a day', () => {
+  rememberSearch('gene editing', 1, 0);
+  expect(alreadySearched('gene editing', 1, 1000)).toBe(true);
+  expect(alreadySearched('gene editing', 2, 1000)).toBe(false);
+  expect(alreadySearched('gene editing', 1, 86_400_001)).toBe(false);
+});
+
+test('a kept search page stays small however many authors a paper has', () => {
+  const authorships = Array.from({ length: 100 }, (_, i) => ({ author: { display_name: `Author ${i}` } }));
+  const [work] = slimWorks([{ id: 'W1', authorships }]);
+  expect(work.authorships).toHaveLength(3);
+  expect(mapWork(work).authors).toBe('Author 0, Author 1, Author 2');
+});
+
+test('the reset time is given on the student’s own clock', () => {
+  const now = new Date('2026-12-30T04:00:00Z');
+  expect(localReset('They reset at midnight UTC.', now, 'America/New_York')).toBe('They reset at 7:00 PM.');
+  expect(localReset('It resets at midnight UTC.', now, 'Asia/Kolkata')).toBe('It resets at 5:30 AM.');
+});
+
