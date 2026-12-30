@@ -5,9 +5,6 @@ import { mapWork, type Paper, type Work } from './mapper';
 import { MAX_QUESTION, MIN_QUESTION } from './question';
 
 export const RESULTS_PER_QUESTION = 10;
-/** New (not cached) questions one person may ask per day. */
-export const DAILY_SEARCHES = { account: 30, anonymous: 15 };
-
 // Preprints are left out: unreviewed uploads rank high on popular questions. Retracted and abstract-less work is left out too.
 const FILTER = 'type:article|review|book-chapter,language:en,has_abstract:true,is_retracted:false';
 const SELECT = 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index';
