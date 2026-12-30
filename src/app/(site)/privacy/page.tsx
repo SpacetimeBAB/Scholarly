@@ -2,6 +2,7 @@
 import { BUILT } from '../../../features/legal/facts';
 import { publicPageMeta } from '../../../lib/seo/site';
 import { aiEnabled } from '../../../lib/ai/claude';
+import { PUBLIC_PROFILE } from '../../../lib/seo/public-profile';
 import LegalPage, { Email, Operator, type Section } from '../../../features/legal/LegalPage';
 
 export const metadata = publicPageMeta({ title: 'Privacy Policy', description: 'What information Scholarly collects from students and researchers, how it is used, and how to delete it.', path: '/privacy' });
@@ -95,7 +96,7 @@ const SECTIONS: Section[] = [
     title: 'Sharing your profile paper',
     body: (
       <>
-        <p>Other users can’t see your profile paper until you create a share link. Then <strong>anyone with the link can read it</strong>, including your name, schools and pictures. We ask search engines not to list these pages, but we can’t control what people do with what they’ve read.</p>
+        <p>Other users can’t see your profile paper until you create a share link. Then <strong>anyone with the link can read it</strong>, including your name, schools and pictures. We ask search engines not to list these pages{PUBLIC_PROFILE.indexed ? ', with one exception: the founder of Scholarly chose to make his own profile paper public, and search engines may list it' : ''}, but we can’t control what people do with what they’ve read.</p>
         <p>You can also pick a personal link like <code>/@YourName</code>. These can be guessed, so don’t use your birthday or anything private. Turning sharing off deletes the shared copy from our server. {BUILT.hashedHandles
           ? 'A name you stop using, including when you delete your account, is kept only as a scrambled code made from it, so it isn’t given to someone else.'
           : 'A name you’ve used, which may include your real name, stays on our list of used names, even if you change it or delete your account, so it isn’t given to someone else.'}</p>
