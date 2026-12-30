@@ -115,7 +115,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 
 ## Assets and scope
 - Logo (Dec 23): the Map Arc mark alone, with no wordmark. White on blue for the favicon and app icons, black and white in exported profiles.
-- About uses `public/images/Jeremias-Branger.png`; story text is a placeholder until he writes it.
+- About (Dec 30) tells his own story; its pictures are in `public/images/about/`.
 - Out of scope: professor accounts ("scientist LinkedIn").
 
 ## Age check and account deletion (his picks and approved plan, Dec 27)
