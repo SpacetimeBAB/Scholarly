@@ -45,16 +45,31 @@ test('search engines get the author and dates, and the guide is in the sitemap',
 for (const size of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
   test(`no sideways scroll at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
-    for (const path of ['/guides', PATH]) {
+    for (const path of ['/guides', PATH, '/guides/how-to-read-a-research-paper']) {
       await page.goto(path);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
   });
 }
 
+test('the paper-reading guide reads without an account, cites its source and leads to Papers', async ({ page }) => {
+  await page.goto('/guides/how-to-read-a-research-paper');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('How to read a research paper');
+  await expect(page.locator('main')).toContainText('just make sure you have the ideas');
+  for (const h of ['What I got wrong', 'What I do now', 'When it clicked', 'Using AI', 'How much is enough', 'References']) await expect(page.getByRole('heading', { name: h })).toBeAttached();
+  await expect(page.getByRole('link', { name: 'Find a first paper' }).first()).toHaveAttribute('href', '/papers');
+  const source = page.getByRole('link', { name: /pmc.ncbi.nlm.nih.gov/ });
+  await expect(source).toHaveAttribute('target', '_blank');
+  await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+  // No drafting leftovers on the public page
+  await expect(page.locator('main')).not.toContainText('GAP');
+  expect(await (await page.request.get('/sitemap.xml')).text()).toContain('/guides/how-to-read-a-research-paper');
+});
+
 test('the guides list and the footer link', async ({ page }) => {
   await page.goto('/guides');
   await expect(page.getByRole('link', { name: /How to email a professor/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /How to read a research paper/ })).toBeVisible();
   await page.goto('/about');
   await expect(page.getByRole('link', { name: 'Guides', exact: true })).toHaveAttribute('href', '/guides');
 });
