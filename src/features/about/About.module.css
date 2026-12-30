@@ -29,10 +29,12 @@
 .photo { animation-delay: 120ms; }
 .w { display: inline-block; animation-delay: calc(560ms + var(--i) * 40ms); }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-.cue { position: absolute; bottom: 20px; left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); animation: cue 600ms var(--ease-out) 2000ms both; }
-.cue i { width: 1px; height: 26px; background: linear-gradient(var(--ink-soft), transparent); transform-origin: top; animation: drip 1800ms var(--ease-out) infinite; }
-@keyframes cue { from { opacity: 0; } }
-@keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+/* The quiet scroll cue from Home's story: a nudging arrow that goes once the visitor scrolls */
+.cue { position: absolute; bottom: 20px; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; margin: 0; font-size: 13px; color: var(--ink-soft); transition: opacity 250ms var(--ease-out); }
+.cue span { font-size: 18px; animation: nudge 1.6s var(--ease-in-out) infinite; }
+.cue[data-gone] { opacity: 0; }
+.cue[data-gone] span { animation: none; }
+@keyframes nudge { 50% { transform: translateY(4px); } }
 @media (max-height: 500px) { .cue { display: none; } }
 
 /* ---- Held back below the fold, let in once (AboutMotion.tsx) ---- */
@@ -41,19 +43,24 @@
 .root [data-lit] { transition: opacity 350ms var(--ease-out); }
 .root [data-lit][data-waiting] { opacity: 0.16; }
 
-/* ---- 2. The cold emails: words and the number side by side, the screenshot below at a size you can read ---- */
-.pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-12); align-items: start; }
-.stat { display: grid; gap: var(--space-2); align-content: start; padding-top: 0.2em; }
-.num { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: clamp(64px, 8vw, 112px); line-height: 1; color: var(--cobalt); font-variant-numeric: tabular-nums; }
-.numCap { margin: 0; max-width: 20ch; font-size: 15px; line-height: 1.5; color: var(--ink-soft); }
-/* The screenshot is as wide as the text above it, so it reads at close to full size. Under 1160px it scrolls sideways rather than shrinking past reading. */
-.shot { margin-top: clamp(40px, 6svh, 64px); }
-.shotFrame { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); -webkit-overflow-scrolling: touch; }
-.shotFrame img { display: block; width: 100%; min-width: 1100px; height: auto; }
-.shotFrame:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.shotCap { display: flex; justify-content: space-between; gap: var(--space-3); margin: var(--space-3) 4px 0; font-size: 13px; color: var(--ink-soft); }
-.swipe { display: none; }
-@media (max-width: 1160px) { .swipe { display: inline; } }
+/* ---- 2. The cold emails: words on the left, the screenshot on the right, whole and small; a click opens it big ---- */
+.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.emails { position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--hairline); border-radius: var(--radius-panel); background: var(--panel); overflow: hidden; cursor: zoom-in; transition: transform 160ms var(--ease-out); }
+.emails img { display: block; width: 100%; height: auto; }
+.emails:active { transform: scale(0.99); }
+.emails:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.enlarge { position: absolute; right: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); color: var(--ink-soft); font: 500 13px var(--font-ui); transition: color 160ms var(--ease-out); }
+.emails:hover .enlarge { color: var(--cobalt); }
+.shotCap { margin: var(--space-3) 4px 0; font-size: 13px; color: var(--ink-soft); }
+/* The big view: the picture at full width; on a phone it can be dragged sideways, because the reader asked for a closer look */
+.viewer { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+.viewerHead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 12px 12px 12px 24px; border-bottom: 1px solid var(--hairline); }
+.viewerHead h2 { margin: 0; font-family: var(--font-serif); font-weight: 500; font-size: 20px; color: var(--cobalt); }
+.viewerClose { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-soft); font: 500 14px var(--font-ui); cursor: pointer; transition: background 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.viewerClose:hover { background: var(--highlight-soft); }
+.viewerClose:active { transform: scale(0.97); }
+.viewerBody { overflow: auto; overscroll-behavior: contain; }
+.viewerBody img { display: block; width: 100%; min-width: 1100px; height: auto; }
 
 /* ---- 3. The numbers game: the same email, again and again, landing on the pile ---- */
 .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-12); align-items: center; }
@@ -124,13 +131,12 @@
 
 /* ---- Narrow: one column, same order, same spacing ---- */
 @media (max-width: 900px) {
-  .pair, .split { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .split, .even { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
   .split.flip > :first-child { order: 0; }
-  .stat { grid-auto-flow: column; justify-content: start; align-items: baseline; gap: var(--space-4); }
   .brand { justify-content: flex-start; }
   .story { max-width: 34em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .role, .photo, .w, .cue, .cue i { animation: none; }
+  .role, .photo, .w, .cue span { animation: none; }
 }

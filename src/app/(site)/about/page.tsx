@@ -3,7 +3,9 @@ import Image from 'next/image';
 import { publicPageMeta } from '../../../lib/seo/site';
 import AboutMotion from '../../../features/about/AboutMotion';
 import { COFFEE_URL } from '../../../features/about/config';
+import EmailsFigure from '../../../features/about/EmailsFigure';
 import ProfilePreview from '../../../features/about/ProfilePreview';
+import ScrollCue from '../../../features/about/ScrollCue';
 import styles from '../../../features/about/About.module.css';
 import LegalLinks from '../../../features/legal/LegalLinks';
 import { CONTACT } from '../../../features/legal/facts';
@@ -31,35 +33,24 @@ export default function AboutPage() {
             {HEY.map(([word, accent], i) => <span key={i}><span className={styles.w} style={{ '--i': i } as React.CSSProperties}>{accent ? <b>{word}</b> : word}</span>{' '}</span>)}
           </h1>
         </div>
-        <p className={styles.cue} aria-hidden="true">Scroll<i /></p>
+        <ScrollCue />
       </section>
 
       {/* The cold emails */}
       <section className={styles.sec} aria-labelledby="about-emails">
         <h2 id="about-emails" className="sr-only">Cold-emailing professors</h2>
         <div className={styles.wrap}>
-          <div className={styles.pair}>
+          <div className={`${styles.split} ${styles.even}`}>
             <p className={styles.story}>
               <S>Right before the summer of my sophomore year I found out about cold-emailing.</S>
               <S>Getting to work with professors on real research sounded like a dream.</S>
               <S>So I locked in and in the span of a month reached out to over 15 local professors.</S>
               <S>This process meant going through local university faculty pages and looking through the professors whose work interested me and searching Google Scholar for their papers that weren’t behind publisher paywalls &amp; only then writing cold emails, one professor at a time.</S>
             </p>
-            <div className={styles.stat} data-reveal>
-              <p className={styles.num} aria-hidden="true" data-count="15">15+</p>
-              <span className="sr-only">Over 15</span>
-              <p className={styles.numCap}>local professors emailed in one month</p>
-            </div>
+            <EmailsFigure />
           </div>
+          <p className={styles.beat} data-lit>There had to be a better way.</p>
         </div>
-        <figure className={`${styles.wrap} ${styles.shot}`} data-reveal>
-          {/* Tab-focusable so the sideways scroll on a phone works from the keyboard too */}
-          <div className={styles.shotFrame} tabIndex={0} role="group" aria-label="Sent emails, scrolls sideways on small screens">
-            <Image src="/images/about/sent-emails.jpg" alt="A list of my sent emails to professors, with their names blurred out. The subjects read “High School Student Inquiry: Volunteer Research Assistant Opportunities”." width={1595} height={841} sizes="(max-width: 1160px) 1100px, 1224px" unoptimized />
-          </div>
-          <figcaption className={styles.shotCap}><span>Real sent emails</span><span className={styles.swipe} aria-hidden="true">Swipe to read →</span></figcaption>
-        </figure>
-        <p className={styles.beat} data-lit>There had to be a better way.</p>
       </section>
 
       {/* The numbers game */}

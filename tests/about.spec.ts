@@ -29,6 +29,20 @@ test('the story, the pictures and the links are there', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'help@bescholarly.org' })).toHaveAttribute('href', 'mailto:help@bescholarly.org');
 });
 
+test('the emails picture is whole on the page and opens big on a click', async ({ page }) => {
+  await page.goto('/about');
+  const picture = page.getByRole('button', { name: /Real sent emails/ });
+  await picture.scrollIntoViewIfNeeded();
+  const box = (await picture.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width); // nothing to scroll sideways to see it
+  await picture.click();
+  const dialog = page.getByRole('dialog', { name: 'Real sent emails' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
 test('the founder photo carries no hidden metadata', async ({ request }) => {
   for (const file of ['founder', 'sent-emails']) {
     const bytes = await (await request.get(`/images/about/${file}.jpg`)).body();
