@@ -1,4 +1,4 @@
-// Counts a click on a guide's "Find a researcher" button. Anonymous: only guide, button and day are kept (migration 202612300001).
+// Counts a click on a guide's button into Scholarly. Anonymous: only guide, button and day are kept (migration 202612300001).
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 import { GUIDE_CLICK_TARGETS, GUIDES } from '../../../../features/guides/guides';

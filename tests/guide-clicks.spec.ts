@@ -32,7 +32,17 @@ test('a middle click, which opens a new tab, is counted too', async ({ page }) =
   await expect.poll(() => sent).toBe(1);
 });
 
+test('the paper-reading guide counts its button and still opens Papers', async ({ page }) => {
+  let body = '';
+  await page.route('**/api/guides/click', (route) => { body = route.request().postDataBuffer()?.toString() ?? ''; return route.fulfill({ status: 204 }); });
+  await page.goto('/guides/how-to-read-a-research-paper');
+  await page.getByRole('link', { name: 'Find a first paper', exact: true }).click();
+  await expect(page).toHaveURL(/\/papers/);
+  await expect.poll(() => body).not.toBe('');
+  expect(JSON.parse(body)).toEqual({ guide: 'how-to-read-a-research-paper', target: 'end' });
+});
+
 test('the Privacy Policy says what is counted', async ({ page }) => {
   await page.goto('/privacy');
-  await expect(page.getByText('we count how many times each “Find a researcher” button is clicked')).toBeAttached();
+  await expect(page.getByText('we count how many times each button that leads into Scholarly is clicked')).toBeAttached();
 });
