@@ -24,10 +24,10 @@ export default function EmailsDialog({ open, start = null, onClose }: { open: bo
   const [now] = useState(() => new Date());
   // Follow-ups that are due go to the top
   const list = listEmails(emails).sort(([, a], [, b]) => Number(followUpDue(b, now)) - Number(followUpDue(a, now)));
-  const [following, setFollowing] = useState<string | null>(start); // whose follow-up is open
+  const [following, setFollowing] = useState<string | null | undefined>(undefined); // whose follow-up is open; undefined until they choose
   const [removed, setRemoved] = useState<{ id: string; email: SentEmail } | null>(null); // for Undo
   const [problem, setProblem] = useState('');
-  const followed = list.find(([id]) => id === following);
+  const followed = list.find(([id]) => id === (following === undefined ? start : following));
 
   // Every change here is saved straight away
   const save = (change: Parameters<typeof updatePreferences>[0]) => {

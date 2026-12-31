@@ -748,3 +748,8 @@ test('the reminder email’s button opens that follow-up', async ({ page }) => {
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
+
+test('the reminder email’s button asks a signed-out student to log in', async ({ page }) => {
+  await page.goto('/dashboard?followup=A1');
+  await expect(page).toHaveURL(/\/login\?mode=login$/);
+});

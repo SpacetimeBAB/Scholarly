@@ -12,25 +12,27 @@ const emails = { A1: entry('Dr. Ada Ray', '2026-12-12T12:00:00Z'), A2: entry('Dr
 const member = { email: 'student@example.com', email_confirmed_at: '2026-01-01', user_metadata: { age_ok: true, terms_ok: '2026-12-28T00:00:00.000Z' }, app_metadata: {} };
 
 // A stand-in for the three tables; `noted` is the list of reminders already sent
-function fakeAdmin(user: object = member, noted = new Set<string>()) {
+function fakeAdmin(user: object = member, students = ['u1'], noted = new Set<string>()) {
   return {
-    auth: { admin: { getUserById: async () => ({ data: { user } }) } },
+    auth: { admin: { getUserById: async () => ({ data: { user }, error: null }) } },
     from: (table: string) => {
       if (table === 'email_reminders') {
-        const query = { select: () => query, order: () => query, range: async (from: number) => ({ data: from ? [] : [{ user_id: 'u1', stop_token: 'tok' }], error: null }) };
+        const query = { select: () => query, order: () => query, range: async (from: number) => ({ data: from ? [] : students.map((id) => ({ user_id: id, stop_token: 'tok' })), error: null }) };
         return query;
       }
       if (table === 'student_saves') {
-        const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: { content: { emails } }, error: null }) };
+        const query = { select: () => query, eq: () => query, in: async () => ({ data: students.map((id) => ({ user_id: id, emails })), error: null }) };
         return query;
       }
       return {
-        upsert: (rows: { researcher_id: string }[]) => ({ select: async () => {
-          const fresh = rows.filter((r) => !noted.has(r.researcher_id));
-          fresh.forEach((r) => noted.add(r.researcher_id));
+        select: () => ({ in: async () => ({ data: [...noted].map((key) => ({ user_id: key.split(' ')[0], researcher_id: key.split(' ')[1] })), error: null }) }),
+        upsert: (rows: { user_id: string; researcher_id: string }[]) => ({ select: async () => {
+          if (rows[0].user_id === 'broken') return { data: null, error: { message: 'no' } };
+          const fresh = rows.filter((r) => !noted.has(`${r.user_id} ${r.researcher_id}`));
+          fresh.forEach((r) => noted.add(`${r.user_id} ${r.researcher_id}`));
           return { data: fresh, error: null };
         } }),
-        delete: () => ({ eq: () => ({ in: async (_: string, ids: string[]) => { ids.forEach((id) => noted.delete(id)); return { error: null }; } }) }),
+        delete: () => ({ eq: (_: string, user: string) => ({ in: async (__: string, ids: string[]) => { ids.forEach((id) => noted.delete(`${user} ${id}`)); return { error: null }; } }) }),
       };
     },
   } as unknown as SupabaseClient;
@@ -46,7 +48,7 @@ const run = (admin: SupabaseClient, post: typeof fetch) => sendReminders(admin, 
 test('one email names only the follow-ups that are due, with a way to stop, and is not sent again', async () => {
   const admin = fakeAdmin();
   const { sent, post } = outbox();
-  expect(await run(admin, post)).toEqual({ sent: 1, failed: 0 });
+  expect(await run(admin, post)).toEqual({ sent: 1, failed: 0, late: false });
   expect(sent[0].to).toEqual(['student@example.com']);
   expect(sent[0].subject).toBe('Time to follow up with Dr. Ada Ray?');
   expect(sent[0].text).toContain('Dr. Ada Ray (MIT) on Dec 12');
@@ -56,7 +58,7 @@ test('one email names only the follow-ups that are due, with a way to stop, and 
   expect(sent[0].text).toContain('https://bescholarly.org/reminders/stop?token=tok');
   expect(sent[0].text).toContain('https://bescholarly.org/dashboard?followup=A1');
   expect(sent[0].headers['List-Unsubscribe']).toContain('/api/reminders/stop?token=tok');
-  expect(await run(admin, post)).toEqual({ sent: 0, failed: 0 });
+  expect(await run(admin, post)).toEqual({ sent: 0, failed: 0, late: false });
   expect(sent).toHaveLength(1);
 });
 
@@ -67,8 +69,20 @@ test('a name cannot put markup into the email', () => {
 
 test('a send that fails is tried again the next day', async () => {
   const admin = fakeAdmin();
-  expect(await run(admin, outbox(500).post)).toEqual({ sent: 0, failed: 1 });
-  expect(await run(admin, outbox().post)).toEqual({ sent: 1, failed: 0 });
+  expect(await run(admin, outbox(500).post)).toEqual({ sent: 0, failed: 1, late: false });
+  expect(await run(admin, outbox().post)).toEqual({ sent: 1, failed: 0, late: false });
+});
+
+test('one student’s problem doesn’t stop the others', async () => {
+  const { sent, post } = outbox();
+  expect(await run(fakeAdmin(member, ['broken', 'u1']), post)).toEqual({ sent: 1, failed: 1, late: false });
+  expect(sent).toHaveLength(1);
+});
+
+test('a run that is out of time stops and says so', async () => {
+  const { sent, post } = outbox();
+  expect(await sendReminders(fakeAdmin(), { key: 'k', now, post, timeLimit: 0 })).toEqual({ sent: 0, failed: 0, late: true });
+  expect(sent).toHaveLength(0);
 });
 
 test('an unconfirmed address or an unfinished sign-up gets nothing', async () => {

@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   try {
     const result = await sendReminders(createClient(url, service, { auth: { persistSession: false } }), { key });
     if (result.failed) await sendErrorAlert('/api/cron/reminders', 'RemindersNotSent');
+    else if (result.late) await sendErrorAlert('/api/cron/reminders', 'RemindersCutShort'); // too many for one run
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     console.error(`Reminders failed: ${error instanceof Error ? error.message : 'unknown'}`);

@@ -8,12 +8,14 @@ import { SITE_URL } from '../seo/site';
 
 export const REMINDER_CAP = 50; // a day: Resend's free 100 are shared with sign-up and error emails
 const FROM = 'Scholarly <reminders@mail.bescholarly.org>';
-const PAGE = 500;
+const PAGE = 100; // students read at a time, their saved lists in one go
+const TIME_LIMIT_MS = 45_000; // stops before Vercel does at 60s; the rest are sent the next day
 const GAP_MS = 600; // Resend refuses sends that come too fast
 
 type Due = [researcherId: string, email: SentEmail];
 // Names come from the student's own saved list: kept to one short line each
 const line = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 120);
+const noted = (researcherId: string) => researcherId.slice(0, 40); // as it is stored among those already sent
 const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // The email itself: the shared Scholarly look, a few plain sentences, one blue button, and a way to stop. It never uses the student's name.
@@ -48,52 +50,75 @@ export function reminderEmail(due: Due[], stopToken: string) {
   };
 }
 
-type Options = { key: string; now?: Date; cap?: number; post?: typeof fetch; pause?: (ms: number) => Promise<unknown> };
+type Options = { key: string; now?: Date; cap?: number; timeLimit?: number; post?: typeof fetch; pause?: (ms: number) => Promise<unknown> };
+type Student = { user_id: string; stop_token: string };
 
-export async function sendReminders(admin: SupabaseClient, { key, now = new Date(), cap = REMINDER_CAP, post = fetch, pause = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options) {
+export async function sendReminders(admin: SupabaseClient, { key, now = new Date(), cap = REMINDER_CAP, timeLimit = TIME_LIMIT_MS, post = fetch, pause = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options) {
+  const started = Date.now();
   let sent = 0;
   let failed = 0;
-  for (let from = 0; sent + failed < cap; from += PAGE) {
-    const { data: students, error } = await admin.from('email_reminders').select('user_id, stop_token').order('created_at').order('user_id').range(from, from + PAGE - 1);
+
+  // One student's email. Throws if it couldn't be worked out, so the others still get theirs.
+  async function remind({ user_id: userId, stop_token: token }: Student, waiting: Due[]) {
+    // Only a confirmed address on an account that passed the age and Terms steps
+    const { data: found, error } = await admin.auth.admin.getUserById(userId);
+    if (error) throw new Error(`Account not read: ${error.message}`);
+    const user = found?.user;
+    if (!user?.email || !user.email_confirmed_at || !signUpDone(user)) return;
+
+    // Claimed before sending, so a run that happens twice can't send twice
+    const claim = await admin.from('email_reminders_sent')
+      .upsert(waiting.map(([id]) => ({ user_id: userId, researcher_id: noted(id) })), { onConflict: 'user_id,researcher_id', ignoreDuplicates: true })
+      .select('researcher_id');
+    if (claim.error) throw new Error(`Reminder not noted: ${claim.error.message}`);
+    const fresh = new Set((claim.data as { researcher_id: string }[]).map((r) => r.researcher_id));
+    const due = waiting.filter(([id]) => fresh.has(noted(id)));
+    if (!due.length) return;
+
+    if (sent + failed > 0) await pause(GAP_MS);
+    const ok = await post('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: FROM, to: [user.email], ...reminderEmail(due, token) }),
+      signal: AbortSignal.timeout(5000),
+    }).then((r) => r.ok, () => false);
+    if (ok) sent += 1;
+    else {
+      // Given back, so it is tried again tomorrow
+      const back = await admin.from('email_reminders_sent').delete().eq('user_id', userId).in('researcher_id', [...fresh]);
+      if (back.error) console.error(`Reminder not given back: ${back.error.message}`);
+      throw new Error('Resend did not take the email');
+    }
+  }
+
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await admin.from('email_reminders').select('user_id, stop_token').order('created_at').order('user_id').range(from, from + PAGE - 1);
     if (error) throw new Error(`Reminder list not read: ${error.message}`);
+    const students = data as Student[];
     if (!students.length) break;
 
-    for (const { user_id: userId, stop_token: token } of students as { user_id: string; stop_token: string }[]) {
-      if (sent + failed >= cap) break;
-      // What is due, from the list saved on their account
-      const save = await admin.from('student_saves').select('content').eq('user_id', userId).eq('kind', 'research').maybeSingle();
-      if (save.error) throw new Error(`Saved list not read: ${save.error.message}`);
-      const waiting = listEmails(emailsOf((save.data?.content as { emails?: unknown } | undefined)?.emails)).filter(([, e]) => followUpDue(e, now));
+    // Their saved lists (only the emails part) and the reminders they already had
+    const ids = students.map((s) => s.user_id);
+    const saves = await admin.from('student_saves').select('user_id, emails:content->emails').eq('kind', 'research').in('user_id', ids);
+    if (saves.error) throw new Error(`Saved lists not read: ${saves.error.message}`);
+    const had = await admin.from('email_reminders_sent').select('user_id, researcher_id').in('user_id', ids);
+    if (had.error) throw new Error(`Sent reminders not read: ${had.error.message}`);
+    const lists = new Map((saves.data as { user_id: string; emails: unknown }[]).map((s) => [s.user_id, s.emails]));
+    const reminded = new Set((had.data as { user_id: string; researcher_id: string }[]).map((r) => `${r.user_id} ${r.researcher_id}`));
+
+    for (const student of students) {
+      // What is due and not yet reminded about, from the list saved on their account
+      const waiting = listEmails(emailsOf(lists.get(student.user_id))).filter(([id, e]) => followUpDue(e, now) && !reminded.has(`${student.user_id} ${noted(id)}`));
       if (!waiting.length) continue;
-
-      // Only a confirmed address on an account that passed the age and Terms steps
-      const { data: found } = await admin.auth.admin.getUserById(userId);
-      const user = found?.user;
-      if (!user?.email || !user.email_confirmed_at || !signUpDone(user)) continue;
-
-      // Claimed before sending, so a run that happens twice can't send twice
-      const claim = await admin.from('email_reminders_sent')
-        .upsert(waiting.map(([id]) => ({ user_id: userId, researcher_id: id.slice(0, 40) })), { onConflict: 'user_id,researcher_id', ignoreDuplicates: true })
-        .select('researcher_id');
-      if (claim.error) throw new Error(`Reminder not noted: ${claim.error.message}`);
-      const fresh = new Set((claim.data as { researcher_id: string }[]).map((r) => r.researcher_id));
-      const due = waiting.filter(([id]) => fresh.has(id.slice(0, 40)));
-      if (!due.length) continue;
-
-      if (sent + failed > 0) await pause(GAP_MS);
-      const ok = await post('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: FROM, to: [user.email], ...reminderEmail(due, token) }),
-        signal: AbortSignal.timeout(5000),
-      }).then((r) => r.ok, () => false);
-      if (ok) sent += 1;
-      else {
+      if (sent + failed >= cap) return { sent, failed, late: false };
+      if (Date.now() - started >= timeLimit) return { sent, failed, late: true };
+      try {
+        await remind(student, waiting);
+      } catch (problem) {
+        console.error(`Reminder not sent: ${problem instanceof Error ? problem.message : 'unknown'}`);
         failed += 1;
-        // Given back, so it is tried again tomorrow
-        await admin.from('email_reminders_sent').delete().eq('user_id', userId).in('researcher_id', [...fresh]);
       }
     }
   }
-  return { sent, failed };
+  return { sent, failed, late: false };
 }
