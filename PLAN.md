@@ -19,6 +19,7 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] Onboarding ends with a location step, sits on a soft mist that clears onto the Dashboard, and has no log in link (Dec 24); reviewed Dec 25 (phone landing snap, reduced motion, late location answer fixed); the mist also waits for Papers and Researchers
 - [x] 13+ check (Dec 27): email sign-up asks birth month and year; Google and older accounts are asked once at `/login/age`; under 13 deletes the account and blocks that browser for 24 hours
 - [x] "Delete account" at the bottom of Profile (needs `SUPABASE_SERVICE_ROLE_KEY`; not yet tried on the live project)
+- [x] "Change password" above it (Dec 31): asks for the current password; Google-only accounts are told there is none here. Not yet tried on the live project
 - [x] "I agree" box with parent permission; deleting asks for a fresh sign-in (Dec 28)
 - [x] Migration `202612280001` (retired @names kept scrambled): approved and applied to the live project Dec 28
 - [x] Profile page is sign-in only; coarse location saves to the account; pictures show progress

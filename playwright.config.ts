@@ -43,7 +43,7 @@ export default defineConfig({
     // Needs the dev server but no test account.
     { name: 'login', testMatch: /(login|ask|papers-suggest|legal|home-story|about|guides|guide-clicks|arxiv-links)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
     // Also faked: first-login onboarding.
-    { name: 'onboarding', testMatch: /(onboarding|account-sync|papers-grid|name-search|age-gate|highlights)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
+    { name: 'onboarding', testMatch: /(onboarding|account-sync|papers-grid|name-search|age-gate|highlights|change-password)\.spec\.ts/, use: { storageState: { cookies: [], origins: [] } } },
     {
       name: 'setup',
       testMatch: /auth\.setup\.ts/,

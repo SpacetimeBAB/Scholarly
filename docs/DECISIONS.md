@@ -124,6 +124,7 @@ Jeremías's product decisions that are not already in `DESIGN.md` (look), `PLAN.
 - Email sign-up asks in the form. Google and existing accounts are asked once, with a "You entered … Is that right?" step.
 - Under 13: delete any account, block retries in that browser for 24 hours, and say "Sorry, you can't have a Scholarly account."
 - "Delete account" sits at the bottom of Profile: type "delete", then it happens at once and removes that account's copy in the browser. A used `/@name` stays reserved.
+- "Change password" sits just above it (his ask, Dec 31) and asks for the current password, so an unlocked computer isn't enough. Google-only accounts are told there is no Scholarly password.
 
 ## After the privacy and terms review (his picks and approved plan, Dec 28)
 - A required, unticked box at email sign-up and on the age question: "I agree to the Terms of Service. If I'm under 18, my parent or guardian says I can use Scholarly." Only the date is saved. The Privacy Policy is a notice, not agreed to.

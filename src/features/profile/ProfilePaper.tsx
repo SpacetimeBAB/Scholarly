@@ -12,6 +12,7 @@ import PaperLaunch from '../../ui/earth/PaperLaunch';
 import Modal from '../../ui/Modal';
 import { useSync } from '../account/syncStore';
 import Blank from './Blank';
+import ChangePassword from './ChangePassword';
 import ChoosePaper from './ChoosePaper';
 import DeleteAccount from './DeleteAccount';
 import Figures from './Figures';
@@ -220,6 +221,7 @@ function Editor() {
         <button type="button" onClick={() => void copyLatex()}>Copy as LaTeX</button>
         <button type="button" onClick={() => setDialog('clear')}>Start over</button>
       </div>
+      <ChangePassword />
       <DeleteAccount />
       <div className={styles.navShade} aria-hidden="true" />
 
