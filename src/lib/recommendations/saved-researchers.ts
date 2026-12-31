@@ -35,12 +35,11 @@ async function fetchSavedResearchers(ids: string[]): Promise<Record<string, Rese
   const mapped: Record<string, ResearcherSummary> = {};
   for (let offset = 0; offset < ids.length; offset += 50) {
     const chunk = ids.slice(offset, offset + 50);
-    const response = await fetchOpenAlex('authors', 'authors', {
+    const payload = await fetchOpenAlex<{ results?: OpenAlexAuthor[] }>('authors', 'authors', {
       filter: `id:${chunk.join('|')}`,
       'per-page': String(Math.min(chunk.length, 50)),
       select: 'id,display_name,topics,last_known_institutions',
     }, { next: { revalidate: 86400 } });
-    const payload = await response.json() as { results?: OpenAlexAuthor[] };
     for (const author of payload.results ?? []) {
       const id = openAlexId(author.id ?? '');
       const institution = institutionForAuthor(author, institutionIndex);

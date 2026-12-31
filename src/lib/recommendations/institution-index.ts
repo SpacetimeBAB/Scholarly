@@ -13,6 +13,4 @@ export function getInstitutionIndex(): Promise<IndexedInstitution[]> {
   return Promise.resolve(institutions as IndexedInstitution[]);
 }
 
-export function openAlexId(value: string): string {
-  return value.split('/').filter(Boolean).pop() ?? value;
-}
+export { openAlexId } from '../openalex/id';

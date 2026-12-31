@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { isAllowedOrigin, requireApiAccess } from '../../../../lib/api/guard';
 import { mix, signalsOf, whyBridge, whyRead, whyWord, withBridge } from '../../../../lib/papers/recommend';
-import { openAlexError, shelf } from '../../../../lib/papers/shelf';
+import { shelf } from '../../../../lib/papers/shelf';
+import { fail, researchError } from '../../../../lib/api/errors';
 
 const RECENT_YEARS = 3;
 
@@ -10,9 +11,9 @@ const RECENT_YEARS = 3;
 export async function POST(request: Request) {
   const auth = await requireApiAccess('papers-recommended');
   if (auth.response) return auth.response;
-  if (!isAllowedOrigin(request)) return NextResponse.json({ error: 'Origin not allowed.' }, { status: 403 });
+  if (!isAllowedOrigin(request)) return fail('Origin not allowed.', 403);
   const signals = signalsOf(await request.json().catch(() => null));
-  if (!signals) return NextResponse.json({ error: 'Research area is invalid.' }, { status: 400 });
+  if (!signals) return fail('Research area is invalid.', 400);
 
   const free = 'is_oa:true,type:article|review';
   const recent = `from_publication_date:${new Date().getFullYear() - RECENT_YEARS}-01-01`;
@@ -35,6 +36,6 @@ export async function POST(request: Request) {
     ]);
     return NextResponse.json({ results: withBridge(mix(sources, signals.seen), connecting, signals.seen) });
   } catch (error) {
-    return openAlexError(error);
+    return researchError(error);
   }
 }

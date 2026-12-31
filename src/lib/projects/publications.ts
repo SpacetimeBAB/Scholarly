@@ -17,8 +17,8 @@ type Work = {
 // Looks up papers in OpenAlex by DOI or PubMed id, so they can open inside Scholarly
 async function works(filter: string, values: string[]): Promise<Work[]> {
   if (values.length === 0) return [];
-  const response = await fetchOpenAlex('works', 'works', { filter: `${filter}:${values.join('|')}`, 'per-page': '100', sort: 'publication_date:desc', select: SELECT }, { next: { revalidate: 86400 } });
-  return (await response.json() as { results?: Work[] }).results ?? [];
+  const reply = await fetchOpenAlex<{ results?: Work[] }>('works', 'works', { filter: `${filter}:${values.join('|')}`, 'per-page': '100', sort: 'publication_date:desc', select: SELECT }, { next: { revalidate: 86400 } });
+  return reply.results ?? [];
 }
 
 const workId = (work?: Work) => work?.id?.split('/').pop() ?? null;

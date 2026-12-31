@@ -4,6 +4,8 @@ import { isRemoved } from '../../../lib/removed';
 import { requireApiUser } from '../../../lib/api/guard';
 import { OpenAlexError } from '../../../lib/openalex/client';
 import { createRequestTiming } from '../../../lib/api/timing';
+import { fail } from '../../../lib/api/errors';
+import { isResearcherId } from '../../../lib/openalex/id';
 
 export async function GET(request: Request) {
   const timing = createRequestTiming('saved-researchers');
@@ -14,7 +16,7 @@ export async function GET(request: Request) {
     const { supabase, user } = auth;
     const cursor = new URL(request.url).searchParams.get('cursor');
     if (cursor && !/^\d{4}-\d\d-\d\dT[^|]+\|A\d+$/.test(cursor)) {
-      return NextResponse.json({ error: 'Cursor is invalid.', researchers: [] }, { status: 400 });
+      return fail('Cursor is invalid.', 400, { researchers: [] });
     }
     const [cursorSavedAt, cursorResearcherId] = cursor?.split('|') ?? [];
     let query = supabase
@@ -29,26 +31,21 @@ export async function GET(request: Request) {
     }
     const { data, error } = await query;
     timing.mark('db');
-    if (error) return NextResponse.json({ error: 'Unable to load saved researchers.', researchers: [] }, { status: 500 });
+    if (error) return fail('Unable to load saved researchers.', 500, { researchers: [] });
     const page = (data ?? []).slice(0, 50) as Array<Pick<SavedResearcherRow, 'researcher_id' | 'name' | 'institution_name' | 'saved_at'>>;
-    const validIds = page.map((item) => item.researcher_id).filter((id) => /^A\d+$/.test(id));
+    const validIds = page.map((item) => item.researcher_id).filter(isResearcherId);
     let mappedData: Awaited<ReturnType<typeof getSavedResearchers>> = {};
     let degraded = false;
     try {
       mappedData = await getSavedResearchers(validIds);
       timing.mark('openalex');
     } catch (error) {
-      if (error instanceof OpenAlexError) {
-        degraded = true;
-      } else {
-        throw error;
-      }
+      if (!(error instanceof OpenAlexError)) throw error;
+      degraded = true;
     }
-    const mapped = mappedData && !Array.isArray(mappedData) ? mappedData : null;
-    degraded ||= mapped === null;
     const researchers: SavedResearcherRow[] = page.filter((item) => !isRemoved(item.researcher_id)).map((item) => ({
       ...item,
-      researcher: mapped?.[item.researcher_id] ?? null,
+      researcher: mappedData[item.researcher_id] ?? null,
       ...(degraded ? { degraded: true } : {}),
     }));
     const last = page.at(-1);
@@ -58,6 +55,6 @@ export async function GET(request: Request) {
       nextCursor: data && data.length > 50 && last ? `${last.saved_at}|${last.researcher_id}` : null,
     }));
   } catch {
-    return NextResponse.json({ error: 'Unable to load saved researchers.', researchers: [] }, { status: 500 });
+    return fail('Unable to load saved researchers.', 500, { researchers: [] });
   }
 }

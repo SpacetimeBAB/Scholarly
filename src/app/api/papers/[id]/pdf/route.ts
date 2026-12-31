@@ -1,9 +1,9 @@
-import { NextResponse } from 'next/server';
-import { fetchOpenAlex } from '../../../../../lib/openalex/client';
-import { normalizeWorkId, WORK_SELECT, type Work } from '../../../../../lib/papers/mapper';
+import { normalizeWorkId } from '../../../../../lib/papers/mapper';
 import { readablePdfs, READER_MAX_BYTES } from '../../../../../lib/papers/reader';
 import { fetchPdf, limitBytes } from '../../../../../lib/papers/fetchPdf';
 import { requireApiAccess } from '../../../../../lib/api/guard';
+import { fetchWork } from '../../../../../lib/papers/work';
+import { fail } from '../../../../../lib/api/errors';
 
 export const maxDuration = 30;
 
@@ -13,15 +13,14 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const auth = await requireApiAccess('paper-pdf', 12, 6);
   if (auth.response) return auth.response;
   const id = normalizeWorkId((await context.params).id);
-  if (!id) return NextResponse.json({ error: 'Paper id is invalid.' }, { status: 400 });
+  if (!id) return fail('Paper id is invalid.', 400);
   let candidates: string[];
   try {
-    const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: WORK_SELECT }, { next: { revalidate: 86400 } });
-    candidates = readablePdfs(await response.json() as Work).slice(0, 4);
+    candidates = readablePdfs(await fetchWork(id)).slice(0, 4);
   } catch {
-    return NextResponse.json({ error: 'Paper details are temporarily unavailable.' }, { status: 502 });
+    return fail('Paper details are temporarily unavailable.', 502);
   }
-  if (!candidates.length) return NextResponse.json({ error: 'No open-access PDF is available for this paper.' }, { status: 404 });
+  if (!candidates.length) return fail('No open-access PDF is available for this paper.', 404);
 
   // Tries each copy in turn (a repository may answer with a web page instead of the file)
   const controller = new AbortController();
@@ -42,10 +41,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
         });
       } catch (error) {
         console.warn(`PDF fetch failed: ${new URL(url).hostname} ${error instanceof Error ? String(error.cause ?? error.message) : ''}`);
-        if (controller.signal.aborted) return NextResponse.json({ error: 'The PDF host did not respond in time.' }, { status: 504 });
+        if (controller.signal.aborted) return fail('The PDF host did not respond in time.', 504);
       }
     }
-    return NextResponse.json({ error: failure.error }, { status: failure.status });
+    return fail(failure.error, failure.status);
   } finally {
     clearTimeout(timeout);
   }

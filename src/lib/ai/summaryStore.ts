@@ -1,15 +1,11 @@
 // Summaries shared by every student, one per paper. Only Scholarly's server can read or write the table,
 // and it only saves what its own request to Claude returned.
-import { createClient } from '@supabase/supabase-js';
+import { adminClient } from '../api/admin';
 import { AI_MODEL, type PaperSource } from './paperPrompt';
 
 export type SavedSummary = { summary: string; source: PaperSource };
 
-function store() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  return url && key ? createClient(url, key, { auth: { persistSession: false } }).from('paper_summaries') : null;
-}
+const store = () => adminClient()?.from('paper_summaries') ?? null;
 
 export async function findSummary(id: string): Promise<SavedSummary | null> {
   const table = store();

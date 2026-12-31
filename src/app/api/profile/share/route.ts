@@ -5,8 +5,8 @@ import { NextResponse } from 'next/server';
 import { HANDLE_CHANGE_DAYS } from '../../../../features/profile/handle';
 import { cleanShared, MAX_SHARED_BYTES } from '../../../../features/profile/shared';
 import { isAllowedOrigin, requireApiUser, requireCheckedUser } from '../../../../lib/api/guard';
+import { fail } from '../../../../lib/api/errors';
 
-const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 // 42P01 / PGRST205 mean the table isn't there yet: the migration still has to be run.
 const dbFail = (code: string | undefined) =>
   code === '42P01' || code === 'PGRST205' ? fail('Share links aren’t switched on yet.', 503) : fail('Something went wrong. Try again.', 500);

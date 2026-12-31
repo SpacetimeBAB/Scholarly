@@ -1,8 +1,7 @@
 // Name search: turns OpenAlex author records into search suggestions and into the card a profile opens from.
+import { isResearcherId, openAlexId } from '../openalex/id';
 import { isRemoved, REMOVED_RESEARCHERS } from '../removed';
 import type { IndexedInstitution } from './institution-index'; // type only: the index itself is server-only
-
-const openAlexId = (value: string) => value.split('/').filter(Boolean).pop() ?? value;
 
 export type AuthorMatch = { id: string; name: string; affiliation: string; works: number };
 export const NAME_MIN = 2;
@@ -17,7 +16,7 @@ export function toAuthorMatches(results: Suggested[], removed = REMOVED_RESEARCH
     .flatMap((entry) => {
       const id = openAlexId(entry.id ?? '');
       const name = (entry.display_name ?? '').trim();
-      return /^A\d+$/.test(id) && name && !isRemoved(id, removed) ? [{ id, name, affiliation: entry.hint?.trim() ?? '', works: entry.works_count ?? 0 }] : [];
+      return isResearcherId(id) && name && !isRemoved(id, removed) ? [{ id, name, affiliation: entry.hint?.trim() ?? '', works: entry.works_count ?? 0 }] : [];
     })
     .slice(0, MATCHES_SHOWN);
 }

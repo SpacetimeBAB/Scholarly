@@ -1,6 +1,6 @@
 // The daily paper-search limits (the question box and the Papers search bar each have their own count), counted in the database so a restart doesn't reset them (migration 202612290001).
 import { createHmac } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
+import { adminClient } from '../api/admin';
 import { checkRateLimit, refundRateLimit } from '../rate-limit';
 
 /** Searches one person may run per day (new, not cached ones). Signed-in students are limited by account only; signed-out visitors share one allowance per network. */
@@ -12,12 +12,6 @@ export const ANONYMOUS_DAILY_SEARCHES = 130;
 const NO_SITE_LIMIT = 2_147_483_647;
 
 export type SearchTurn = { result: 'ok' | 'user' | 'ip' | 'anonymous'; user: string | null; ip: string; stored: boolean /* counted in the database, so a refund goes there too */ };
-
-function database() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  return url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
-}
 
 // A network's address as one code: IPv6 addresses are cut to their /64, since one home or school gets a whole range of them
 export function networkOf(ip: string): string {
@@ -40,7 +34,7 @@ export async function takeSearch(userId: string | null, ip: string, box: 'questi
   // The search bar counts under its own codes. The pool for all signed-out visitors is one, shared by both boxes.
   const own = box === 'papers' ? 'papers|' : '';
   const turn = { user: userId ? scramble('u', own + userId, secret) : null, ip: scramble('ip', own + networkOf(ip), secret), stored: false };
-  const db = database();
+  const db = adminClient();
   if (db) {
     const { data, error } = await db.rpc('take_search', {
       p_user: turn.user, p_user_limit: DAILY_SEARCHES.account,
@@ -61,7 +55,7 @@ export async function takeSearch(userId: string | null, ip: string, box: 'questi
 
 // Gives the search back, for a try that gave the student nothing.
 export async function returnSearch(turn: SearchTurn) {
-  const db = turn.stored ? database() : null; // only if the database counted it
+  const db = turn.stored ? adminClient() : null; // only if the database counted it
   const { error } = db ? await db.rpc('return_search', { p_user: turn.user, p_ip: turn.ip }) : { error: null };
   if (error) console.warn(`A search could not be given back: ${error.message}`);
   for (const key of [turn.user ?? turn.ip, ...(turn.user ? [] : ['anonymous'])]) if (!turn.stored) refundRateLimit(`search:${key}`); // the memory copy, if it was the one used

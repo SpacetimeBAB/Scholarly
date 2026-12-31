@@ -7,10 +7,10 @@ import { findSummary, saveSummary } from '../../../../../lib/ai/summaryStore';
 import { returnAnswer, takeAnswer } from '../../../../../lib/ai/usage';
 import { isAllowedOrigin, requireCheckedUser } from '../../../../../lib/api/guard';
 import { normalizeWorkId } from '../../../../../lib/papers/mapper';
+import { fail } from '../../../../../lib/api/errors';
 
 export const maxDuration = 90;
 
-const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 const short = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
 
 // The saved summary of a paper, if anyone has asked for one before. Free, so it doesn't count.
@@ -52,7 +52,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   // The daily allowances, counted in the database because these answers cost money
   const taken = await takeAnswer(auth.user.id);
-  if (taken === 'user') return NextResponse.json({ error: 'You have used today’s AI messages. They come back tomorrow.', usedUp: true }, { status: 429 });
+  if (taken === 'user') return fail('You have used today’s AI messages. They come back tomorrow.', 429, { usedUp: true });
   if (taken === 'everyone') return fail(EVERYONE_LIMIT_MESSAGE, 429);
   if (taken === 'closed') return fail('AI explanations aren’t available right now.', 503);
   let spent = false; // whether Anthropic was paid for this try

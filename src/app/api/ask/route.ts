@@ -4,11 +4,10 @@ import { OpenAlexError } from '../../../lib/openalex/client';
 import { bookSlot, cachedAnswer, cleanQuestion, keepAnswer, searchByMeaning, searchByWords, searchFailure } from '../../../lib/papers/semantic';
 import { MAX_QUESTION, MIN_QUESTION } from '../../../lib/papers/question';
 import { limitMessage, returnSearch, takeSearch } from '../../../lib/papers/searchUsage';
+import { fail } from '../../../lib/api/errors';
 
 export const maxDuration = 30;
 const QUEUE_RETRY_SECONDS = 5; // used when nobody told us how long to wait
-
-const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 // "Anything on your mind?": finds real papers for a question. POST, so the question stays out of addresses and access logs.
 export async function POST(request: Request) {
@@ -25,12 +24,10 @@ export async function POST(request: Request) {
 
   // Daily caps kept in the database: per account, and per network for signed-out visitors
   const turn = await takeSearch(auth.user?.id ?? null, auth.ip);
-  if (turn.result !== 'ok') return NextResponse.json({ error: limitMessage(turn.result), limit: turn.result }, { status: 429 });
+  if (turn.result !== 'ok') return fail(limitMessage(turn.result), 429, { limit: turn.result });
 
   // Busy: nothing was searched, so the try doesn't count and the student chooses what to do next
-  const busy = (retryAfter: number) => {
-    return NextResponse.json({ error: 'OpenAlex is currently busy.', busy: true, retryAfter }, { status: 503 });
-  };
+  const busy = (retryAfter: number) => fail('OpenAlex is currently busy.', 503, { busy: true, retryAfter });
 
   try {
     if (byWords) return NextResponse.json({ results: await searchByWords(question), matched: 'words' }); // not cached as an answer by meaning

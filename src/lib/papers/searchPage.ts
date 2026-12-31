@@ -9,12 +9,11 @@ import { PAPERS_CONFIG } from './ranking';
 export const slimWorks = (works: Work[]): Work[] => works.map((work) => ({ ...work, authorships: work.authorships?.slice(0, 3) }));
 
 export const searchPage = unstable_cache(async (query: string, page: number): Promise<{ works: Work[]; count: number }> => {
-  const response = await fetchOpenAlex('works', 'works', {
+  const data = await fetchOpenAlex<{ results?: Work[]; meta?: { count?: number } }>('works', 'works', {
     search: query,
     'per-page': String(PAPERS_CONFIG.poolSize),
     page: String(page),
     select: WORK_SELECT,
   }, { cache: 'no-store' });
-  const data = await response.json() as { results?: Work[]; meta?: { count?: number } };
   return { works: slimWorks(data.results ?? []), count: data.meta?.count ?? 0 };
 }, ['papers-search-v1'], { revalidate: 86400 });

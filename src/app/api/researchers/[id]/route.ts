@@ -1,26 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { mapWork, type Work } from '../../../../lib/papers/mapper';
-import { fetchOpenAlex, OpenAlexError, OUT_OF_BUDGET_MESSAGE } from '../../../../lib/openalex/client';
+import { fetchOpenAlex, OpenAlexError } from '../../../../lib/openalex/client';
 import { requireApiAccess } from '../../../../lib/api/guard';
 import { isRemoved } from '../../../../lib/removed';
 import { toAuthorCard, type AuthorRecord } from '../../../../lib/recommendations/authors';
 import { getInstitutionIndex } from '../../../../lib/recommendations/institution-index';
+import { fail, researchError } from '../../../../lib/api/errors';
+import { isResearcherId } from '../../../../lib/openalex/id';
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireApiAccess('researcher-detail');
   if (auth.response) return auth.response;
   const { id } = await params;
-  if (!/^A\d+$/.test(id)) return NextResponse.json({ error: 'Invalid researcher id.' }, { status: 400 });
-  if (isRemoved(id)) return NextResponse.json({ error: 'This researcher isn’t listed on Scholarly.' }, { status: 404 });
+  if (!isResearcherId(id)) return fail('Invalid researcher id.', 400);
+  if (isRemoved(id)) return fail('This researcher isn’t listed on Scholarly.', 404);
   try {
-    const [authorResponse, recentResponse, topResponse] = await Promise.all([
-      fetchOpenAlex('work-detail', `authors/${id}`, {}, { next: { revalidate: 86400 } }),
-      fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'publication_year:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count,topics' }, { next: { revalidate: 86400 } }),
-      fetchOpenAlex('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort: 'cited_by_count:desc', select: 'id,display_name,publication_year,primary_location,cited_by_count,topics' }, { next: { revalidate: 86400 } }),
+    const works = (sort: string) => fetchOpenAlex<{ results?: Work[] }>('work-detail', 'works', { filter: `author.id:${id}`, 'per-page': '5', sort, select: 'id,display_name,publication_year,primary_location,cited_by_count,topics' }, { next: { revalidate: 86400 } });
+  const [author, recentWorks, topWorks] = await Promise.all([
+      fetchOpenAlex<AuthorRecord & { id: string; display_name?: string; works_count?: number; cited_by_count?: number; summary_stats?: { h_index?: number | null }; orcid?: string | null }>('work-detail', `authors/${id}`, {}, { next: { revalidate: 86400 } }),
+      works('publication_year:desc'),
+      works('cited_by_count:desc'),
   ]);
-  const author = await authorResponse.json() as AuthorRecord & { id: string; display_name?: string; works_count?: number; cited_by_count?: number; summary_stats?: { h_index?: number | null }; orcid?: string | null };
-  const recentWorks = await recentResponse.json() as { results?: Work[] };
-  const topWorks = await topResponse.json() as { results?: Work[] };
   const mapPublication = (work: Work) => {
     const mapped = mapWork(work);
     return { id: mapped.id, title: mapped.title, year: mapped.year, venue: mapped.venue, citedBy: mapped.citedBy, url: mapped.links.publisher, links: mapped.links,
@@ -36,12 +36,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     links: { openalex: `https://openalex.org/${id}`, ...(author.orcid ? { orcid: author.orcid } : {}) },
   }, { headers: { 'Cache-Control': 'private, max-age=86400' } });
   } catch (error) {
-    if (error instanceof OpenAlexError) {
-      return NextResponse.json({ error: error.outOfBudget ? OUT_OF_BUDGET_MESSAGE : 'Research data is temporarily unavailable.' }, {
-        status: error.kind === 'rate_limited' ? 503 : 502,
-        ...(error.kind === 'rate_limited' ? { headers: { 'Retry-After': '1' } } : {}),
-      });
-    }
+    if (error instanceof OpenAlexError) return researchError(error, '1');
     throw error;
   }
 }
