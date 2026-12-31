@@ -51,8 +51,8 @@ const SECTIONS: Section[] = [
           <li>Your research areas and the optional note about what interests you.</li>
           <li>Your profile paper: name, schools, goal, abstract, keywords, skills, projects, classes and reading, and any pictures you add.</li>
           <li>Drafts of emails to researchers (subject and message) and your notes on papers, including passages you add to them. A researcher’s email address isn’t saved as part of a draft, but anything you type into the subject or message is.</li>
-          <li>If you tell us you sent an email to a researcher, a list entry with their name and university, the dates, where it stands, what you wrote and your follow-up. It has no email address.</li>
           <li>What you send us if you email us.</li>
+          <li>If you tell us you sent an email to a researcher, or send it from Scholarly, a list entry with their name and university, the dates, where it stands, what you wrote and your follow-up. It has no email address.</li>
         </ul>
         <h3>What you do</h3>
         <ul>

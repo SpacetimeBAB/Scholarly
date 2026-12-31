@@ -13,7 +13,8 @@ export default function ResearchingMenu({ prefs, onEdit, children }: { prefs: Pr
   // Closes the menu on outside click or Escape.
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    // The "Your emails" pill shares this row, so pressing it closes the menu too
+    const away = (e: MouseEvent) => { const at = e.target as Element; if (!root.current?.contains(at) || at.closest('[aria-haspopup="dialog"]')) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);

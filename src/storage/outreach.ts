@@ -69,6 +69,6 @@ export function editEmail(emails: SentEmails, id: string, change: Partial<SentEm
   return emails[id] ? { ...emails, [id]: { ...emails[id], ...change, at: now.toISOString() } } : emails;
 }
 
-/** Takes one off the list and drops what was written. */
+/** Takes one off the list and drops the name and what was written (Undo still holds them on screen). */
 export const removeEmail = (emails: SentEmails, id: string, now = new Date()) =>
-  editEmail(emails, id, { removed: true, subject: '', text: '', followUp: '' }, now);
+  editEmail(emails, id, { removed: true, name: '', university: '', subject: '', text: '', followUp: '' }, now);
