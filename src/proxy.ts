@@ -48,5 +48,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|maplibre/|.*\\.).*)'],
+  // arXiv IDs contain a dot, which the first pattern skips as a file, so swapped arXiv links are listed on their own
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|maplibre/|.*\\.).*)', '/abs/:path*', '/pdf/:path*'],
 };
