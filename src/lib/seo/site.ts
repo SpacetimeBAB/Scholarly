@@ -2,7 +2,6 @@
 
 export const SITE_URL = 'https://bescholarly.org';
 export const SITE_NAME = 'Scholarly';
-export const SITE_TAGLINE = 'Where students become scholars';
 // Real facts only (no counts, ratings or claims we can't back up).
 // The headline search result: the words students actually search for (researchers near me, papers), kept under ~60 characters.
 export const SITE_TITLE = `${SITE_NAME}: Find Researchers Near You and Read Their Papers`;
