@@ -20,7 +20,7 @@ export default function ChangePassword() {
 
   return (
     <>
-      <p className={styles.leave}><button type="button" onClick={() => setOpen(true)}>Change password</button></p>
+      <p className={styles.leave}><button type="button" className={styles.plain} onClick={() => setOpen(true)}>Change password</button></p>
       {/* No onClose while saving, so the dialog comes back if Escape is pressed twice */}
       <Modal open={open} title="Change your password" onClose={busy ? undefined : close}>
         {/* Made afresh each time it opens, so nothing typed is kept */}
