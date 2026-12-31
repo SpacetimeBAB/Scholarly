@@ -1,16 +1,16 @@
 import { headers } from 'next/headers';
-import { NextResponse } from 'next/server';
 import { signUpDone } from '../../features/account/age';
 import { createSupabaseServerClient } from '../../../lib/supabase/server-client';
 import { getAuthUser } from '../auth/get-user';
 import { checkRateLimit } from '../rate-limit';
+import { fail } from './errors';
 
 export async function requireApiUser(key: string, limit = 24) {
   const supabase = await createSupabaseServerClient();
   const user = await getAuthUser(supabase);
-  if (!user) return { supabase, user: null, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+  if (!user) return { supabase, user: null, response: fail('Unauthorized', 401) };
   if (!checkRateLimit(`api:${key}:${user.id}`, limit)) {
-    return { supabase, user, response: NextResponse.json({ error: 'Too many requests.' }, { status: 429 }) };
+    return { supabase, user, response: fail('Too many requests.', 429) };
   }
   return { supabase, user, response: null };
 }
@@ -21,7 +21,7 @@ export async function requireCheckedUser(key: string, limit = 24) {
   if (auth.response) return auth;
   // Read from the account itself, so an answer given a moment ago counts
   const { data } = await auth.supabase.auth.getUser();
-  if (!signUpDone(data.user)) return { ...auth, response: NextResponse.json({ error: 'Finish signing up first.' }, { status: 403 }) };
+  if (!signUpDone(data.user)) return { ...auth, response: fail('Finish signing up first.', 403) };
   return auth;
 }
 
@@ -33,7 +33,7 @@ export async function requireApiAccess(key: string, limit = 24, anonymousLimit =
   const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const caller = user ? user.id : `anon:${ip}`;
   if (!checkRateLimit(`api:${key}:${caller}`, user ? limit : anonymousLimit)) {
-    return { supabase, user, caller, ip, response: NextResponse.json({ error: 'Too many requests.' }, { status: 429 }) };
+    return { supabase, user, caller, ip, response: fail('Too many requests.', 429) };
   }
   return { supabase, user, caller, ip, response: null };
 }

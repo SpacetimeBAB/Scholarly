@@ -1,11 +1,12 @@
 // The nightly backup. Vercel calls this on a schedule (vercel.json), only on the live site.
 // It has no signed-in student, so instead of requireApiUser it checks the secret Vercel sends with scheduled calls.
-import { createClient } from '@supabase/supabase-js';
 import { del, list, put } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import { sendErrorAlert } from '../../../../lib/alerts/errorAlert';
 import { fromScheduler } from '../../../../lib/api/cron';
 import { lockSnapshot, takeSnapshot } from '../../../../lib/backup/snapshot';
+import { adminClient } from '../../../../lib/api/admin';
+import { fail } from '../../../../lib/api/errors';
 
 export const maxDuration = 60;
 
@@ -16,11 +17,10 @@ const FOLDER = 'backups/';
 
 // Reads everything, locks it and stores tonight's copy
 async function saveCopy(now: Date) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const db = adminClient();
   const publicKey = process.env.BACKUP_PUBLIC_KEY;
-  if (!url || !key || !publicKey) throw new Error('SUPABASE_SERVICE_ROLE_KEY or BACKUP_PUBLIC_KEY is not set');
-  const snapshot = await takeSnapshot(createClient(url, key, { auth: { persistSession: false } }), now);
+  if (!db || !publicKey) throw new Error('SUPABASE_SERVICE_ROLE_KEY or BACKUP_PUBLIC_KEY is not set');
+  const snapshot = await takeSnapshot(db, now);
   await put(`${FOLDER}${now.toISOString().slice(0, 10)}.json`, lockSnapshot(snapshot, publicKey), { access: 'private', addRandomSuffix: true });
 }
 
@@ -44,7 +44,7 @@ function withLimit(work: Promise<void>) {
 }
 
 export async function GET(request: Request) {
-  if (!fromScheduler(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  if (!fromScheduler(request)) return fail('Unauthorized', 401);
   const now = new Date();
   // Old copies are removed even when tonight's save fails: otherwise a deleted account could stay in them for good
   const results = [];
@@ -56,5 +56,5 @@ export async function GET(request: Request) {
   }
   if (results.every(Boolean)) return NextResponse.json({ ok: true });
   await sendErrorAlert('/api/cron/backup', 'BackupFailed', 'backup');
-  return NextResponse.json({ error: 'Backup failed' }, { status: 500 });
+  return fail('Backup failed', 500);
 }

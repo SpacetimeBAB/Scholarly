@@ -1,7 +1,7 @@
 import 'server-only';
 import { fetchOpenAlex } from '../openalex/client';
-import { distanceInKilometers } from '../recommendations/geohash';
 import { getInstitutionIndex, openAlexId } from '../recommendations/institution-index';
+import { institutionsWithin } from '../recommendations/nearby';
 import { pickPreprints, type PreprintWork } from './map';
 import { RADIUS_STEPS_MILES } from './steps';
 import type { NearbyPreprint } from './types';
@@ -22,15 +22,14 @@ export async function findNearbyPreprints(area: string, origin: { latitude: numb
   let asked = '';
   let found: NearbyPreprint[] = [];
   for (const miles of RADIUS_STEPS_MILES) {
-    const nearby = index
-      .map((institution) => ({ ...institution, distanceKm: distanceInKilometers(origin, { latitude: institution.lat, longitude: institution.lng }) }))
-      .filter((institution) => institution.distanceKm <= miles * KM_PER_MILE)
+    const nearby = institutionsWithin(index, origin, miles * KM_PER_MILE)
+      .map(({ institution, distanceKm }) => ({ ...institution, distanceKm }))
       .sort((a, b) => b.works_count - a.works_count)
       .slice(0, MOST_INSTITUTIONS);
     const ids = nearby.map((institution) => institution.id).join('|');
     if (!ids || ids === asked) continue; // the same universities would give the same answer
     asked = ids;
-    const response = await fetchOpenAlex('works', 'works', {
+    const reply = await fetchOpenAlex<{ results?: PreprintWork[] }>('works', 'works', {
       filter: [
         'type:preprint', `authorships.institutions.id:${ids}`, `primary_location.source.id:${SERVERS.join('|')}`,
         `from_publication_date:${since.toISOString().slice(0, 10)}`, `authors_count:<${MAX_AUTHORS + 1}`, `title_and_abstract.search:"${area}"`,
@@ -39,7 +38,7 @@ export async function findNearbyPreprints(area: string, origin: { latitude: numb
       'per-page': '25',
       select: 'id,display_name,publication_date,cited_by_count,authorships',
     }, { next: { revalidate: 86400 } });
-    const works = (await response.json() as { results?: PreprintWork[] }).results ?? [];
+    const works = reply.results ?? [];
     found = pickPreprints(works, area, new Map(nearby.map((institution) => [openAlexId(institution.id), institution])), MOST_PREPRINTS);
     if (found.length >= MOST_PREPRINTS) break;
   }

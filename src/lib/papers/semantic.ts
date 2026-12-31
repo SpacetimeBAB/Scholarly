@@ -1,13 +1,12 @@
 // Search by meaning for "Anything on your mind?": OpenAlex's search.semantic, with the guards that protect its allowance.
 // Every new question costs money from one daily allowance shared by the whole site, so answers are cached and requests spaced.
 import { fetchOpenAlex, type OpenAlexError } from '../openalex/client';
-import { mapWork, type Paper, type Work } from './mapper';
+import { mapWork, WORK_SELECT, type Paper, type Work } from './mapper';
 import { MAX_QUESTION, MIN_QUESTION } from './question';
 
 export const RESULTS_PER_QUESTION = 10;
 // Preprints are left out: unreviewed uploads rank high on popular questions. Retracted and abstract-less work is left out too.
 const FILTER = 'type:article|review|book-chapter,language:en,has_abstract:true,is_retracted:false';
-const SELECT = 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index';
 
 // Tidies what was typed; null if it is too short, too long, or has no letters or numbers to search for.
 export function cleanQuestion(value: unknown): string | null {
@@ -70,13 +69,12 @@ export function questionWords(question: string): string {
 
 // Fetches papers from OpenAlex. Only the question (or its topic words) is sent.
 async function fetchPapers(endpoint: 'semantic' | 'works', search: Record<string, string>): Promise<Paper[]> {
-  const response = await fetchOpenAlex(endpoint, 'works', {
+  const data = await fetchOpenAlex<{ results?: Work[] }>(endpoint, 'works', {
     ...search,
     filter: FILTER,
     per_page: String(RESULTS_PER_QUESTION),
-    select: SELECT,
+    select: WORK_SELECT,
   }, { cache: 'no-store' });
-  const data = await response.json() as { results?: Work[] };
   return (data.results ?? []).map((work) => mapWork(work));
 }
 

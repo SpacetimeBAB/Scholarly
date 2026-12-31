@@ -2,7 +2,6 @@ export const OPENALEX_API = 'https://api.openalex.org';
 
 export const OPENALEX_TIMEOUTS = {
   works: 25_000,
-  'works-batch': 10_000,
   authors: 12_000,
   topics: 8_000,
   'work-detail': 10_000,
@@ -93,32 +92,32 @@ async function waitForRateLimitRetry() {
   await new Promise((resolve) => setTimeout(resolve, 350 + Math.random() * 100));
 }
 
-export async function fetchOpenAlex(
+// Sends one request to OpenAlex and returns its answer, already read
+export async function fetchOpenAlex<T = unknown>(
   endpoint: OpenAlexEndpoint,
   path: string,
   params: Record<string, string>,
   init: RequestInit & { next?: { revalidate: number } } = {},
-): Promise<Response> {
+): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const startedAt = performance.now();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), OPENALEX_TIMEOUTS[endpoint]);
     try {
       const response = await fetch(openAlexUrl(path, params), { ...init, signal: controller.signal });
-    if (response.ok) {
-      try {
-        await response.clone().json();
-      } catch {
-        logFailure(endpoint, 'bad_response', response.status, startedAt);
-        throw new OpenAlexError(endpoint, 'bad_response', response.status);
+      if (response.ok) {
+        try {
+          return await response.json() as T;
+        } catch {
+          logFailure(endpoint, 'bad_response', response.status, startedAt);
+          throw new OpenAlexError(endpoint, 'bad_response', response.status);
+        }
       }
-      return response;
-    }
       const kind = classifyStatus(response.status);
       let detail: string | undefined;
       if (kind === 'bad_response') {
         try {
-          const payload = await response.clone().json() as { message?: unknown };
+          const payload = await response.json() as { message?: unknown };
           if (typeof payload.message === 'string') detail = payload.message;
         } catch {
           detail = undefined;

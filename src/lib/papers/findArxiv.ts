@@ -13,8 +13,7 @@ export async function findArxivPaper(arxivId: string): Promise<Paper | null> {
 // Every arXiv paper has a DOI made from its ID; OpenAlex also resolves it for papers since published in a journal.
 async function byDoi(arxivId: string): Promise<Work | null> {
   try {
-    const response = await fetchOpenAlex('work-detail', `works/doi:10.48550/arxiv.${arxivId}`, { select: WORK_SELECT }, CACHE);
-    return await response.json() as Work;
+    return await fetchOpenAlex<Work>('work-detail', `works/doi:10.48550/arxiv.${arxivId}`, { select: WORK_SELECT }, CACHE);
   } catch (error) {
     if (error instanceof OpenAlexError && error.status === 404) return null;
     throw error;
@@ -23,10 +22,10 @@ async function byDoi(arxivId: string): Promise<Work | null> {
 
 // The second way in: a record that lists the arXiv page among its copies.
 async function byAddress(arxivId: string): Promise<Work | null> {
-  const response = await fetchOpenAlex('work-detail', 'works', {
+  const found = await fetchOpenAlex<{ results?: Work[] }>('work-detail', 'works', {
     filter: `locations.landing_page_url:http://arxiv.org/abs/${arxivId}|https://arxiv.org/abs/${arxivId}`,
     select: WORK_SELECT,
     'per-page': '1',
   }, CACHE);
-  return ((await response.json()) as { results?: Work[] }).results?.[0] ?? null;
+  return found.results?.[0] ?? null;
 }

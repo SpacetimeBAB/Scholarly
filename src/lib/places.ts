@@ -124,26 +124,24 @@ export async function resolvePlaceId(id: string): Promise<ResolvedLocation | nul
   };
 }
 
-// Names the closest place to a point (one pass, no sorting of the whole index)
-export async function nearestPlaceLabel(latitude: number, longitude: number): Promise<string> {
+// The closest place to a point (one pass, no sorting of the whole index)
+function nearestPlace(latitude: number, longitude: number): Place | null {
   let nearest: Place | null = null;
   let best = Infinity;
   for (const place of loadPlaces().places) {
     const distance = distanceInKilometers({ latitude, longitude }, place);
     if (distance < best) { nearest = place; best = distance; }
   }
-  return nearest?.label ?? 'Current area';
+  return nearest;
+}
+
+export async function nearestPlaceLabel(latitude: number, longitude: number): Promise<string> {
+  return nearestPlace(latitude, longitude)?.label ?? 'Current area';
 }
 
 // Whether the closest place to a point is in the United States (grant databases only cover US research)
 export function isInUs(latitude: number, longitude: number): boolean {
-  let nearest: Place | null = null;
-  let best = Infinity;
-  for (const place of loadPlaces().places) {
-    const distance = distanceInKilometers({ latitude, longitude }, place);
-    if (distance < best) { nearest = place; best = distance; }
-  }
-  return nearest?.us ?? false;
+  return nearestPlace(latitude, longitude)?.us ?? false;
 }
 
 // The US states that have a place inside the circle, for asking the grant databases state by state

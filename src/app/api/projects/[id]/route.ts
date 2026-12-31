@@ -5,6 +5,8 @@ import { matchInstitutions } from '../../../../lib/projects/institutions';
 import { grantPoint } from '../../../../lib/projects/nearby';
 import { grantById } from '../../../../lib/projects/sources';
 import type { ProjectDetail } from '../../../../lib/projects/types';
+import { isProjectId } from '../../../../lib/projects/id';
+import { fail } from '../../../../lib/api/errors';
 
 export const maxDuration = 30;
 const MOST_LOOKED_UP = 8; // people per project who can be matched to a researcher profile
@@ -14,14 +16,14 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
   const auth = await requireApiAccess('project', 40, 20);
   if (auth.response) return auth.response;
   const { id } = await context.params;
-  if (!/^(nsf|nih)-\d{1,12}$/.test(id)) return NextResponse.json({ error: 'Project id is invalid.' }, { status: 400 });
+  if (!isProjectId(id)) return fail('Project id is invalid.', 400);
   let grant;
   try {
     grant = await grantById(id);
   } catch {
-    return NextResponse.json({ error: 'Grant data is temporarily unavailable. Try again in a minute.' }, { status: 502 });
+    return fail('Grant data is temporarily unavailable. Try again in a minute.', 502);
   }
-  if (!grant) return NextResponse.json({ error: 'This project was not found.' }, { status: 404 });
+  if (!grant) return fail('This project was not found.', 404);
 
   // Names are only matched to profiles when clicked (people/[index]), which takes a university we recognize
   const known = matchInstitutions(grant.institution, await getInstitutionIndex()).length > 0;

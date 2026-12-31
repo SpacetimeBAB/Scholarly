@@ -2,8 +2,8 @@
 import { NextResponse } from 'next/server';
 import { HANDLE_PROBLEMS, isHandle } from '../../../../features/profile/handle';
 import { isAllowedOrigin, requireCheckedUser } from '../../../../lib/api/guard';
+import { fail } from '../../../../lib/api/errors';
 
-const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
   if (!isAllowedOrigin(request)) return fail('Forbidden', 403);

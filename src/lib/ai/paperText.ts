@@ -1,8 +1,8 @@
 // Gets a paper's text on the server: the full text from a trusted copy when there is one, else the abstract.
-import { fetchOpenAlex } from '../openalex/client';
 import { fetchPdf, limitBytes } from '../papers/fetchPdf';
-import { mapWork, type Work } from '../papers/mapper';
+import { mapWork } from '../papers/mapper';
 import { readablePdfs, READER_MAX_BYTES } from '../papers/reader';
+import { fetchWork } from '../papers/work';
 import type { PaperText } from './paperPrompt';
 import { textOf } from './pdfText';
 
@@ -31,8 +31,7 @@ export async function extractPdfText(data: Uint8Array): Promise<string> {
 export async function paperText(id: string): Promise<PaperText> {
   const known = recent.get(id);
   if (known) return known;
-  const response = await fetchOpenAlex('work-detail', `works/${id}`, { select: 'id,display_name,publication_year,locations,open_access,doi,primary_topic,cited_by_count,authorships,abstract_inverted_index' }, { next: { revalidate: 86400 } });
-  const work = await response.json() as Work;
+  const work = await fetchWork(id);
   const paper = mapWork(work, 0, 6000);
   let text = '';
   const signal = AbortSignal.timeout(20_000);
