@@ -198,9 +198,9 @@ type ProgressEventRow = {
 
 // Follow-up reminder emails a student turned on (the server alone reads the stop token)
 type EmailReminder = {
-  Row: { user_id: string; stop_token: string; created_at: string };
+  Row: { user_id: string; stop_token: string; is_on: boolean; created_at: string };
   Insert: { user_id: string };
-  Update: Record<string, never>;
+  Update: { is_on: boolean };
   Relationships: [];
 };
 

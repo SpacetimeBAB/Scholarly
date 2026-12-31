@@ -17,7 +17,7 @@ function fakeAdmin(user: object = member, students = ['u1'], noted = new Set<str
     auth: { admin: { getUserById: async () => ({ data: { user }, error: null }) } },
     from: (table: string) => {
       if (table === 'email_reminders') {
-        const query = { select: () => query, order: () => query, range: async (from: number) => ({ data: from ? [] : students.map((id) => ({ user_id: id, stop_token: 'tok' })), error: null }) };
+        const query = { select: () => query, eq: () => query, order: () => query, range: async (from: number) => ({ data: from ? [] : students.map((id) => ({ user_id: id, stop_token: 'tok' })), error: null }) };
         return query;
       }
       if (table === 'student_saves') {

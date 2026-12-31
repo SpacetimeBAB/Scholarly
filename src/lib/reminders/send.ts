@@ -92,7 +92,7 @@ export async function sendReminders(admin: SupabaseClient, { key, now = new Date
   }
 
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await admin.from('email_reminders').select('user_id, stop_token').order('created_at').order('user_id').range(from, from + PAGE - 1);
+    const { data, error } = await admin.from('email_reminders').select('user_id, stop_token').eq('is_on', true).order('created_at').order('user_id').range(from, from + PAGE - 1);
     if (error) throw new Error(`Reminder list not read: ${error.message}`);
     const students = data as Student[];
     if (!students.length) break;

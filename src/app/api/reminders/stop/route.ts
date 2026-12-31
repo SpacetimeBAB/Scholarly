@@ -15,10 +15,12 @@ export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return NextResponse.json({ error: 'Reminders couldn’t be turned off.' }, { status: 503 });
-  const { error } = await createClient(url, key, { auth: { persistSession: false } }).from('email_reminders').delete().eq('stop_token', token);
+  const { data, error } = await createClient(url, key, { auth: { persistSession: false } }).from('email_reminders').update({ is_on: false }).eq('stop_token', token).select('user_id');
   if (error) {
     console.error(`Reminders not stopped: ${error.message}`);
     return NextResponse.json({ error: 'Reminders couldn’t be turned off.' }, { status: 500 });
   }
+  // No account has this link, so nothing was changed: the page must not claim reminders are off
+  if (!data.length) return NextResponse.json({ error: 'That link didn’t match any reminders.' }, { status: 404 });
   return NextResponse.json({ ok: true }); // the same answer if they were already off
 }

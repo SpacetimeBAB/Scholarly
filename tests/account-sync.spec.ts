@@ -678,13 +678,14 @@ test('follow-up reminder emails are off until the student ticks the box', async 
   row.content.emails = { A1: { name: 'Dr. Ada Ray', university: 'MIT', sentAt, at: sentAt, status: 'waiting', subject: 'A question', text: 'Hello.' } };
   await signedIn(page, new Map([['research', row]]));
   await quietSearch(page);
-  let on = false;
+  let on: boolean | null = null; // no row until they first tick it; the row stays after that
   await page.route((url) => url.pathname === '/rest/v1/email_reminders', (route) => {
     const method = route.request().method();
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    if (method === 'GET') return route.fulfill({ headers: cors, json: on ? [{ user_id: 'u1' }] : [] });
-    on = method === 'POST';
-    return route.fulfill({ status: on ? 201 : 204, headers: cors });
+    if (method === 'GET') return route.fulfill({ headers: cors, json: on === null ? [] : [{ is_on: on }] });
+    if (method === 'POST' && on !== null) return route.fulfill({ status: 409, headers: cors, json: { code: '23505', message: 'duplicate' } });
+    on = method === 'POST' ? true : route.request().postDataJSON().is_on;
+    return route.fulfill({ status: method === 'POST' ? 201 : 204, headers: cors });
   });
   await page.goto('/dashboard');
   await page.getByRole('button', { name: /Your emails/ }).click();
@@ -697,6 +698,9 @@ test('follow-up reminder emails are off until the student ticks the box', async 
   await box.click();
   await expect(box).not.toBeChecked();
   expect(on).toBe(false);
+  await box.click(); // on again, over the row that was kept
+  await expect(box).toBeChecked();
+  expect(on).toBe(true);
 });
 
 test('the stop link asks first, then turns reminders off', async ({ page }) => {
@@ -711,6 +715,17 @@ test('the stop link asks first, then turns reminders off', async ({ page }) => {
   expect(posted).toBe(1);
 });
 
+test('a stop link that matches nothing says so, and how to stop', async ({ page }) => {
+  await page.route((url) => url.pathname === '/api/reminders/stop', (route) => route.fulfill({ status: 404, json: { error: 'no' } }));
+  await page.goto('/reminders/stop?token=0f8fad5b-d9cb-469f-a165-70867728950e');
+  await page.getByRole('button', { name: 'Stop reminders' }).click();
+  await expect(page.getByRole('heading', { name: 'This link didn’t work' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'help@bescholarly.org' })).toBeVisible();
+  await shots(page, 'stop-unknown');
+  await page.goto('/reminders/stop'); // a link cut short
+  await expect(page.getByRole('heading', { name: 'This link didn’t work' })).toBeVisible();
+});
+
 test('after the first email they say they sent, reminders are offered once', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await signedIn(page, new Map([['research', researchRow()]]));
@@ -718,7 +733,7 @@ test('after the first email they say they sent, reminders are offered once', asy
   await page.route((url) => url.pathname === '/rest/v1/email_reminders', (route) => {
     const method = route.request().method();
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    if (method === 'GET') return route.fulfill({ headers: cors, json: on ? [{ user_id: 'u1' }] : [] });
+    if (method === 'GET') return route.fulfill({ headers: cors, json: on ? [{ is_on: true }] : [] });
     on = method === 'POST';
     return route.fulfill({ status: 201, headers: cors });
   });

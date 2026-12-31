@@ -53,7 +53,7 @@ const SECTIONS: Section[] = [
           <li>Drafts of emails to researchers (subject and message), your notes on papers, including passages you add to them, and the passages you highlight. A researcher’s email address isn’t saved as part of a draft, but anything you type into the subject or message is.</li>
           <li>What you send us if you email us.</li>
           <li>If you tell us you sent an email to a researcher, or send it from Scholarly, a list entry with their name and university, the dates, where it stands, what you wrote and your follow-up. It has no email address.</li>
-          <li>If you turn on follow-up reminder emails: that you did, and which researchers we’ve already reminded you about. Turn them off in “Your emails” on your Dashboard or with the link in any reminder.</li>
+          <li>If you turn on follow-up reminder emails: whether they’re on (kept if you turn them off), and which researchers we’ve already reminded you about. Turn them off in “Your emails” on your Dashboard or with the link in any reminder.</li>
         </ul>
         <h3>What you do</h3>
         <ul>

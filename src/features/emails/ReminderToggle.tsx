@@ -17,8 +17,8 @@ export function useReminders() {
     if (!account) return;
     let open = true;
     (async () => {
-      const { data, error } = await getSupabaseClient().from('email_reminders').select('user_id').eq('user_id', account).maybeSingle();
-      if (open && !error) setState({ owner: account, on: data !== null });
+      const { data, error } = await getSupabaseClient().from('email_reminders').select('is_on').eq('user_id', account).maybeSingle();
+      if (open && !error) setState({ owner: account, on: data?.is_on === true });
     })().catch(() => {});
     return () => { open = false; };
   }, [account]);
@@ -30,8 +30,10 @@ export function useReminders() {
     let saved = false;
     try {
       const table = getSupabaseClient().from('email_reminders');
-      const { error } = on ? await table.insert({ user_id: account }) : await table.delete().eq('user_id', account);
-      if (error && error.code !== '23505') throw error; // 23505: already on, from another device
+      // The row is kept when reminders are turned off, so turning them on again may find it already there (23505)
+      let { error } = on ? await table.insert({ user_id: account }) : await table.update({ is_on: false }).eq('user_id', account);
+      if (on && error?.code === '23505') ({ error } = await getSupabaseClient().from('email_reminders').update({ is_on: true }).eq('user_id', account));
+      if (error) throw error;
       setState({ owner: account, on });
       saved = true;
     } catch {
