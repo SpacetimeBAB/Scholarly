@@ -43,6 +43,7 @@
 .question p { margin: 0; font-size: 15px; font-weight: 500; }
 
 .offer { flex-basis: 100%; }
+@media (max-width: 640px) { .offer { justify-content: center; padding: var(--space-3); text-align: center; } .offer p { flex-basis: 100%; } }
 
 /* Profile note */
 .emailed { margin: var(--space-3) 0 0; font-size: 13px; color: var(--cobalt); }
