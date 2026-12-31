@@ -5,6 +5,8 @@
 // Location comes from the browser's location button or a typed ZIP/city; only a coarse geohash and place name are kept.
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { errorText } from '../../lib/client/api';
+import { keeper, recall } from '../../lib/client/memory';
 import { ENOUGH, RADIUS_STEPS_MILES } from '../../lib/projects/steps';
 import type { NearbyPreprint, ProjectSource, ProjectSummary } from '../../lib/projects/types';
 import { updatePreferences, type Interest, type StoredLocation } from '../../storage/preferences';
@@ -31,7 +33,9 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
   const [more, setMore] = useState({ key: '', count: 0 }); // extra rows asked for, forgotten when the search changes
   const areaId = interest?.id ?? '';
   const key = `${areaId}@${location?.geohash ?? ''}`;
-  const loading = interest !== null && (source !== null || (location !== null && loaded?.key !== key)); // a request is still due or in flight
+  const known = source ? undefined : recall<Found>(`nearby:${key}`); // fetched before, on an earlier visit
+  const current: Loaded | null = loaded?.key === key ? loaded : known ? { key, found: known, error: null } : null;
+  const loading = interest !== null && (source !== null || (location !== null && !current)); // a request is still due or in flight
 
   // Fetches nearby research for the active area and stores the resolved place.
   useEffect(() => {
@@ -39,20 +43,31 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
     if (!source && loaded?.key === key) return;
     const controller = new AbortController();
     (async () => {
+      const hit = source ? undefined : recall<Found>(`nearby:${key}`);
+      if (hit) { setLoaded({ key, found: hit, error: null }); return; }
+      const keep = keeper();
+      let complete = true; // an answer with something missing is asked for again next time
       const where = source ?? { geohash: location!.geohash };
       const reply = await fetchProjects(where, interest.label, controller.signal);
       const resolved = reply.location;
       const nextLocation = source && resolved ? { geohash: resolved.geohash, label: resolved.label } : location!;
-      const found: Found = reply.outsideUs
-        ? { kind: 'people', people: (await fetchNear({ geohash: nextLocation.geohash }, interest.label, controller.signal)).recommendations ?? [] }
-        : { kind: 'projects', projects: reply.projects ?? [], radiusMiles: reply.radiusMiles!, closeCount: reply.closeCount!, missing: reply.missing ?? [], preprints: reply.preprints ?? [], preprintsFailed: Boolean(reply.preprintsFailed) };
+      let found: Found;
+      if (reply.outsideUs) {
+        const near = await fetchNear({ geohash: nextLocation.geohash }, interest.label, controller.signal);
+        complete = !near.partial && !near.unverified;
+        found = { kind: 'people', people: near.recommendations ?? [] };
+      } else {
+        found = { kind: 'projects', projects: reply.projects ?? [], radiusMiles: reply.radiusMiles!, closeCount: reply.closeCount!, missing: reply.missing ?? [], preprints: reply.preprints ?? [], preprintsFailed: Boolean(reply.preprintsFailed) };
+        complete = !found.missing.length && !found.preprintsFailed;
+      }
       setLoaded({ key: `${areaId}@${nextLocation.geohash}`, found, error: null });
       if (found.kind === 'projects' ? found.projects.length + found.preprints.length : found.people.length) recordProgress('search', areaId); // counts once per research area
       if (source) { updatePreferences((p) => ({ ...p, location: nextLocation })); setSource(null); }
+      if (complete) keep(`nearby:${areaId}@${nextLocation.geohash}`, found); // after the save: a new place clears what was remembered
     })().catch((e: unknown) => {
       if (e instanceof DOMException && e.name === 'AbortError') return;
       setSource(null);
-      setLoaded({ key, found: null, error: e instanceof Error ? e.message : 'Could not load nearby research.' });
+      setLoaded({ key, found: null, error: errorText(e, 'Could not load nearby research.') });
     });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,7 +77,7 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
 
   useReportLoading('nearby', loading); // the onboarding mist waits for this
 
-  const found = !loading && interest && location ? loaded?.found ?? null : null;
+  const found = !loading && interest && location ? current?.found ?? null : null;
   const total = found ? (found.kind === 'projects' ? found.projects.length : found.people.length) : 0;
 
   return (
@@ -71,7 +86,7 @@ export default function Nearby({ interest, location }: { interest: Interest | nu
       {location && <p className={styles.near}>Near: {location.label} <button type="button" className={styles.linkButton} onClick={forgetLocation}>Change</button></p>}
       {!location && <LocationPicker onPick={setSource} busy={loading} />}
       {!interest && <p className={styles.empty}>Choose a research area to see researchers nearby.</p>}
-      {loaded?.key === key && loaded.error && <p role="alert" className={styles.error}>{loaded.error}</p>}
+      {current?.error && <p role="alert" className={styles.error}>{current.error}</p>}
       {loading && <ul className={styles.list} aria-busy="true">{[0, 1, 2, 3].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
       {found?.kind === 'projects' && <ProjectRows found={found} shown={shown} />}
       {found?.kind === 'people' && (found.people.length === 0

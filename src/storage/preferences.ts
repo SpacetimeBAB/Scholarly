@@ -248,6 +248,9 @@ export function getPreferences(): Preferences {
   return cache;
 }
 
+// Whose preferences are loaded (null when signed out).
+export const getPreferencesOwner = () => owner;
+
 // Switches to another account's preferences (also call after claiming, to reread them).
 export function setPreferencesOwner(next: string | null) {
   owner = next;

@@ -3,9 +3,9 @@
 // Reader: one paper inside Scholarly. The PDF when a free copy can be shown, otherwise the abstract and an honest link out.
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useReply } from '../../lib/client/useReply';
 import type { Paper } from '../../lib/papers/mapper';
 import { areaOfPaper } from '../../lib/papers/recommend';
-import { localReset } from '../../lib/resetTime';
 import { usePreferences } from '../../storage/usePreferences';
 import { addRead, DRAFT_MAX, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
@@ -21,7 +21,8 @@ import styles from './Papers.module.css';
 import ZoomControl from './ZoomControl';
 
 const READ_AFTER_MS = 30_000; // time on screen before a paper counts as read
-type State = { paper: Paper | null; readable: boolean; error: string | null };
+type Details = { paper?: Paper; readable?: boolean };
+const withPaper = (reply: Details) => (reply.paper ? reply : undefined);
 type Panel = 'notes' | 'ask' | null;
 const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2];
 const PANEL_KEY = 'scholarly.reader.panel.v1'; // remembers that the student closed the notes
@@ -71,8 +72,6 @@ function placeField(range: Range, dots: boolean) {
 
 export default function Reader({ id, title, aiReady }: { id: string; title: string; aiReady: boolean }) {
   const router = useRouter();
-  const [state, setState] = useState<State>({ paper: null, readable: false, error: null });
-  const [attempt, setAttempt] = useState(0);
   const [pdf, setPdf] = useState<{ ready: boolean; error: string | null; attempt: number }>({ ready: false, error: null, attempt: 0 });
   const openByDefault = useSyncExternalStore(watchWidth, notesByDefault, () => false);
   const [chosen, setChosen] = useState<Panel | undefined>(undefined); // undefined until the student opens or closes it
@@ -160,23 +159,11 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
   const [picked, setPicked] = useState<Open | null>(null); // the live selection, or a saved highlight that was clicked
   const [markProblem, setMarkProblem] = useState('');
   const body = useRef<HTMLDivElement>(null);
-  const { paper, readable, error } = state;
-  useReportLoading('papers', !paper && !error); // a paper link can be the first page a student sees
-
   // Fetches the paper's details.
-  useEffect(() => {
-    const controller = new AbortController();
-    (async () => {
-      const response = await fetch(`/api/papers/${id}`, { signal: controller.signal });
-      const data = await response.json().catch(() => ({})) as { paper?: Paper; readable?: boolean; error?: string };
-      if (!response.ok || !data.paper) throw new Error(localReset(data.error ?? 'Paper details are temporarily unavailable.'));
-      setState({ paper: data.paper, readable: data.readable === true, error: null });
-    })().catch((e: unknown) => {
-      if (controller.signal.aborted) return;
-      setState({ paper: null, readable: false, error: e instanceof Error ? e.message : 'Paper details are temporarily unavailable.' });
-    });
-    return () => controller.abort();
-  }, [id, attempt]);
+  const { data, error, retry } = useReply<Details>(`/api/papers/${id}`, { fallback: 'Paper details are temporarily unavailable.', read: withPaper });
+  const paper = data?.paper ?? null;
+  const readable = data?.readable === true;
+  useReportLoading('papers', !paper && !error); // a paper link can be the first page a student sees
 
   // Counts the paper as read once it has been on screen for a while.
   const onScreen = Boolean(paper) && (!readable || pdf.ready || Boolean(pdf.error));
@@ -320,7 +307,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
             )}
             <div className={styles.body}>
               {!paper && !error && <><div className={styles.line} /><div className={styles.line} /><div className={styles.line} /></>}
-              {error && <p role="alert" className={styles.error}>{error} <button type="button" className={styles.linkButton} onClick={() => { setState({ paper: null, readable: false, error: null }); setAttempt((n) => n + 1); }}>Try again</button></p>}
+              {error && <p role="alert" className={styles.error}>{error} <button type="button" className={styles.linkButton} onClick={retry}>Try again</button></p>}
               {paper && !readable && (
                 <div className={styles.sheetText}>
                   <p className={styles.notice} role="status">

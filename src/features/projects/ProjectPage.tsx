@@ -2,7 +2,8 @@
 
 // ProjectPage: one research project in the researcher profile's look: the goal, where it happens and who is on it.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useReply } from '../../lib/client/useReply';
 import { decodeGeohash, distanceInKilometers } from '../../lib/recommendations/geohash';
 import type { ProjectDetail } from '../../lib/projects/types';
 import { usePreferences } from '../../storage/usePreferences';
@@ -13,26 +14,14 @@ import own from './Project.module.css';
 import PersonRow from './PersonRow';
 import Publications from './Publications';
 
+const asIs = (reply: ProjectDetail) => reply;
+
 export default function ProjectPage({ id }: { id: string }) {
   const prefs = usePreferences();
-  const [loaded, setLoaded] = useState<{ project: ProjectDetail | null; error: string | null } | null>(null);
-  const [attempt, setAttempt] = useState(0);
   const [whole, setWhole] = useState(false); // the rest of a long summary
-
   // Fetches the project
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/projects/${encodeURIComponent(id)}`, { signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json().catch(() => null) as (ProjectDetail & { error?: string }) | null;
-        if (!response.ok || !data) throw new Error(data?.error ?? 'Could not load this project.');
-        setLoaded({ project: data, error: null });
-      })
-      .catch((e: unknown) => { if (!controller.signal.aborted) setLoaded({ project: null, error: e instanceof Error ? e.message : 'Could not load this project.' }); });
-    return () => controller.abort();
-  }, [id, attempt]);
+  const { data: project, error, retry } = useReply<ProjectDetail>(`/api/projects/${encodeURIComponent(id)}`, { fallback: 'Could not load this project.', read: asIs });
 
-  const project = loaded?.project ?? null;
   // The distance is worked out here from the student's coarse area.
   const d = project && project.latitude !== null && project.longitude !== null && prefs.location
     ? miles(distanceInKilometers(decodeGeohash(prefs.location.geohash), { latitude: project.latitude, longitude: project.longitude }))
@@ -46,8 +35,8 @@ export default function ProjectPage({ id }: { id: string }) {
     <main className={dash.page}>
       <p className={own.back}><Link className={styles.textLink} href="/dashboard">← Back to Nearby research</Link></p>
       <div className={`panel ${styles.panel}`}>
-        {loaded?.error && <p role="alert" className={`${styles.pad} ${styles.error}`}>{loaded.error} <button type="button" className={styles.linkButton} onClick={() => { setLoaded(null); setAttempt((a) => a + 1); }}>Try again</button></p>}
-        {!loaded && <ul className={`${styles.pad} ${styles.list}`} aria-busy="true" aria-label="Loading project">{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
+        {error && <p role="alert" className={`${styles.pad} ${styles.error}`}>{error} <button type="button" className={styles.linkButton} onClick={retry}>Try again</button></p>}
+        {!project && !error && <ul className={`${styles.pad} ${styles.list}`} aria-busy="true" aria-label="Loading project">{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
         {project && (
           // The same wrapper as a researcher profile, so the two columns stack on narrow screens
           <div className={styles.profileCol}>
