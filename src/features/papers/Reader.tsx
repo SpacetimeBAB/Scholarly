@@ -245,7 +245,8 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
 
   // Opens the field on a highlight that was clicked or tapped.
   const openMark = (e: MouseEvent) => {
-    if (!body.current || window.getSelection()?.isCollapsed === false || (e.target as Element).closest('a, button')) return;
+    // A browser too old to colour highlights (one synced from another device, say) has nothing to click
+    if (!canHighlight() || !body.current || window.getSelection()?.isCollapsed === false || (e.target as Element).closest('a, button')) return;
     const found = highlightAt(body.current, marks, e.clientX, e.clientY);
     if (!found) return;
     const range = found.ranges[0];
