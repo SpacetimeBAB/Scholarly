@@ -1,6 +1,7 @@
 // Account saving: which copy wins, and that neither side's writing is silently dropped.
 import { test, expect } from '@playwright/test';
 import { syncOnce, type Local, type Mark, type Remote, type RemoteRow } from '../src/storage/accountSync';
+import { followUpDue, listEmails, mergeEmails, newEmail, removeEmail } from '../src/storage/outreach';
 import { adoptOldDrafts, claimPreferences, declineDrafts, draftsToClaim, emptyPreferences, makeInterest, mergeDrafts, mergeResearch, noResearch, preferencesKey, PREFERENCES_KEY, researchOf, type Research } from '../src/storage/preferences';
 import { emptyProfile, noPaper, paperOf, type Paper } from '../src/storage/profile';
 
@@ -79,7 +80,7 @@ test('research areas changed in two places are combined', async () => {
 
 test('the account copy of the preferences holds no key or location', () => {
   const prefs = { ...emptyPreferences(), byoKey: 'sk-secret', location: { geohash: 'dr5ru', label: 'Somewhere' }, note: 'stars' };
-  expect(Object.keys(researchOf(prefs)).sort()).toEqual(['activeId', 'drafts', 'interests', 'note', 'onboarded', 'reads', 'terms']);
+  expect(Object.keys(researchOf(prefs)).sort()).toEqual(['activeId', 'drafts', 'emails', 'interests', 'note', 'onboarded', 'reads', 'terms']);
 });
 
 test('signed-out choices move into one account only', () => {
@@ -114,4 +115,21 @@ test('signed-out drafts are not moved without asking, and a no is remembered unt
   expect(Object.keys(draftsToClaim(storage, 'u'))).toEqual(['A1']);
   declineDrafts(storage, 'u');
   expect(draftsToClaim(storage, 'u')).toEqual({});
+});
+
+test('emails on the list merge by the newest change, so a removal reaches other devices', () => {
+  const sent = newEmail({ name: 'Dr. Ada Ray', university: 'MIT', subject: 'Hi', text: 'Hello' }, new Date('2026-12-01T12:00:00Z'));
+  const removed = removeEmail({ A1: sent }, 'A1', new Date('2026-12-02T12:00:00Z'));
+  const merged = mergeEmails({ A1: sent }, removed);
+  expect(listEmails(merged)).toEqual([]);
+  expect(merged.A1.text).toBe('');
+  expect(researchOf({ emails: merged }).emails).toEqual(merged);
+});
+
+test('a follow-up is due after a week of waiting, and only once', () => {
+  const sent = newEmail({ name: 'Dr. Ada Ray', university: 'MIT', subject: 'Hi', text: 'Hello' }, new Date('2026-12-01T12:00:00Z'));
+  expect(followUpDue(sent, new Date('2026-12-07T12:00:00Z'))).toBe(false);
+  expect(followUpDue(sent, new Date('2026-12-08T12:00:00Z'))).toBe(true);
+  expect(followUpDue({ ...sent, status: 'replied' }, new Date('2026-12-20T12:00:00Z'))).toBe(false);
+  expect(followUpDue({ ...sent, followedUpAt: '2026-12-09T12:00:00Z' }, new Date('2026-12-20T12:00:00Z'))).toBe(false);
 });

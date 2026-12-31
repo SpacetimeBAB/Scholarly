@@ -2,6 +2,8 @@
 // Each account (and signed out) has its own copy in this browser, so people sharing a computer don't see each other's.
 // It also holds email drafts to researchers. AccountSync keeps the areas, note and drafts on the account; the AI count and key never leave the browser.
 
+import { emailsOf, mergeEmails, type SentEmails } from './outreach';
+
 export const PREFERENCES_KEY = 'scholarly.preferences.v1';
 export const AI_DAILY_LIMIT = 5;
 
@@ -34,6 +36,8 @@ export type Preferences = {
   location: StoredLocation | null;
   /** Email drafts by researcher id. Private to the student. */
   drafts: Drafts;
+  /** Researchers they say they emailed, by researcher id. Private to the student. */
+  emails: SentEmails;
   /** Terms explained inside papers, oldest first. */
   terms: string[];
   /** Papers read, oldest first. */
@@ -48,7 +52,7 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 export const today = (now = new Date()) => now.toISOString().slice(0, 10);
 
 export function emptyPreferences(now = new Date()): Preferences {
-  return { onboarded: false, interests: [], activeId: null, note: '', location: null, drafts: {}, terms: [], reads: [], ai: { day: today(now), used: 0 }, byoKey: null };
+  return { onboarded: false, interests: [], activeId: null, note: '', location: null, drafts: {}, emails: {}, terms: [], reads: [], ai: { day: today(now), used: 0 }, byoKey: null };
 }
 
 // Rebuilds a saved term list: valid terms only, no repeats.
@@ -112,6 +116,7 @@ export function readPreferences(storage: StorageLike | null, now = new Date(), k
       note: typeof parsed.note === 'string' ? parsed.note : '',
       location: parsed.location && typeof parsed.location.geohash === 'string' && typeof parsed.location.label === 'string' ? parsed.location : null,
       drafts: draftsOf(parsed.drafts),
+      emails: emailsOf(parsed.emails),
       terms: termsOf(parsed.terms),
       reads: readsOf(parsed.reads),
       ai,
@@ -133,15 +138,15 @@ export function setActive(prefs: Preferences, id: string): Preferences {
 }
 
 // ---- what goes to the account ----
-export type Research = Pick<Preferences, 'onboarded' | 'interests' | 'activeId' | 'note' | 'drafts' | 'terms' | 'reads'>;
+export type Research = Pick<Preferences, 'onboarded' | 'interests' | 'activeId' | 'note' | 'drafts' | 'emails' | 'terms' | 'reads'>;
 
 /** The part of the preferences that is saved to the account, rebuilt from known fields only. */
 export function researchOf(value: unknown): Research {
-  const { onboarded, interests, activeId, note, drafts, terms, reads } = readPreferences({ getItem: () => JSON.stringify(value ?? {}), setItem: () => {} });
-  return { onboarded, interests: interests.map(({ id, field, subfield, label }) => ({ id, field, subfield, label })), activeId, note, drafts, terms, reads };
+  const { onboarded, interests, activeId, note, drafts, emails, terms, reads } = readPreferences({ getItem: () => JSON.stringify(value ?? {}), setItem: () => {} });
+  return { onboarded, interests: interests.map(({ id, field, subfield, label }) => ({ id, field, subfield, label })), activeId, note, drafts, emails, terms, reads };
 }
 
-export const noResearch = (research: Research) => research.interests.length === 0 && !research.note && Object.keys(research.drafts).length === 0 && research.terms.length === 0 && research.reads.length === 0;
+export const noResearch = (research: Research) => research.interests.length === 0 && !research.note && Object.keys(research.drafts).length === 0 && Object.keys(research.emails).length === 0 && research.terms.length === 0 && research.reads.length === 0;
 
 /** One draft per researcher: the one edited last wins. */
 export function mergeDrafts(device: Drafts, account: Drafts): Drafts {
@@ -157,7 +162,7 @@ export const replacedDrafts = (from: Drafts, kept: Drafts) => Object.fromEntries
 /** Both copies changed: keep every area from both. The note typed on this device wins, unless there is none. */
 export function mergeResearch(device: Research, account: Research): Research {
   const interests = [...device.interests, ...account.interests.filter((a) => !device.interests.some((d) => d.id === a.id))];
-  return researchOf({ onboarded: device.onboarded || account.onboarded, interests, activeId: device.activeId ?? account.activeId, note: device.note || account.note, drafts: mergeDrafts(device.drafts, account.drafts), terms: [...account.terms, ...device.terms], reads: [...account.reads, ...device.reads] });
+  return researchOf({ onboarded: device.onboarded || account.onboarded, interests, activeId: device.activeId ?? account.activeId, note: device.note || account.note, drafts: mergeDrafts(device.drafts, account.drafts), emails: mergeEmails(device.emails, account.emails), terms: [...account.terms, ...device.terms], reads: [...account.reads, ...device.reads] });
 }
 
 // ---- whose preferences are these ----

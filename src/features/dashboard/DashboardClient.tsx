@@ -3,6 +3,7 @@
 // DashboardClient: the Dashboard screen. One white panel: the Researching menu on top, then question search + reads | nearby research.
 import { useState } from 'react';
 import { usePreferences } from '../../storage/usePreferences';
+import EmailsButton from '../emails/EmailsButton';
 import Ask from './Ask';
 import Nearby from './Nearby';
 import Onboarding from './Onboarding';
@@ -17,7 +18,9 @@ export default function DashboardClient() {
 
   return (
     <main className={styles.page}>
-      <ResearchingMenu prefs={prefs} onEdit={() => setEditing(true)} />
+      <ResearchingMenu prefs={prefs} onEdit={() => setEditing(true)}>
+        <EmailsButton />
+      </ResearchingMenu>
       <div className={`panel ${styles.panel}`}>
         <div className={styles.left}>
           <Ask prefs={prefs} />

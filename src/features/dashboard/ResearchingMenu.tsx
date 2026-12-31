@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { setActive, updatePreferences, type Preferences } from '../../storage/preferences';
 import styles from './Dashboard.module.css';
 
-export default function ResearchingMenu({ prefs, onEdit }: { prefs: Preferences; onEdit: () => void }) {
+export default function ResearchingMenu({ prefs, onEdit, children }: { prefs: Preferences; onEdit: () => void; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
@@ -39,6 +39,7 @@ export default function ResearchingMenu({ prefs, onEdit }: { prefs: Preferences;
           <button type="button" className={styles.menuEdit} onClick={() => { setOpen(false); onEdit(); }}>Edit areas</button>
         </div>
       )}
+      {children}
     </div>
   );
 }
