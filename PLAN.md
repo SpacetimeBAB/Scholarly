@@ -77,6 +77,11 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Privacy Policy (drafted at /privacy; same approval; covers the note, location geohash, local storage, minors)
 - [x] Cookie notice (a section of the Privacy Policy; no banner, since only sign-in cookies are set)
 
+## Speed and cleanup (Dec 31)
+- [x] Review, then three workstreams (PRs 64, 65, 66): researcher search route split and server helpers shared; returning to a tab shows the last results with no new request (cleared on area or location change, sign-out, account switch); account library loads only when someone may be signed in; unused packages, files and one unused route removed
+- [ ] After launch: merge the two database-client folders (`lib/supabase`, `src/utils/supabase`)
+- [ ] Optional, low priority: fewer component redraws while typing drafts and notes
+
 ## Later
 - [x] Home scroll sections: story and five self-playing demos (Dec 28). His revisions (Dec 28): continuous faded background, frosted nav on scroll, two-column story with research-habit captions (wording awaits his OK), map colors, no pretend share link. Reviewed with the pr-review skill (Dec 28): reduced-motion, phone and short-screen fixes. Open: "guides to writing" emails (first one built, see Guides)
 - [x] His iPad test (Dec 29): Home no longer moves or re-places words when the browser toolbar slides away; turning the tablet resizes it; figures fade in; the title block is in the second column on two-column screens. Tested by simulation only, awaiting his check on the iPad
