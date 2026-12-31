@@ -102,6 +102,8 @@ function Page({ pdfjs, doc, number, width, ratio }: { pdfjs: Pdfjs; doc: Doc; nu
       const layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport });
       stop = () => { render.cancel(); layer.cancel(); };
       await Promise.all([render.promise, layer.render()]);
+      // Tells the reader this page's text is ready to be highlighted
+      if (!cancelled) el.dispatchEvent(new Event('page-drawn', { bubbles: true }));
     })().catch(() => { if (!cancelled) el.textContent = `Page ${number} could not be drawn.`; });
     return () => { cancelled = true; stop(); canvas.width = 0; el.replaceChildren(); };
   }, [doc, pdfjs, near, number, width]);

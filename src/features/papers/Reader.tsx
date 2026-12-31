@@ -2,16 +2,19 @@
 
 // Reader: one paper inside Scholarly. The PDF when a free copy can be shown, otherwise the abstract and an honest link out.
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import type { Paper } from '../../lib/papers/mapper';
 import { areaOfPaper } from '../../lib/papers/recommend';
 import { localReset } from '../../lib/resetTime';
+import { usePreferences } from '../../storage/usePreferences';
 import { addRead, DRAFT_MAX, getPreferences, paperNoteKey, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { morph, reducedMotion } from '../../ui/morph';
 import { useReportLoading } from '../dashboard/loadingStore';
 import AskField, { type Picked } from './AskField';
 import AskPanel from './AskPanel';
+import HighlightDots from './HighlightDots';
+import { addHighlight, canHighlight, clearPaint, highlightAt, highlightsOf, paintHighlights, saveHighlights, segmentsOf, type Color, type Mark, type Segment } from './highlights';
 import Notes, { saveNote } from './Notes';
 import PdfView from './PdfView';
 import styles from './Papers.module.css';
@@ -47,6 +50,24 @@ const ScreenIcon = ({ exit }: { exit?: boolean }) => (
 // On touch screens: the upper share of the screen where the system copy menu may land under a highlight, and the height it needs
 const TOP_ZONE = 0.5;
 const SYSTEM_MENU_HEIGHT = 52;
+const FIELD_HEIGHT = 56;
+const DOTS_HEIGHT = 48; // the colour dots under the field
+
+// What the field is open on: a fresh selection (parts), or a highlight already saved (mark)
+type Open = Picked & { parts: Segment[]; mark?: Mark };
+
+// Where the field goes, under a passage
+function placeField(range: Range, dots: boolean) {
+  const box = range.getBoundingClientRect();
+  const half = Math.min(150, window.innerWidth / 2 - 8);
+  const x = Math.min(Math.max(box.left + box.width / 2, half + 8), window.innerWidth - half - 8);
+  const lowest = window.innerHeight - FIELD_HEIGHT - (dots ? DOTS_HEIGHT : 0);
+  // Touch screens: the system's copy menu sits above the highlight, but drops below it when the highlight is near the top, right where this field goes.
+  // So in the upper half the field moves down past where that menu would be (harmless if the menu stayed above).
+  let y = Math.min(box.bottom + 8, lowest);
+  if (window.matchMedia('(pointer: coarse)').matches && box.top < window.innerHeight * TOP_ZONE) y = Math.min(box.bottom + 8 + SYSTEM_MENU_HEIGHT, lowest);
+  return { x, y };
+}
 
 export default function Reader({ id, title, aiReady }: { id: string; title: string; aiReady: boolean }) {
   const router = useRouter();
@@ -136,7 +157,8 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
   const [passage, setPassage] = useState('');
   const [typed, setTyped] = useState(''); // a question typed under a highlight, on its way to the panel
   const [summarize, setSummarize] = useState(false); // the header's Summarize button, likewise
-  const [picked, setPicked] = useState<Picked | null>(null); // the live highlight
+  const [picked, setPicked] = useState<Open | null>(null); // the live selection, or a saved highlight that was clicked
+  const [markProblem, setMarkProblem] = useState('');
   const body = useRef<HTMLDivElement>(null);
   const { paper, readable, error } = state;
   useReportLoading('papers', !paper && !error); // a paper link can be the first page a student sees
@@ -177,27 +199,73 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
   // Offers the "Questions?" field under whatever is highlighted inside the paper.
   useEffect(() => {
     let timer = 0;
+    const typing = () => Boolean(document.activeElement?.closest('[data-ask-field]')); // the student is typing about it
+    const keepSaved = () => setPicked((p) => (p?.mark ? p : null)); // a clicked highlight isn't a selection
     const look = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        if (document.activeElement?.closest('[data-ask-field]')) return; // the student is typing about it
+        if (typing()) return;
         const selection = window.getSelection();
         const text = selection?.toString().replace(/\s+/g, ' ').trim() ?? '';
-        if (!selection || selection.isCollapsed || text.length < 2 || !body.current?.contains(selection.getRangeAt(0).commonAncestorContainer)) return setPicked(null);
-        const box = selection.getRangeAt(0).getBoundingClientRect();
-        const half = Math.min(150, window.innerWidth / 2 - 8);
-        const x = Math.min(Math.max(box.left + box.width / 2, half + 8), window.innerWidth - half - 8);
-        // Touch screens: the system's copy menu sits above the highlight, but drops below it when the highlight is near the top, right where this field goes.
-        // So in the upper half the field moves down past where that menu would be (harmless if the menu stayed above).
-        let y = Math.min(box.bottom + 8, window.innerHeight - 56);
-        if (window.matchMedia('(pointer: coarse)').matches && box.top < window.innerHeight * TOP_ZONE) y = Math.min(box.bottom + 8 + SYSTEM_MENU_HEIGHT, window.innerHeight - 56);
-        setPicked({ text: text.slice(0, 1200), x, y, range: selection.getRangeAt(0).cloneRange() });
+        if (!selection || selection.isCollapsed || text.length < 2 || !body.current?.contains(selection.getRangeAt(0).commonAncestorContainer)) return keepSaved();
+        const range = selection.getRangeAt(0).cloneRange();
+        const parts = canHighlight() ? segmentsOf(body.current, range) : [];
+        setMarkProblem('');
+        setPicked({ text: text.slice(0, 1200), ...placeField(range, parts.length > 0), range, parts });
       }, 200);
     };
+    // A clicked highlight's field closes on a scroll, an outside press or Escape
+    const scrolled = () => { if (!typing()) setPicked((p) => (p?.mark ? null : p)); look(); };
+    const pressed = (e: PointerEvent) => { if (!(e.target as Element).closest('[data-ask-field]')) setPicked((p) => (p?.mark ? null : p)); };
+    const escaped = (e: KeyboardEvent) => { if (e.key === 'Escape') setPicked((p) => (p?.mark ? null : p)); };
     document.addEventListener('selectionchange', look);
-    window.addEventListener('scroll', look, { passive: true, capture: true }); // capture: full screen scrolls inside its own box
-    return () => { document.removeEventListener('selectionchange', look); window.removeEventListener('scroll', look, { capture: true }); window.clearTimeout(timer); };
+    document.addEventListener('pointerdown', pressed);
+    document.addEventListener('keydown', escaped);
+    window.addEventListener('scroll', scrolled, { passive: true, capture: true }); // capture: full screen scrolls inside its own box
+    return () => {
+      document.removeEventListener('selectionchange', look);
+      document.removeEventListener('pointerdown', pressed);
+      document.removeEventListener('keydown', escaped);
+      window.removeEventListener('scroll', scrolled, { capture: true });
+      window.clearTimeout(timer);
+    };
   }, []);
+
+  // Colours the saved highlights, again whenever a page of the PDF is drawn or the text on screen changes.
+  const drafts = usePreferences().drafts;
+  const marks = useMemo(() => highlightsOf(drafts, id), [drafts, id]);
+  useEffect(() => {
+    const root = body.current;
+    if (!root) return;
+    const paint = () => paintHighlights(root, marks);
+    paint();
+    root.addEventListener('page-drawn', paint);
+    return () => { root.removeEventListener('page-drawn', paint); clearPaint(); };
+  }, [marks, paper, pdf.error]);
+
+  // Opens the field on a highlight that was clicked or tapped.
+  const openMark = (e: MouseEvent) => {
+    // A browser too old to colour highlights (one synced from another device, say) has nothing to click
+    if (!canHighlight() || !body.current || window.getSelection()?.isCollapsed === false || (e.target as Element).closest('a, button')) return;
+    const found = highlightAt(body.current, marks, e.clientX, e.clientY);
+    if (!found) return;
+    const range = found.ranges[0];
+    const text = found.ranges.map(String).join(' ').replace(/\s+/g, ' ').trim().slice(0, 1200);
+    setMarkProblem('');
+    setPicked({ text, ...placeField(range, true), range, parts: found.highlight.parts, mark: found.highlight });
+  };
+
+  // Saves a new colour (or removes the highlight), then puts the field away.
+  const changeMarks = (work: (title: string) => void) => {
+    try { work(paper?.title ?? title); }
+    catch { setMarkProblem('This highlight couldn’t be saved.'); return; }
+    setPicked(null);
+    window.getSelection()?.removeAllRanges();
+  };
+  const colour = (color: Color) => changeMarks((name) => {
+    if (picked!.mark) saveHighlights(id, name, [{ ...picked!.mark, color }]);
+    else addHighlight(id, name, marks, picked!.parts, color);
+  });
 
   const ready = useCallback(() => setPdf((p) => ({ ...p, ready: true })), []);
   const failed = useCallback((message: string) => setPdf((p) => ({ ...p, error: message })), []);
@@ -216,7 +284,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
   const abstract = paper && (
     <section className={styles.abstractBlock}>
       <h2 className={styles.heading}>Abstract</h2>
-      <p className={styles.abstract}>{paper.abstract || 'No abstract is available for this paper.'}</p>
+      <p className={styles.abstract} data-abstract>{paper.abstract || 'No abstract is available for this paper.'}</p>
     </section>
   );
 
@@ -244,7 +312,7 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
             )}
           </header>
           {/* The desk the paper lies on */}
-          <div ref={body} className={`${styles.desk} ${full ? styles.full : ''}`}>
+          <div ref={body} className={`${styles.desk} ${full ? styles.full : ''}`} onClick={openMark}>
             {full && <button ref={exitButton} type="button" className={`${styles.fullButton} ${styles.exitFull}`} aria-label="Exit full screen" title="Exit full screen" onClick={toggleFull}><ScreenIcon exit /></button>}
             {reading && pdf.ready && (
               <ZoomControl percent={Math.round(ZOOMS[zoom] * 100)} canOut={zoom > 0} canIn={zoom < ZOOMS.length - 1}
@@ -289,8 +357,11 @@ export default function Reader({ id, title, aiReady }: { id: string; title: stri
       {/* Stays in reach while scrolling a long paper */}
       {paper && !panel && <button ref={opener} type="button" className={styles.openPanel} aria-controls="paper-side" onClick={(e) => setPanel('notes', e.currentTarget)}>Notes &amp; questions</button>}
       {picked && paper && (
-        <AskField key={picked.text} picked={picked} onClose={() => setPicked(null)}
-          onAsk={(question) => { setPassage(picked.text); setTyped(question); setPanel('ask'); setPicked(null); window.getSelection()?.removeAllRanges(); }} />
+        <AskField key={`${picked.mark?.id ?? ''}${picked.text}`} picked={picked} onClose={() => setPicked(null)}
+          onAsk={(question) => { setPassage(picked.text); setTyped(question); setPanel('ask'); setPicked(null); window.getSelection()?.removeAllRanges(); }}>
+          {picked.parts.length > 0 && <HighlightDots current={picked.mark?.color} problem={markProblem} onPick={colour}
+            onRemove={picked.mark ? () => changeMarks((name) => saveHighlights(id, name, [], [picked.mark!.id])) : undefined} />}
+        </AskField>
       )}
     </main>
   );

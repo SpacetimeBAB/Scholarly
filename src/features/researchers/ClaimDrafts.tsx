@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { backupDrafts, declineDrafts, draftsToClaim, dropSignedOutDrafts, mergeDrafts, PAPER_NOTE_PREFIX, replacedDrafts, updatePreferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
+import { HIGHLIGHT_PREFIX } from '../papers/highlights';
 import Modal from '../../ui/Modal';
 import { useSync } from '../account/syncStore';
 import styles from './Researchers.module.css';
@@ -15,13 +16,15 @@ export default function ClaimDrafts() {
   const [problem, setProblem] = useState('');
   const found = account && researchReady && hasAreas && answered !== account ? Object.entries(draftsToClaim(window.localStorage, account)) : [];
   // Notes on papers are kept alongside email drafts, so the question names both.
-  const emails = found.filter(([key]) => !key.startsWith(PAPER_NOTE_PREFIX));
-  const notes = found.length - emails.length;
+  const emails = found.filter(([key]) => !key.startsWith(PAPER_NOTE_PREFIX) && !key.startsWith(HIGHLIGHT_PREFIX));
+  // A paper's note and its highlights count once per paper
+  const notes = new Set(found.map(([key]) => (key.startsWith(PAPER_NOTE_PREFIX) ? key.slice(PAPER_NOTE_PREFIX.length) : key.startsWith(HIGHLIGHT_PREFIX) ? key.split(':')[1] : '')).filter(Boolean)).size;
+  const marked = found.some(([key]) => key.startsWith(HIGHLIGHT_PREFIX));
   const names = emails.map(([, draft]) => draft.name).filter(Boolean);
   const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
   const written = [
     emails.length > 0 && `${count(emails.length, 'an email draft', 'email drafts')}${names.length > 0 ? ` (to ${names.join(', ')})` : ''}`,
-    notes > 0 && count(notes, 'notes on a paper', 'sets of paper notes'),
+    notes > 0 && (marked ? count(notes, 'notes or highlights on a paper', 'papers’ notes and highlights') : count(notes, 'notes on a paper', 'sets of paper notes')),
   ].filter(Boolean).join(' and ');
   const heading = notes === 0 ? 'Are these email drafts yours?' : emails.length === 0 ? 'Are these notes yours?' : 'Are these drafts and notes yours?';
 
