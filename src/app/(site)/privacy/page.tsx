@@ -53,6 +53,7 @@ const SECTIONS: Section[] = [
           <li>Drafts of emails to researchers (subject and message), your notes on papers, including passages you add to them, and the passages you highlight. A researcher’s email address isn’t saved as part of a draft, but anything you type into the subject or message is.</li>
           <li>What you send us if you email us.</li>
           <li>If you tell us you sent an email to a researcher, or send it from Scholarly, a list entry with their name and university, the dates, where it stands, what you wrote and your follow-up. It has no email address.</li>
+          <li>If you turn on follow-up reminder emails: that you did, and which researchers we’ve already reminded you about. Turn them off in “Your emails” on your Dashboard or with the link in any reminder.</li>
         </ul>
         <h3>What you do</h3>
         <ul>
@@ -121,7 +122,7 @@ const SECTIONS: Section[] = [
           <li><strong>NSF and NIH</strong> (public grant databases): our server sends a research area and a US state. When you’re signed in and open an email draft, it may also send NSF that researcher’s name, to find their public work address.</li>
           <li><strong>MapTiler</strong> (maps): when you open the map, your browser contacts it directly, so it receives your IP address and the map area you view.</li>
           <li><strong>Google</strong>: if you choose to sign in with Google{BUILT.gmailSend ? ', open a draft in Gmail or send an email through Gmail' : ' or open a draft in Gmail'}. Our mailbox is also Gmail, so it holds what you email us.</li>
-          {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you, such as a confirmation or password reset.</li>}
+          {BUILT.resend && <li><strong>Resend</strong> (email delivery): your email address and the account email being sent to you, such as a confirmation or password reset. If you turn on follow-up reminders, also the reminder, which names the researchers and universities you wrote to and when.</li>}
           <li><strong>Cloudflare</strong> (our domain name and email forwarding{BUILT.botCheck && ', and a security check when you sign up, log in or reset a password'}): it forwards email you send to <Email />, so it receives your address and message.{BUILT.botCheck && ' The check runs in your browser and sends Cloudflare your IP address and details about your browser to tell people from bots; Cloudflare’s own policy applies.'}</li>
           <li><strong>Anthropic</strong> (AI tools we use to build and fix the site): these tools can be given access to the database, so they may process information held there.{AI && ' It also provides the AI explanations, described under “AI features”.'}</li>
         </ul>

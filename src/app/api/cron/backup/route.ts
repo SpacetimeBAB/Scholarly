@@ -1,10 +1,10 @@
 // The nightly backup. Vercel calls this on a schedule (vercel.json), only on the live site.
 // It has no signed-in student, so instead of requireApiUser it checks the secret Vercel sends with scheduled calls.
-import { timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { del, list, put } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import { sendErrorAlert } from '../../../../lib/alerts/errorAlert';
+import { fromScheduler } from '../../../../lib/api/cron';
 import { lockSnapshot, takeSnapshot } from '../../../../lib/backup/snapshot';
 
 export const maxDuration = 60;
@@ -13,14 +13,6 @@ export const maxDuration = 60;
 const REMOVE_AFTER_DAYS = 5.5;
 const SAVE_LIMIT_MS = 45_000; // gives up before Vercel stops the function at 60s, so a slow night still sends an alert
 const FOLDER = 'backups/';
-
-function fromScheduler(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const sent = Buffer.from(request.headers.get('authorization') ?? '');
-  const expected = Buffer.from(`Bearer ${secret}`);
-  return sent.length === expected.length && timingSafeEqual(sent, expected);
-}
 
 // Reads everything, locks it and stores tonight's copy
 async function saveCopy(now: Date) {

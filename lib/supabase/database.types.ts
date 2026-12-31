@@ -196,6 +196,14 @@ type ProgressEventRow = {
   Relationships: [];
 };
 
+// Follow-up reminder emails a student turned on (the server alone reads the stop token)
+type EmailReminder = {
+  Row: { user_id: string; stop_token: string; created_at: string };
+  Insert: { user_id: string };
+  Update: Record<string, never>;
+  Relationships: [];
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -209,6 +217,7 @@ export type Database = {
       student_saves: StudentSave;
       profile_handles: ProfileHandle;
       progress_events: ProgressEventRow;
+      email_reminders: EmailReminder;
     };
     Views: Record<string, never>;
     Functions: {

@@ -7,6 +7,7 @@ import { updatePreferences } from '../../storage/preferences';
 import { usePreferences } from '../../storage/usePreferences';
 import Modal from '../../ui/Modal';
 import FollowUp from './FollowUp';
+import ReminderToggle from './ReminderToggle';
 import styles from './Emails.module.css';
 
 // "Sent Dec 12, 19 days ago" while waiting; just the date once there is an answer
@@ -18,12 +19,12 @@ function when(email: SentEmail, now: Date) {
   return `${sent}, ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}`;
 }
 
-export default function EmailsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function EmailsDialog({ open, start = null, onClose }: { open: boolean; start?: string | null; onClose: () => void }) {
   const emails = usePreferences().emails;
   const [now] = useState(() => new Date());
   // Follow-ups that are due go to the top
   const list = listEmails(emails).sort(([, a], [, b]) => Number(followUpDue(b, now)) - Number(followUpDue(a, now)));
-  const [following, setFollowing] = useState<string | null>(null); // whose follow-up is open
+  const [following, setFollowing] = useState<string | null>(start); // whose follow-up is open
   const [removed, setRemoved] = useState<{ id: string; email: SentEmail } | null>(null); // for Undo
   const [problem, setProblem] = useState('');
   const followed = list.find(([id]) => id === following);
@@ -70,6 +71,7 @@ export default function EmailsDialog({ open, onClose }: { open: boolean; onClose
       </ul>
       {removed && <p className={styles.note} role="status">Removed {removed.email.name}. <button type="button" className={styles.linkButton} onClick={undo}>Undo</button></p>}
       {problem && <p className={styles.note} role="alert">{problem}</p>}
+      <ReminderToggle />
       <p className={styles.note}>Other students can’t see this list. Scholarly doesn’t save email addresses.</p>
     </Modal>
   );

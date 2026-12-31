@@ -671,3 +671,80 @@ test('the Dashboard counts a due follow-up, which starts empty and is offered on
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(button).not.toContainText('to follow up');
 });
+
+test('follow-up reminder emails are off until the student ticks the box', async ({ page }) => {
+  const sentAt = new Date(Date.now() - 19 * 86_400_000).toISOString();
+  const row = researchRow();
+  row.content.emails = { A1: { name: 'Dr. Ada Ray', university: 'MIT', sentAt, at: sentAt, status: 'waiting', subject: 'A question', text: 'Hello.' } };
+  await signedIn(page, new Map([['research', row]]));
+  await quietSearch(page);
+  let on = false;
+  await page.route((url) => url.pathname === '/rest/v1/email_reminders', (route) => {
+    const method = route.request().method();
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (method === 'GET') return route.fulfill({ headers: cors, json: on ? [{ user_id: 'u1' }] : [] });
+    on = method === 'POST';
+    return route.fulfill({ status: on ? 201 : 204, headers: cors });
+  });
+  await page.goto('/dashboard');
+  await page.getByRole('button', { name: /Your emails/ }).click();
+  const box = page.getByRole('checkbox', { name: 'Email me when a follow-up is due' });
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(box).toBeChecked();
+  expect(on).toBe(true);
+  await shots(page, 'reminders');
+  await box.click();
+  await expect(box).not.toBeChecked();
+  expect(on).toBe(false);
+});
+
+test('the stop link asks first, then turns reminders off', async ({ page }) => {
+  let posted = 0;
+  await page.route((url) => url.pathname === '/api/reminders/stop', (route) => { posted += 1; return route.fulfill({ json: { ok: true } }); });
+  await page.goto('/reminders/stop?token=0f8fad5b-d9cb-469f-a165-70867728950e');
+  await expect(page.getByRole('heading', { name: 'Stop reminder emails?' })).toBeVisible();
+  expect(posted).toBe(0);
+  await shots(page, 'stop');
+  await page.getByRole('button', { name: 'Stop reminders' }).click();
+  await expect(page.getByRole('heading', { name: 'Reminders are off' })).toBeVisible();
+  expect(posted).toBe(1);
+});
+
+test('after the first email they say they sent, reminders are offered once', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await signedIn(page, new Map([['research', researchRow()]]));
+  let on = false;
+  await page.route((url) => url.pathname === '/rest/v1/email_reminders', (route) => {
+    const method = route.request().method();
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (method === 'GET') return route.fulfill({ headers: cors, json: on ? [{ user_id: 'u1' }] : [] });
+    on = method === 'POST';
+    return route.fulfill({ status: 201, headers: cors });
+  });
+  await openDraft(page);
+  await page.getByRole('textbox', { name: 'Your message' }).fill('Good afternoon Dr. Ray.');
+  await page.getByRole('button', { name: 'Copy draft' }).click();
+  await page.getByRole('button', { name: 'Yes, add to my list' }).click();
+  await expect(page.getByText('Want an email when it’s time to follow up?')).toBeVisible();
+  expect(on).toBe(false);
+  await shots(page, 'offer');
+  await page.getByRole('button', { name: 'Yes, remind me' }).click();
+  await expect(page.getByText('Want an email when it’s time to follow up?')).toBeHidden();
+  expect(on).toBe(true);
+});
+
+test('the reminder email’s button opens that follow-up', async ({ page }) => {
+  const sentAt = new Date(Date.now() - 19 * 86_400_000).toISOString();
+  const row = researchRow();
+  row.content.emails = { A1: { name: 'Dr. Ada Ray', university: 'MIT', sentAt, at: sentAt, status: 'waiting', subject: 'A question', text: 'Hello.' } };
+  await signedIn(page, new Map([['research', row]]));
+  await quietSearch(page);
+  await page.route((url) => url.pathname === '/api/researchers/A1/email', (route) => route.fulfill({ json: { found: null } }));
+  await page.goto('/dashboard?followup=A1');
+  await expect(page.getByRole('heading', { name: 'Follow up with Dr. Ada Ray' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});

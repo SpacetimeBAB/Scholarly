@@ -16,6 +16,7 @@ import { newEmail } from '../../storage/outreach';
 import Modal from '../../ui/Modal';
 import { sync } from '../account/engine';
 import { useSync } from '../account/syncStore';
+import ReminderOffer from '../emails/ReminderOffer';
 import SentQuestion from '../emails/SentQuestion';
 import { foundNote, useAddress } from '../emails/useAddress';
 import AttachProfile from './AttachProfile';
@@ -36,6 +37,7 @@ export default function DraftEmail({ open, researcherId, name, university, publi
   const stored = prefs.drafts[researcherId];
   const listed = prefs.emails[researcherId] && !prefs.emails[researcherId].removed; // already on their list of emails
   const [askSent, setAskSent] = useState(false); // they left for their mail app: did it go?
+  const [offer, setOffer] = useState(false); // the one-time question about reminder emails
   const suggestion = suggestSubject(topic);
   const [unsaved, setUnsaved] = useState<Draft | null>(null); // held on screen if the browser can't store it
   const [deleted, setDeleted] = useState<Draft | null>(null); // the draft just deleted, for Undo
@@ -130,9 +132,11 @@ export default function DraftEmail({ open, researcherId, name, university, publi
   const openStyle = canSend ? styles.secondary : styles.primary;
   // Puts this researcher on their list of emails, with what was sent
   const addToList = () => {
+    const first = Object.keys(prefs.emails).length === 0;
     try {
       updatePreferences((p) => ({ ...p, emails: { ...p.emails, [researcherId]: newEmail({ name, university, subject, text }) } }));
       setNotice('Added to your emails. You’ll find them on your Dashboard.');
+      if (first) setOffer(true);
     } catch { setNotice('This browser could not add them to your emails.'); }
     setAskSent(false);
   };
@@ -213,6 +217,7 @@ export default function DraftEmail({ open, researcherId, name, university, publi
           )}
           {/* Safety advice, right where a student is about to make contact */}
           <p className={styles.safety}>Tell a parent or teacher before you write. Bring one of them to any first call or meeting.</p>
+          {offer && <ReminderOffer onDone={() => setOffer(false)} />}
           {askSent && !locked ? <SentQuestion question={`Did you send it to ${name}?`} yes="Yes, add to my list" onYes={addToList} onNo={() => setAskSent(false)} /> : <>
           <p className={styles.count}>{blanks > 0 && `${blanks} ${blanks === 1 ? 'blank' : 'blanks'} left · `}{wordCount(text)} words</p>
           {canSend && locked && <button type="button" className={styles.primary} onClick={ask} disabled={member === 'checking' || !text.trim()}>Send</button>}
