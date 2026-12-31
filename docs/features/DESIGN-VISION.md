@@ -1,19 +1,19 @@
 # Scholarly — Design Vision (from Jeremías's sketch plan)
 
 Source: hand-drawn `Scholarly.pdf` (one page, 9 screens). This file is the transcription + interpretation.
-Items marked **(?)** are open questions for the owner; see docs/PLAN.md.
+Where this differs from `DESIGN.md` or `docs/DECISIONS.md`, those win.
 
 ## North star
 One place to find research, find and **read** papers, get inspired, and find researchers — **without leaving the site**.
 Link out to other websites only when unavoidable.
 
 ## Identity
-- **Logo/favicon:** the view from behind a scholar in cap and gown, reading a book. Must stay legible at tiny favicon size (simplified variant for browser tab). Nav bar shows it top-left on app screens (small mortarboard icon).
+- **Logo/favicon:** the Map Arc mark, with no wordmark beside it. See `DESIGN.md`.
 
 ## Navigation
 - Pill-shaped top nav. Public: `Home · About · Research`. In-app: `Dashboard · Researchers · Papers` + a `Log in` pill top-right, logo top-left.
 - Active item is a filled (blue/violet) pill highlight.
-- On hover over the nav, the menu slides/rapidly shifts (the scrambled words "rapidly change" back to the initial hero bar). Confirmed: applies site-wide, also as the loading effect (text rapidly "deciphers" while content appears).
+- Words rapidly "decipher" as a loading effect and when the logo menu opens, never on hover between links.
 
 ## 1. Home (hero)
 - Concept: the page looks like a **scientific paper a student can't understand** — lines of scribbles/gibberish text, with only "Scholarly" (blue) and "Where students become scholars" readable.

@@ -1,0 +1,35 @@
+/* Project page: only what the researcher profile styles don't already cover */
+.back { margin: 0 0 8px; }
+.person { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; padding: 8px; border-bottom: 1px solid var(--hairline); color: inherit; text-decoration: none; transition: background-color 160ms var(--ease-out); }
+.person:hover { background: var(--select-tint); }
+.avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--select-tint); color: var(--cobalt-deep); font-size: 13px; font-weight: 500; }
+.who { min-width: 0; overflow-wrap: anywhere; }
+button.person { width: 100%; border-width: 0 0 1px; background: none; font: inherit; text-align: left; cursor: pointer; }
+button.person:hover { background: var(--select-tint); }
+/* While a name is being looked up, and if that fails */
+button.person[aria-busy='true'] { cursor: progress; background: var(--select-tint); }
+.failed { margin: 4px 0; padding: 0 8px 0 56px; font-size: 13px; color: var(--error); }
+/* The possible profiles under a person, indented to line up with their name */
+.matches { padding: 4px 8px 8px 56px; border-bottom: 1px solid var(--hairline); }
+.unsure { margin: 4px 0; font-size: 13px; color: var(--ink-soft); }
+.match { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--hairline); color: inherit; text-decoration: none; }
+.match:hover { background: var(--select-tint); }
+.role { display: block; font-size: 12px; color: var(--ink-soft); }
+.go { font-size: 13px; color: var(--blue); white-space: nowrap; }
+.where { padding: 12px 16px; }
+.summary { max-width: 70ch; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.summary p { margin: 0 0 12px; }
+/* Map button and Show more, matching the app's primary and outline buttons */
+.mapButton { display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: var(--radius-pill); background: var(--cobalt); color: #fff; font-size: 14px; font-weight: 500; text-decoration: none; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.mapButton:hover { background: var(--cobalt-deep); }
+.mapButton:active { transform: scale(0.97); }
+.art { display: block; }
+.more { width: 100%; min-height: 40px; margin-top: 12px; border: 1px solid var(--hairline); border-radius: var(--radius-pill); background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 500; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.more:hover { background: var(--highlight-soft); }
+.more:active { transform: scale(0.97); }
+.title { text-wrap: balance; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .title { font-size: 24px; } }
+/* The page is too narrow to indent on tablets and phones */
+@media (max-width: 1024px) { .matches, .failed { padding-left: 8px; } }
+.person:focus-visible, .match:focus-visible, .mapButton:focus-visible, .art:focus-visible, .more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .person, .mapButton, .more { transition: none; } }

@@ -1,0 +1,75 @@
+/* The two tilted "paper" cards on the Earth, and the card each one turns into. */
+.choose { display: grid; grid-template-columns: repeat(2, minmax(0, 310px)); justify-content: center; gap: 24px 80px; align-content: start; width: 100%; min-height: calc(100dvh - 104px); grid-auto-rows: max-content; }
+.low { --globe-drop: 12vh; }
+.headline { grid-column: 1 / -1; margin: 0 0 clamp(0px, calc(100dvh - 750px), 170px); text-align: center; font-family: var(--font-serif); font-weight: 500; font-size: 40px; line-height: 1.1; color: var(--cobalt); text-wrap: balance; }
+.headline:focus { outline: none; } /* focused only so the dialog has a quiet place to start */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  min-height: 380px;
+  padding: 30px 28px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 18px 40px rgba(31, 52, 120, 0.16);
+  text-align: center;
+  transition: transform 600ms cubic-bezier(0.32, 0.72, 0, 1), opacity 420ms var(--ease-out), translate 200ms var(--ease-out);
+}
+.new { transform: rotate(-3deg); }
+.old { transform: rotate(3deg); }
+@media (hover: hover) and (pointer: fine) { .card:hover { translate: 0 -6px; } }
+
+/* One card is chosen: it straightens up while the other flies off like a paper */
+.choose[data-picked] .headline { opacity: 0; transition: opacity 300ms var(--ease-out); }
+.choose[data-picked="new"] .new, .choose[data-picked="login"] .old { transform: scale(1.05); }
+.choose[data-picked="new"] .old { transform: translate(100vw, -260px) rotate(30deg) scale(0.3); opacity: 0; }
+.choose[data-picked="login"] .new { transform: translate(-100vw, -260px) rotate(-30deg) scale(0.3); opacity: 0; }
+
+.cardTitle { margin: 30px 0 0; font-family: var(--font-serif); font-weight: 500; font-size: 30px; line-height: 1.1; color: var(--cobalt); text-wrap: balance; }
+.caption { margin: 14px 0 0; font-size: 14px; color: var(--ink-soft); }
+/* Redacted lines: decoration only */
+.bars { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 30px 0 24px; }
+.bars i { width: 100%; height: 8px; border-radius: 4px; background: var(--redact); }
+.bars i:nth-child(2) { width: 92%; }
+.bars i:nth-child(3) { width: 96%; }
+.bars i:nth-child(4) { width: 60%; }
+
+.primary, .outline { width: 100%; min-height: 44px; margin-top: auto; border-radius: var(--radius-pill); font-size: 15px; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.primary { border: 0; background: var(--cobalt); color: #fff; font-weight: 500; }
+.primary:hover { background: var(--cobalt-deep); }
+.outline { border: 1.5px solid var(--blue); background: var(--panel); color: var(--blue); font-weight: 600; }
+.outline:hover { background: var(--highlight-soft); }
+.primary:active, .outline:active { transform: scale(0.97); }
+
+.sheet, .login { display: flex; justify-content: center; width: 100%; animation: rise 420ms var(--ease-out); }
+.sheet[hidden] { display: none; }
+.sheet[data-arriving] { animation: rise 500ms var(--ease-out) 1200ms backwards; } /* the card appears once we are in the sky */
+.sheet[data-gone] { opacity: 0; pointer-events: none; transition: opacity 220ms var(--ease-out); }
+.sheet { align-self: start; }
+.login { align-self: start; }
+.login section { box-shadow: 0 18px 40px rgba(31, 52, 120, 0.16); }
+@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.96); } }
+
+.quiet { min-height: 40px; border: 0; background: none; padding: 0 8px; color: var(--blue); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* Phones: the cards stack */
+@media (max-width: 700px) {
+  .choose { grid-template-columns: minmax(0, 300px); gap: 24px; }
+  .headline { font-size: 30px; margin-bottom: clamp(0px, calc(100dvh - 750px), 60px); }
+  .low { --globe-drop: 0px; }
+  .card { min-height: 232px; padding: 18px 22px; }
+  .cardTitle { margin-top: 8px; font-size: 26px; }
+  .caption { margin-top: 8px; }
+  .bars { display: none; }
+  .old .bars { display: flex; margin: 12px 0 14px; }
+  .old .bars i { width: 70%; }
+  .old .bars i:nth-child(2) { width: 40%; }
+  .old .bars i:nth-child(n + 3) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+  .choose[data-picked] .headline { transition: none; }
+  .sheet, .sheet[data-arriving], .login { animation: none; }
+}

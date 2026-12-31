@@ -1,0 +1,95 @@
+'use client';
+
+// ProjectPage: one research project in the researcher profile's look: the goal, where it happens and who is on it.
+import Link from 'next/link';
+import { useState } from 'react';
+import { useReply } from '../../lib/client/useReply';
+import { decodeGeohash, distanceInKilometers } from '../../lib/recommendations/geohash';
+import type { ProjectDetail } from '../../lib/projects/types';
+import { usePreferences } from '../../storage/usePreferences';
+import { miles } from '../researchers/helpers';
+import dash from '../dashboard/Dashboard.module.css';
+import styles from '../researchers/Researchers.module.css';
+import own from './Project.module.css';
+import PersonRow from './PersonRow';
+import Publications from './Publications';
+
+const asIs = (reply: ProjectDetail) => reply;
+
+export default function ProjectPage({ id }: { id: string }) {
+  const prefs = usePreferences();
+  const [whole, setWhole] = useState(false); // the rest of a long summary
+  // Fetches the project
+  const { data: project, error, retry } = useReply<ProjectDetail>(`/api/projects/${encodeURIComponent(id)}`, { fallback: 'Could not load this project.', read: asIs });
+
+  // The distance is worked out here from the student's coarse area.
+  const d = project && project.latitude !== null && project.longitude !== null && prefs.location
+    ? miles(distanceInKilometers(decodeGeohash(prefs.location.geohash), { latitude: project.latitude, longitude: project.longitude }))
+    : null;
+  // Opens the Researchers map on the grant's university.
+  const onMap = project && project.latitude !== null && project.longitude !== null
+    ? `/researchers?${new URLSearchParams({ university: project.institution, lat: String(project.latitude), lng: String(project.longitude) })}`
+    : null;
+
+  return (
+    <main className={dash.page}>
+      <p className={own.back}><Link className={styles.textLink} href="/dashboard">← Back to Nearby research</Link></p>
+      <div className={`panel ${styles.panel}`}>
+        {error && <p role="alert" className={`${styles.pad} ${styles.error}`}>{error} <button type="button" className={styles.linkButton} onClick={retry}>Try again</button></p>}
+        {!project && !error && <ul className={`${styles.pad} ${styles.list}`} aria-busy="true" aria-label="Loading project">{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
+        {project && (
+          // The same wrapper as a researcher profile, so the two columns stack on narrow screens
+          <div className={styles.profileCol}>
+          <article className={styles.profile} aria-labelledby="project-title">
+            {/* Header: the grant title, where it is and where the information comes from */}
+            <header className={styles.profileHead}>
+              <div className={styles.identity}>
+                <h1 id="project-title" className={`${styles.profileName} ${own.title}`}>{project.title}</h1>
+                <p className={styles.uni}>{project.institution}{d !== null && ` · ${d} mi away`}</p>
+                <p className={styles.badge}>{project.active ? 'Active' : 'Finished'} {project.source} grant{project.ends && ` · ${project.active ? 'runs until' : 'ended'} ${project.ends}`}</p>
+                <div className={styles.actions}>
+                  {onMap && <Link className={own.mapButton} href={onMap}>Show on map →</Link>}
+                  <a className={styles.outline} href={project.url} target="_blank" rel="noopener noreferrer">Official {project.source} page</a>
+                </div>
+              </div>
+            </header>
+
+            <div className={styles.profileGrid}>
+              <div className={styles.column}>
+                {/* The people on the project: clicking one looks up their profile, or the profiles they might be */}
+                <section>
+                  <h2 className={styles.sub}>People working on it</h2>
+                  <ul className={styles.paperList}>
+                    {project.people.map((person, i) => <PersonRow key={person.name} project={project.id} index={i} person={person} />)}
+                  </ul>
+                </section>
+                <section className={styles.locationCard}>
+                  {/* Decorative street pattern, not a real map */}
+                  {onMap
+                    ? <Link className={`${styles.mapArt} ${own.art}`} href={onMap} aria-label={`Show ${project.institution} on the map`}><span /></Link>
+                    : <div className={styles.mapArt} aria-hidden="true"><span /></div>}
+                  <div className={own.where}>
+                    <p className={styles.body}><strong>{project.institution}</strong></p>
+                    <p className={styles.meta}>{[[project.city, project.state].filter(Boolean).join(', '), d !== null && `${d} mi from ${prefs.location!.label}`].filter(Boolean).join(' · ')}</p>
+                  </div>
+                </section>
+              </div>
+              <div className={styles.column}>
+                {/* The grant's own summary: the opening paragraph first, the rest on request */}
+                <section>
+                  <h2 className={styles.sub}>Summary and goal</h2>
+                  {project.summary.length === 0
+                    ? <p className={styles.muted}>No summary was published for this grant.</p>
+                    : <div className={own.summary}>{(whole ? project.summary : project.summary.slice(0, 1)).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</div>}
+                  {project.summary.length > 1 && <button type="button" className={styles.textLink} aria-expanded={whole} onClick={() => setWhole((w) => !w)}>{whole ? 'Show less' : 'Read the full summary'}</button>}
+                </section>
+                <Publications id={project.id} source={project.source} />
+              </div>
+            </div>
+          </article>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

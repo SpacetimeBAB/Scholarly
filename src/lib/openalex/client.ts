@@ -2,10 +2,11 @@ export const OPENALEX_API = 'https://api.openalex.org';
 
 export const OPENALEX_TIMEOUTS = {
   works: 25_000,
-  'works-batch': 10_000,
   authors: 12_000,
   topics: 8_000,
   'work-detail': 10_000,
+  semantic: 15_000,
+  autocomplete: 4_000,
 } as const;
 
 export type OpenAlexEndpoint = keyof typeof OPENALEX_TIMEOUTS;
@@ -15,14 +16,32 @@ export class OpenAlexError extends Error {
   readonly kind: OpenAlexFailureKind;
   readonly status: number | null;
   readonly endpoint: OpenAlexEndpoint;
+  /** Seconds OpenAlex asked us to wait, when it said. */
+  readonly retryAfter: number | null;
+  /** The day's allowance is spent, as opposed to a short busy spell. */
+  readonly outOfBudget: boolean;
 
-  constructor(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, status: number | null) {
+  constructor(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, status: number | null, retryAfter: number | null = null, outOfBudget = false) {
     super(`OpenAlex ${kind} failure`);
     this.name = 'OpenAlexError';
     this.endpoint = endpoint;
     this.kind = kind;
     this.status = status;
+    this.retryAfter = retryAfter;
+    this.outOfBudget = outOfBudget;
   }
+}
+
+// What the student is told when the day's OpenAlex budget (free and prepaid) is gone
+export const OUT_OF_BUDGET_MESSAGE = 'Today’s research searches are used up. They reset at midnight UTC.';
+
+// What the student is told when a research search fails, so an outage, a busy service and a broken search read differently
+export function openAlexFailureResponse(kind: OpenAlexFailureKind | null, outOfBudget = false): { error: string; status: number } {
+  if (outOfBudget) return { error: OUT_OF_BUDGET_MESSAGE, status: 503 };
+  if (kind === 'rate_limited') return { error: 'Research data is busy right now. Wait a minute, then try again.', status: 503 };
+  if (kind === 'timeout') return { error: 'The research search took too long. Try again, or try a shorter distance.', status: 504 };
+  if (kind === 'bad_response') return { error: 'This search could not run. Try a different research area.', status: 502 };
+  return { error: 'Research data is temporarily unavailable.', status: 502 };
 }
 
 export function openAlexUrl(path: string, params: Record<string, string>): URL {
@@ -59,47 +78,58 @@ function logFailure(endpoint: OpenAlexEndpoint, kind: OpenAlexFailureKind, statu
   console.error(formatOpenAlexFailureLog(endpoint, kind, status, performance.now() - startedAt, detail));
 }
 
+// Reads how long to wait, and whether the day's allowance is gone, from a "too many requests" reply
+function rateLimitDetails(response: Response): [number | null, boolean] {
+  if (response.status !== 429) return [null, false];
+  const retryAfter = Number(response.headers.get('retry-after')) || null;
+  const remaining = response.headers.get('x-ratelimit-remaining-usd');
+  // Prepaid credit keeps calls going after the free allowance, so both have to be gone
+  const prepaid = Number(response.headers.get('x-ratelimit-prepaid-remaining-usd') ?? 0);
+  return [retryAfter, (remaining !== null && Number(remaining) < 0.001 && prepaid < 0.001) || (retryAfter !== null && retryAfter > 600)];
+}
+
 async function waitForRateLimitRetry() {
   await new Promise((resolve) => setTimeout(resolve, 350 + Math.random() * 100));
 }
 
-export async function fetchOpenAlex(
+// Sends one request to OpenAlex and returns its answer, already read
+export async function fetchOpenAlex<T = unknown>(
   endpoint: OpenAlexEndpoint,
   path: string,
   params: Record<string, string>,
   init: RequestInit & { next?: { revalidate: number } } = {},
-): Promise<Response> {
+): Promise<T> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const startedAt = performance.now();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), OPENALEX_TIMEOUTS[endpoint]);
     try {
       const response = await fetch(openAlexUrl(path, params), { ...init, signal: controller.signal });
-    if (response.ok) {
-      try {
-        await response.clone().json();
-      } catch {
-        logFailure(endpoint, 'bad_response', response.status, startedAt);
-        throw new OpenAlexError(endpoint, 'bad_response', response.status);
+      if (response.ok) {
+        try {
+          return await response.json() as T;
+        } catch {
+          logFailure(endpoint, 'bad_response', response.status, startedAt);
+          throw new OpenAlexError(endpoint, 'bad_response', response.status);
+        }
       }
-      return response;
-    }
       const kind = classifyStatus(response.status);
       let detail: string | undefined;
       if (kind === 'bad_response') {
         try {
-          const payload = await response.clone().json() as { message?: unknown };
+          const payload = await response.json() as { message?: unknown };
           if (typeof payload.message === 'string') detail = payload.message;
         } catch {
           detail = undefined;
         }
       }
       logFailure(endpoint, kind, response.status, startedAt, detail);
-      if (kind === 'rate_limited' && attempt === 0) {
+      // Search by meaning is not retried at once: OpenAlex asks for a wait of half a minute or more.
+      if (kind === 'rate_limited' && attempt === 0 && endpoint !== 'semantic') {
         await waitForRateLimitRetry();
         continue;
       }
-      throw new OpenAlexError(endpoint, kind, response.status);
+      throw new OpenAlexError(endpoint, kind, response.status, ...rateLimitDetails(response));
     } catch (error) {
       if (error instanceof OpenAlexError) throw error;
       const kind = error instanceof DOMException && error.name === 'AbortError' ? 'timeout' : 'network';

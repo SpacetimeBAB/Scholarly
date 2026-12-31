@@ -10,12 +10,12 @@ setup('authenticate through the login page', async ({ page }) => {
     throw new Error('TEST_USER_EMAIL and TEST_USER_PASSWORD must be set in .env.test.local.');
   }
 
-  await page.goto('/login/email-password');
-  await page.getByLabel('Email address').fill(email);
+  await page.goto('/login?mode=login');
+  await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('form').getByRole('button', { name: 'Log in' }).click();
   await page.waitForURL(/\/dashboard(?:\/)?$/, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: /Good to see you/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await mkdir('.auth', { recursive: true });
   await page.context().storageState({ path: authFile });
 });

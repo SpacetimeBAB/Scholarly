@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Lets the founder's reveal be replayed with ?founder=replay on preview builds only; always off on the live site
+  env: { NEXT_PUBLIC_FOUNDER_REPLAY: process.env.VERCEL_ENV === 'preview' || process.env.FOUNDER_REPLAY === '1' ? '1' : '' },
+  serverExternalPackages: ['pdfjs-dist'], // the server reads papers' text for the AI
   async headers() {
     return [
       {

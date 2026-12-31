@@ -1,9 +1,0 @@
-/* Frame for app screens: pill nav on top, page content below. */
-.shell {
-  min-height: 100vh;
-  color: var(--navy);
-}
-
-.content {
-  min-width: 0;
-}

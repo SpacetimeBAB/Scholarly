@@ -1,6 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
+import { announceClient } from "./made";
 
 let client: SupabaseClient<Database> | null = null;
 
@@ -17,5 +18,6 @@ export function getSupabaseClient(): SupabaseClient<Database> {
     }
 
     client = createBrowserClient<Database>(supabaseUrl, supabaseKey);
+    announceClient(client); // lets the account watchers in the page start listening
     return client;
 }

@@ -1,4 +1,4 @@
-import { mkdir, copyFile, readFile } from 'node:fs/promises';
+import { mkdir, copyFile, readFile, cp } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 
@@ -38,3 +38,11 @@ async function copyWorkerFile(file) {
 
 await copyWorkerFile(entry);
 console.log(`Copied ${visited.size} MapLibre worker file${visited.size === 1 ? '' : 's'} to ${outputRoot}`);
+
+// The paper reader's PDF worker, fonts and character maps, served from our own site.
+const pdfRoot = dirname(require.resolve('pdfjs-dist/package.json'));
+const pdfOutput = resolve('public/pdfjs');
+await mkdir(pdfOutput, { recursive: true });
+await copyFile(join(pdfRoot, 'legacy/build/pdf.worker.min.mjs'), join(pdfOutput, 'pdf.worker.min.mjs'));
+for (const folder of ['cmaps', 'standard_fonts', 'wasm']) await cp(join(pdfRoot, folder), join(pdfOutput, folder), { recursive: true });
+console.log(`Copied the PDF reader files to ${pdfOutput}`);

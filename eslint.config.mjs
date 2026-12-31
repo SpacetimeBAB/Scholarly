@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "public/maplibre/**",
+    "public/pdfjs/**",
     "next-env.d.ts",
   ]),
 ]);

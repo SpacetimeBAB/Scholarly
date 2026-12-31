@@ -58,7 +58,8 @@ test.describe('content security policy', () => {
     });
     page.on('pageerror', (error) => consoleErrors.push(error.message));
 
-    for (const path of ['/dashboard', '/dashboard/researchers', '/dashboard/researchers?view=saved', '/dashboard/papers', '/dashboard/papers?view=saved']) {
+    // Visits each signed-in app page, looking for blocked scripts and console errors
+    for (const path of ['/dashboard', '/researchers', '/researchers?view=saved', '/papers', '/papers?view=saved']) {
       await page.goto(path);
       await expect(page.locator('body')).toBeVisible();
     }
@@ -67,4 +68,12 @@ test.describe('content security policy', () => {
     expect(violations).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
+});
+
+test('Cloudflare Turnstile is allowed only when the check is on', () => {
+  const base = { nonce: 'n', isDev: false, supabaseUrl: 'https://project.supabase.co' };
+  expect(buildCsp(base)).not.toContain('challenges.cloudflare.com');
+  const on = buildCsp({ ...base, turnstile: true });
+  expect(on).toMatch(/script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+  expect(on).toMatch(/frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
 });

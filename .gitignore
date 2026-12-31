@@ -16,6 +16,7 @@
 .env.test.local
 /test-results/
 /public/maplibre/
+/public/pdfjs/
 
 # next.js
 /.next/

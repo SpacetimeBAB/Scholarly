@@ -1,0 +1,48 @@
+/* Design tokens: taken only from the owner's sketches (white paper, black ink, periwinkle highlight, blue accents). */
+:root {
+  --page: #f7f7f8;
+  --panel: #ffffff;
+  --ink: #141414;
+  --ink-soft: #5c5c66;
+  --hairline: rgba(20, 20, 20, 0.1);
+  --highlight: #9aa0f7;      /* the periwinkle nav highlight in the sketches */
+  --highlight-soft: rgba(154, 160, 247, 0.28);
+  --blue: #3052d6;           /* links, focus ring */
+  --cobalt: #2a4fb8;         /* "Scholarly" headline and the call to action */
+  --cobalt-deep: #1f3478;    /* the tagline, a darker blue */
+  --select-tint: rgba(48, 82, 214, 0.08); /* selected list row */
+  --redact: #dcdee4;         /* soft cool-grey redaction bars */
+  --focus: #3052d6;
+  --error: #b3261e;
+  --mark-yellow-dot: #f7e08a; /* paper highlights: the dots (the see-through fills are in globals.css) */
+  --mark-blue-dot: #bcd7f5;
+  --mark-green-dot: #bfe3c3;
+  --mark-rose-dot: #f5c4cd;
+  --mark-yellow: rgba(240, 200, 30, 0.34); /* the same fill, for Home's reader demo */
+  --globe-water: #e9eef8;      /* login Earth, from the sketch */
+  --map-water: #d5e3f5; /* the Home map: sea, land and coastline */
+  --map-land: #f7f4ec;
+  --map-coast: #bdb4a1;
+  --globe-land: #43b95a;       /* login Earth coastlines */
+  --mist-blue: #b3d6f7;        /* onboarding mist: a light sky blue */
+
+  --screen: 100svh;            /* Home's screen height; held still on touch devices (useScreenHeight.ts) */
+
+  --radius-panel: 20px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --font-ui: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-serif-loaded), Georgia, serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --arrive: 1700ms;            /* onboarding's zoom from the Earth into the sky */
+  --glass: rgba(255, 255, 255, 0.72); /* frosted glass: only floating nav and modals */
+}
