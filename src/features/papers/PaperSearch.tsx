@@ -3,8 +3,8 @@
 // PaperSearch: results for "Looking for something specific?", matched by words, five at a time.
 import { useEffect, useEffectEvent, useState } from 'react';
 import { useReportLoading } from '../dashboard/loadingStore';
+import { callApi, errorText } from '../../lib/client/api';
 import type { Paper } from '../../lib/papers/mapper';
-import { localReset } from '../../lib/resetTime';
 import { recordProgress } from '../../storage/progress';
 import PaperCard from './PaperCard';
 import styles from './Papers.module.css';
@@ -14,12 +14,11 @@ type State = { papers: Paper[]; page: number; hasMore: boolean; loading: boolean
 
 // Fetches one page of matches.
 async function fetchPage(query: string, page: number, signal?: AbortSignal) {
-  const response = await fetch(`/api/papers?search=${encodeURIComponent(query)}&page=${page}&sort=relevance`, { signal });
-  const data = await response.json().catch(() => ({})) as { results?: Paper[]; hasMore?: boolean; error?: string };
-  if (!response.ok || !data.results) throw new Error(localReset(data.error ?? 'Could not search papers.'));
+  const data = await callApi<{ results?: Paper[]; hasMore?: boolean }>(`/api/papers?search=${encodeURIComponent(query)}&page=${page}&sort=relevance`, 'Could not search papers.', { signal });
+  if (!data.results) throw new Error('Could not search papers.');
   return { results: data.results, hasMore: data.hasMore === true };
 }
-const message = (e: unknown) => (e instanceof Error ? e.message : 'Could not search papers.');
+const message = (e: unknown) => errorText(e, 'Could not search papers.');
 
 // The parent gives this a new key for each new search, so its state starts clean.
 export default function PaperSearch({ query, areaId, onClear }: { query: string; areaId: string | null; onClear: () => void }) {

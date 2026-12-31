@@ -22,11 +22,13 @@ export default function PdfView({ paperId, zoom, onReady, onError }: { paperId: 
     const controller = new AbortController();
     let task: ReturnType<Pdfjs['getDocument']> | undefined;
     (async () => {
+      // The viewer downloads while the PDF does. The "legacy" build also runs on older phones and school computers.
+      const viewer = import('pdfjs-dist/legacy/build/pdf.mjs');
+      viewer.catch(() => {}); // reported below, where it is awaited
       const response = await fetch(`/api/papers/${paperId}/pdf`, { signal: controller.signal });
       if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { error?: string }).error ?? 'The PDF could not be loaded.');
       const data = await response.arrayBuffer();
-      // The "legacy" build also runs on older phones and school computers
-      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs') as unknown as Pdfjs;
+      const pdfjs = await viewer as unknown as Pdfjs;
       if (controller.signal.aborted) return;
       pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
       task = pdfjs.getDocument({ data, cMapUrl: '/pdfjs/cmaps/', cMapPacked: true, standardFontDataUrl: '/pdfjs/standard_fonts/', wasmUrl: '/pdfjs/wasm/' });

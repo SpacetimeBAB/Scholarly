@@ -2,17 +2,14 @@
 
 // Profile: the detail pane of the People view. Fetches the selected researcher's real papers and counts.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
-import { localReset } from '../../lib/resetTime';
 import EmailedLine from '../emails/EmailedLine';
 import DraftEmail from './DraftEmail';
 import MatchEvidence from './MatchEvidence';
 import { initials, miles, profileContent, touchesArea, verifiedRecently, type Publication } from './helpers';
 import styles from './Researchers.module.css';
-
-type Detail = { worksCount: number; recentPublications: Publication[]; topPublications: Publication[]; links: { openalex: string; orcid?: string } };
-type Loaded = { id: string; detail: Detail | null; error: string | null };
+import { useResearcher } from './useResearcher';
 
 // One paper row with a link into the Papers tab; lit up when the match card points at it.
 function Paper({ p, lit }: { p: Publication; lit: boolean }) {
@@ -28,29 +25,11 @@ function Paper({ p, lit }: { p: Publication; lit: boolean }) {
 }
 
 export default function Profile({ researcher, area, from, customSpot, onOpenMap }: { researcher: ResearcherSummary; area: string | null; from: string; customSpot: boolean; onOpenMap?: (universityId: string) => void }) {
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [drafting, setDrafting] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [lit, setLit] = useState<string[]>([]); // papers the match card is pointing at
-  const current = loaded?.id === researcher.id ? loaded : null;
+  const { data: detail, error, retry } = useResearcher(researcher.id); // recent papers and totals
+  const loading = !detail && !error;
 
-  // Fetches this researcher's recent papers and totals.
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/researchers/${researcher.id}`, { signal: controller.signal })
-      .then(async (response) => {
-        const data = await response.json().catch(() => null) as (Detail & { error?: string }) | null;
-        if (!response.ok || !data) throw new Error(localReset(data?.error ?? 'Could not load this profile.'));
-        setLoaded({ id: researcher.id, detail: data, error: null });
-      })
-      .catch((e: unknown) => {
-        if (e instanceof DOMException && e.name === 'AbortError') return;
-        setLoaded({ id: researcher.id, detail: null, error: e instanceof Error ? e.message : 'Could not load this profile.' });
-      });
-    return () => controller.abort();
-  }, [researcher.id, attempt]);
-
-  const detail = current?.detail ?? null;
   const content = profileContent(researcher);
   const d = miles(researcher.distanceKm);
   const link = detail?.links.orcid ?? detail?.links.openalex;
@@ -75,7 +54,7 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
             ? <p className={styles.badge}><span aria-hidden="true">✓ </span>Verified recently · {researcher.affiliationLastSeenYear}</p>
             : <p className={styles.muted}>Affiliation date not available. Check the university&apos;s site before reaching out.</p>}
           <div className={styles.actions}>
-            <button type="button" className={styles.primary} onClick={() => setDrafting(true)} disabled={!current}>Draft email →</button>
+            <button type="button" className={styles.primary} onClick={() => setDrafting(true)} disabled={loading}>Draft email →</button>
             {link && <a className={styles.outline} href={link} target="_blank" rel="noopener noreferrer">{detail?.links.orcid ? 'ORCID profile' : 'OpenAlex profile'}</a>}
           </div>
           <EmailedLine researcherId={researcher.id} />
@@ -107,8 +86,8 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
         </div>
         <section>
           <h3 className={styles.sub}>Published recent papers</h3>
-          {!current && <ul className={styles.paperList} aria-busy="true">{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
-          {current?.error && <p role="alert" className={styles.error}>{current.error} <button type="button" className={styles.linkButton} onClick={() => { setLoaded(null); setAttempt((a) => a + 1); }}>Try again</button></p>}
+          {loading && <ul className={styles.paperList} aria-busy="true">{[0, 1, 2].map((n) => <li key={n} className={styles.skeleton} />)}</ul>}
+          {error && <p role="alert" className={styles.error}>{error} <button type="button" className={styles.linkButton} onClick={retry}>Try again</button></p>}
           {detail && (recent.length === 0
             ? <p className={styles.muted}>No papers found for this researcher.</p>
             : <ul className={styles.paperList}>{recent.map((p) => <Paper key={p.id} p={p} lit={lit.includes(p.id)} />)}</ul>)}
