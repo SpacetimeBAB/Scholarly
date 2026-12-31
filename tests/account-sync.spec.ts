@@ -599,3 +599,75 @@ test('a paper title goes at the end of a saved draft that has not been clicked i
   await dialog.getByRole('button', { name: 'Slow light (2024)' }).click();
   await expect(dialog.getByRole('textbox', { name: 'Your message' })).toHaveValue('Dear Dr. Ray,\n\nI read “Slow light” (2024)');
 });
+
+// ---- the email tracker ----
+const shots = async (page: Page, name: string) => {
+  if (!process.env.SHOT) return;
+  for (const [width, height] of [[1440, 900], [820, 1180], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${process.env.SHOT}-${name}-${width}.png`, animations: 'disabled' });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+};
+
+test('copying a draft asks if it was sent, and a yes puts the researcher on the list', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const rows = new Map<string, Row>([['research', researchRow()]]);
+  await signedIn(page, rows);
+  await openDraft(page, { email: 'ray@mit.edu', source: 'paper', year: 2025 });
+  await page.getByRole('textbox', { name: 'Your message' }).fill('Good afternoon Dr. Ray, I read your paper.');
+  await page.getByRole('button', { name: 'Copy draft' }).click();
+  await expect(page.getByText('Did you send it to Dr. Ada Ray?')).toBeVisible();
+  await shots(page, 'question');
+  await page.getByRole('button', { name: 'Not yet' }).click();
+  expect(JSON.stringify(rows.get('research')?.content.emails ?? {})).toBe('{}');
+  await page.getByRole('button', { name: 'Copy draft' }).click();
+  await page.getByRole('button', { name: 'Yes, add to my list' }).click();
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content.emails)).toContain('"university":"MIT"');
+  expect(JSON.stringify(rows.get('research')?.content.emails)).not.toContain('ray@mit.edu');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByText(/You emailed them/)).toBeVisible();
+  await shots(page, 'profile');
+  await page.getByRole('button', { name: 'See your emails' }).click();
+  await expect(page.getByRole('dialog', { name: 'Your emails' })).toContainText('today');
+});
+
+test('the Dashboard counts a due follow-up, which starts empty and is offered once', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const entry = (name: string, days: number, status = 'waiting') => ({ name, university: 'MIT', sentAt: ago(days), at: ago(days), status, subject: 'A question', text: `Dear ${name}, hello.` });
+  const row = researchRow();
+  row.content.emails = { A1: entry('Dr. Ada Ray', 19), A2: entry('Dr. Luis Ortega', 4), A3: entry('Dr. Mei Tanaka', 28, 'yes') };
+  const rows = new Map<string, Row>([['research', row]]);
+  await signedIn(page, rows);
+  await quietSearch(page);
+  await page.route((url) => url.pathname === '/api/researchers/A1/email', (route) => route.fulfill({ json: { found: null } }));
+  await page.goto('/dashboard');
+  const button = page.getByRole('button', { name: /Your emails/ });
+  await expect(button).toContainText('1 to follow up');
+  await shots(page, 'dashboard');
+  await button.click();
+  await shots(page, 'list');
+
+  await page.getByRole('button', { name: 'Remove Dr. Luis Ortega from your emails' }).click();
+  await expect(page.getByText('Removed Dr. Luis Ortega.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Dr. Luis Ortega', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Write a follow-up' }).click();
+  const box = page.getByRole('textbox', { name: 'Your follow-up' });
+  await expect(box).toHaveValue('');
+  await box.fill('I recently reached out about your work.');
+  await shots(page, 'followup');
+  await page.getByRole('button', { name: 'Your first email' }).click();
+  await expect(page.getByText('Dear Dr. Ada Ray, hello.')).toBeVisible();
+  await page.getByRole('button', { name: 'Copy follow-up' }).click();
+  await page.getByRole('button', { name: 'Yes, I sent it' }).click();
+  await expect(page.getByRole('button', { name: 'Write a follow-up' })).toBeHidden();
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content.emails)).toContain('followedUpAt');
+
+  await page.getByRole('combobox', { name: 'Where it stands with Dr. Ada Ray' }).selectOption('replied');
+  await expect.poll(() => JSON.stringify(rows.get('research')?.content.emails)).toContain('"status":"replied"');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(button).not.toContainText('to follow up');
+});

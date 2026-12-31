@@ -81,6 +81,9 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [x] His iPad test (Dec 29): Home no longer moves or re-places words when the browser toolbar slides away; turning the tablet resizes it; figures fade in; the title block is in the second column on two-column screens. Tested by simulation only, awaiting his check on the iPad
 - [ ] Paywalled-paper sources (discuss first)
 
+- [x] Email tracker (Dec 31, his yes to the mockup): "Your emails" pill on the Dashboard with a follow-up count (7 days, one follow-up), pop-out list with status and Remove, "Did you send it?" after Open in Gmail or Copy draft, follow-up composer, note on the profile. Saved with the account's research row (no migration). A line in the Privacy Policy
+  - [ ] Second step, not confirmed: opt-in reminder emails that bring students back (needs his OK and a database change)
+
 ## Safety net
 - [x] Nightly backup (Dec 29): locked copy of accounts and saved work in a private store, none kept longer than 7 days; error alert emails. Reviewed: restore tried end to end on a local database
   - [ ] His steps: backup keys and `BACKUP_PUBLIC_KEY`, `RESEND_API_KEY` (Production), limit `BLOB_READ_WRITE_TOKEN` to Production, run the job once and open that copy (`docs/backups.md`)

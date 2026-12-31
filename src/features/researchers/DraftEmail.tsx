@@ -7,15 +7,17 @@
 // when this opens, never saved, and sending goes from the student's own Gmail (never Scholarly's server).
 // Anyone can write a draft; filling in the address, copying and sending need an account.
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { DRAFT_MAX, SUBJECT_MAX, dropBackup, updatePreferences } from '../../storage/preferences';
 import { recordProgress } from '../../storage/progress';
 import { usePreferences } from '../../storage/usePreferences';
 import { gmailSendClientId } from '../../lib/gmail-config';
-import type { FoundEmail } from '../../lib/researchers/email';
+import { newEmail } from '../../storage/outreach';
 import Modal from '../../ui/Modal';
 import { sync } from '../account/engine';
 import { useSync } from '../account/syncStore';
+import SentQuestion from '../emails/SentQuestion';
+import { foundNote, useAddress } from '../emails/useAddress';
 import AttachProfile from './AttachProfile';
 import ComposerGuide from './ComposerGuide';
 import { addAboveSignOff, blanksIn, copiesExample, insertTitle, promisesPdf, suggestSubject, wordCount } from './compose';
@@ -26,12 +28,14 @@ import styles from './Composer.module.css';
 import { useMember } from './useMember';
 
 type Draft = { text: string; subject: string };
-type Lookup = { status: 'loading' } | { status: 'done'; found: FoundEmail | null };
 
-export default function DraftEmail({ open, researcherId, name, publications, topic, onClose }: {
-  open: boolean; researcherId: string; name: string; publications: Publication[]; topic?: string; onClose: () => void;
+export default function DraftEmail({ open, researcherId, name, university, publications, topic, onClose }: {
+  open: boolean; researcherId: string; name: string; university: string; publications: Publication[]; topic?: string; onClose: () => void;
 }) {
-  const stored = usePreferences().drafts[researcherId];
+  const prefs = usePreferences();
+  const stored = prefs.drafts[researcherId];
+  const listed = prefs.emails[researcherId] && !prefs.emails[researcherId].removed; // already on their list of emails
+  const [askSent, setAskSent] = useState(false); // they left for their mail app: did it go?
   const suggestion = suggestSubject(topic);
   const [unsaved, setUnsaved] = useState<Draft | null>(null); // held on screen if the browser can't store it
   const [deleted, setDeleted] = useState<Draft | null>(null); // the draft just deleted, for Undo
@@ -40,7 +44,6 @@ export default function DraftEmail({ open, researcherId, name, publications, top
   const text = unsaved?.text ?? stored?.text ?? '';
   const subject = unsaved?.subject ?? ownSubject ?? stored?.subject ?? suggestion;
   const [typedTo, setTypedTo] = useState<string | null>(null); // the address: held only while this window is open
-  const [lookup, setLookup] = useState<Lookup>({ status: 'loading' });
   const [typed, setTyped] = useState(false); // keeps the status up after they erase everything
   const { account, research: saving } = useSync();
   const [notice, setNotice] = useState<string | null>(null);
@@ -51,20 +54,12 @@ export default function DraftEmail({ open, researcherId, name, publications, top
   const placed = useRef(false); // whether they have put the cursor in the message
 
   // Looks up their public work address
-  useEffect(() => {
-    if (member !== 'member') return;
-    const controller = new AbortController();
-    fetch(`/api/researchers/${researcherId}/email`, { signal: controller.signal, cache: 'no-store' })
-      .then(async (r) => (r.ok ? ((await r.json()) as { found?: FoundEmail | null }).found ?? null : null))
-      .then((found) => setLookup({ status: 'done', found }))
-      .catch(() => { if (!controller.signal.aborted) setLookup({ status: 'done', found: null }); });
-    return () => controller.abort();
-  }, [researcherId, member]);
+  const lookup = useAddress(researcherId, member === 'member');
 
   const found = member === 'member' && lookup.status === 'done' ? lookup.found : null;
   const to = typedTo ?? found?.email ?? '';
   const toNote = typedTo !== null && typedTo !== found?.email ? 'Scholarly never saves the address.'
-    : found ? `Public address from ${found.source === 'nsf' ? 'an NSF grant record' : 'their paper'}${found.year ? ` (${found.year})` : ''}. Check it on their university page.`
+    : found ? foundNote(found)
     : member === 'out' || member === 'unfinished' ? 'With an account, we fill in a public address when we can find one.'
     : lookup.status === 'loading' ? 'Looking for a public address…' : 'We couldn’t find a public address. Look on their university page.';
 
@@ -74,6 +69,7 @@ export default function DraftEmail({ open, researcherId, name, publications, top
     if (next.subject !== undefined) setOwnSubject(next.subject);
     setDeleted(null);
     setChecking(false);
+    setAskSent(false); // an edited draft is not the one they left with
     setTyped(true);
     try {
       updatePreferences((p) => ({ ...p, drafts: { ...p.drafts, [researcherId]: { name, at: new Date().toISOString(), ...draft } } }));
@@ -101,6 +97,7 @@ export default function DraftEmail({ open, researcherId, name, publications, top
       await navigator.clipboard.writeText(text);
       setNotice('Draft copied.');
       recordProgress('email', researcherId);
+      if (!listed) setAskSent(true);
     }
     catch { setNotice('Could not copy. Select the text and copy it yourself.'); }
   };
@@ -131,7 +128,15 @@ export default function DraftEmail({ open, researcherId, name, publications, top
   const tooLong = gmailUrl.length > GMAIL_URL_MAX;
   const canSend = gmailSendClientId() !== null; // off until Google approves
   const openStyle = canSend ? styles.secondary : styles.primary;
-  const opened = () => { setChecking(false); recordProgress('email', researcherId); };
+  // Puts this researcher on their list of emails, with what was sent
+  const addToList = () => {
+    try {
+      updatePreferences((p) => ({ ...p, emails: { ...p.emails, [researcherId]: newEmail({ name, university, subject, text }) } }));
+      setNotice('Added to your emails. You’ll find them on your Dashboard.');
+    } catch { setNotice('This browser could not add them to your emails.'); }
+    setAskSent(false);
+  };
+  const opened = () => { setChecking(false); recordProgress('email', researcherId); if (!listed) setAskSent(true); };
   const locked = member !== 'member';
   const ask = () => setAsking(true);
   const gmailLink = (label: string, className: string) => <a className={className} href={gmailUrl} target="_blank" rel="noopener noreferrer" onClick={opened}>{label}</a>;
@@ -208,9 +213,10 @@ export default function DraftEmail({ open, researcherId, name, publications, top
           )}
           {/* Safety advice, right where a student is about to make contact */}
           <p className={styles.safety}>Tell a parent or teacher before you write. Bring one of them to any first call or meeting.</p>
+          {askSent && !locked ? <SentQuestion question={`Did you send it to ${name}?`} yes="Yes, add to my list" onYes={addToList} onNo={() => setAskSent(false)} /> : <>
           <p className={styles.count}>{blanks > 0 && `${blanks} ${blanks === 1 ? 'blank' : 'blanks'} left · `}{wordCount(text)} words</p>
           {canSend && locked && <button type="button" className={styles.primary} onClick={ask} disabled={member === 'checking' || !text.trim()}>Send</button>}
-          {canSend && !locked && <SendGmail email={{ to, subject, body: text }} onSent={() => recordProgress('email', researcherId)}
+          {canSend && !locked && <SendGmail email={{ to, subject, body: text }} onSent={() => { recordProgress('email', researcherId); if (!listed) addToList(); }}
             blocked={blanks > 0 ? 'Fill in the blanks before sending.' : pdf ? 'Send can’t attach your PDF. Use Open in Gmail, or take that line out.' : undefined} />}
           <button type="button" className={styles.secondary} onClick={locked ? ask : copy} disabled={member === 'checking' || !text.trim()}>Copy draft</button>
           {/* Opens Gmail in a new tab; a disabled button until there is a message that fits */}
@@ -221,6 +227,7 @@ export default function DraftEmail({ open, researcherId, name, publications, top
             : reminders.length > 0
               ? <button type="button" className={openStyle} onClick={() => setChecking(true)}>Open in Gmail</button>
               : gmailLink('Open in Gmail', openStyle)}
+          </>}
         </footer>
       </div>
     </Modal>

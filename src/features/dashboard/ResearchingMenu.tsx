@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { setActive, updatePreferences, type Preferences } from '../../storage/preferences';
 import styles from './Dashboard.module.css';
 
-export default function ResearchingMenu({ prefs, onEdit }: { prefs: Preferences; onEdit: () => void }) {
+export default function ResearchingMenu({ prefs, onEdit, children }: { prefs: Preferences; onEdit: () => void; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const active = prefs.interests.find((i) => i.id === prefs.activeId) ?? null;
@@ -13,7 +13,8 @@ export default function ResearchingMenu({ prefs, onEdit }: { prefs: Preferences;
   // Closes the menu on outside click or Escape.
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    // The "Your emails" pill shares this row, so pressing it closes the menu too
+    const away = (e: MouseEvent) => { const at = e.target as Element; if (!root.current?.contains(at) || at.closest('[aria-haspopup="dialog"]')) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);
@@ -39,6 +40,7 @@ export default function ResearchingMenu({ prefs, onEdit }: { prefs: Preferences;
           <button type="button" className={styles.menuEdit} onClick={() => { setOpen(false); onEdit(); }}>Edit areas</button>
         </div>
       )}
+      {children}
     </div>
   );
 }

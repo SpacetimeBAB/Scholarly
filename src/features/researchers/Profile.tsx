@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { ResearcherSummary } from '../../lib/recommendations/types';
 import { localReset } from '../../lib/resetTime';
+import EmailedLine from '../emails/EmailedLine';
 import DraftEmail from './DraftEmail';
 import MatchEvidence from './MatchEvidence';
 import { initials, miles, profileContent, touchesArea, verifiedRecently, type Publication } from './helpers';
@@ -77,6 +78,7 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
             <button type="button" className={styles.primary} onClick={() => setDrafting(true)} disabled={!current}>Draft email →</button>
             {link && <a className={styles.outline} href={link} target="_blank" rel="noopener noreferrer">{detail?.links.orcid ? 'ORCID profile' : 'OpenAlex profile'}</a>}
           </div>
+          <EmailedLine researcherId={researcher.id} />
         </div>
         <div className={styles.aside}>
           <div className={styles.avatar} aria-hidden="true">{initials(researcher.name)}</div>
@@ -112,7 +114,7 @@ export default function Profile({ researcher, area, from, customSpot, onOpenMap 
             : <ul className={styles.paperList}>{recent.map((p) => <Paper key={p.id} p={p} lit={lit.includes(p.id)} />)}</ul>)}
         </section>
       </div>
-      {drafting && <DraftEmail key={researcher.id} open researcherId={researcher.id} name={researcher.name} publications={detail ? [...detail.recentPublications, ...detail.topPublications] : []} topic={content.currentResearch[0]} onClose={() => setDrafting(false)} />}
+      {drafting && <DraftEmail key={researcher.id} open researcherId={researcher.id} name={researcher.name} university={researcher.institution.name} publications={detail ? [...detail.recentPublications, ...detail.topPublications] : []} topic={content.currentResearch[0]} onClose={() => setDrafting(false)} />}
     </article>
   );
 }
