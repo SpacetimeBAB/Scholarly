@@ -82,7 +82,11 @@ Branch: work only on `scholarly-v2` (PR #1 to `main`). Never touch `main` until 
 - [ ] Paywalled-paper sources (discuss first)
 
 - [x] Email tracker (Dec 31, his yes to the mockup): "Your emails" pill on the Dashboard with a follow-up count (7 days, one follow-up), pop-out list with status and Remove, "Did you send it?" after Open in Gmail or Copy draft, follow-up composer, note on the profile. Saved with the account's research row (no migration). A line in the Privacy Policy
-  - [ ] Second step, not confirmed: opt-in reminder emails that bring students back (needs his OK and a database change)
+  - [x] Follow-up reminder emails (Dec 31, his yes, names included): off until ticked in "Your emails"; daily cron at 20:00 UTC, one email per student, once per researcher, cap 50; stop link. Privacy line
+    - [ ] His steps: run migration 202612310001; `RESEND_API_KEY` in Vercel Production (same key as error alerts). Sends only from the live site; never tried with real Resend
+    - [ ] After the migration: consider adding the two tables to the nightly backup (left out so a backup can't fail before they exist)
+- [x] Every email shares one Scholarly design (`src/lib/email/`): banner, drawing, "Hey!" title (no student name), one blue button
+- [ ] His step at launch (pictures load only from the live site): paste `supabase/templates/confirm-signup.html` and `reset-password.html` into Supabase → Authentication → Emails → Templates, with the subjects in `src/lib/email/account.ts`
 
 ## Safety net
 - [x] Nightly backup (Dec 29): locked copy of accounts and saved work in a private store, none kept longer than 7 days; error alert emails. Reviewed: restore tried end to end on a local database
