@@ -18,7 +18,7 @@ export const BUILT: Record<'ageCheck' | 'agreeStep' | 'safetyFixes' | 'hashedHan
   gmailSend: false, // sending an email draft through the student's own Gmail
   searchLimits: true, // daily paper-search counts kept in the database (needs migration 202612290001 applied)
   backups: true, // nightly locked copy of accounts and saved work, kept 7 days (docs/backups.md)
-  guideClicks: true, // clicks on a guide's "Find a researcher" buttons counted per guide and day, with nothing about the person (needs migration 202612300001 applied)
+  guideClicks: true, // clicks on a guide's buttons into Scholarly counted per guide and day, with nothing about the person (needs migration 202612300001 applied)
   botCheck: false, // Cloudflare Turnstile on sign-up, log-in and reset. Switch to true when the site key and Supabase CAPTCHA are on
 };
 

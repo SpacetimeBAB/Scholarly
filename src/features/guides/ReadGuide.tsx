@@ -5,7 +5,7 @@ import styles from './Guide.module.css';
 
 // The page the advice outside his own experience was taken from (it was opened and read)
 export const READ_GUIDE_REFERENCES: GuideReference[] = [
-  { author: 'Carey MA, Steiner KL, Petri WA Jr', year: '2020', accessed: '2026-12-30', title: 'Ten simple rules for reading a scientific paper', href: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7392212', note: 'PLoS Computational Biology 16(7): e1008032. Take notes on a later read, look up unfamiliar terms, read the first time without the pressure to understand everything, and when new to a field focus on the introduction and the conclusion. It also advises unpacking each figure and table.' },
+  { author: 'Carey MA, Steiner KL, Petri WA Jr', year: '2020', accessed: '2026-12-30', title: 'Ten simple rules for reading a scientific paper', href: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7392212', note: 'PLoS Computational Biology 16(7): e1008032. Take notes on a later read, look up unfamiliar terms, read the first time without the pressure to understand everything, and when new to a field focus on the introduction and the conclusion. It also advises unpacking each figure and table, with no one right order.' },
 ];
 
 const SLUG = 'how-to-read-a-research-paper';
@@ -29,7 +29,7 @@ export default function ReadGuide() {
             <thead><tr><th scope="col">No.</th><th scope="col">Step</th><th scope="col">What it means</th></tr></thead>
             <tbody>
               <tr data-arrive><td>1</td><th scope="row">Read the title, then the abstract</th><td>If you don’t get the title, it’s okay. Just read the abstract. If you still don’t get it, maybe find another paper.</td></tr>
-              <tr data-arrive><td>2</td><th scope="row">Skip the figures at first</th><td>Figures can be really confusing a lot of the time, so skip them on your first read, then come back once you get the main idea. Unless a figure shows something specific, it’s usually explained in the caption under it. Experienced readers advise unpacking each figure and table once you can follow them.<Cite n={1} /></td></tr>
+              <tr data-arrive><td>2</td><th scope="row">Skip the figures at first</th><td>Figures can be really confusing a lot of the time, so skip them on your first read, then come back once you get the main idea. Unless a figure shows something specific, it’s usually explained in the caption under it. Experienced readers advise unpacking each figure and table, and say there’s no one right order to do it.<Cite n={1} /></td></tr>
               <tr data-arrive><td>3</td><th scope="row">Read around the equations, not into them</th><td>You don’t need to fully understand an equation. Every term has to be explained in the text, so look just under it. For example, it tells you that lambda means dark energy. Then it tells you what that means, and what that predicts.</td></tr>
               <tr data-arrive><td>4</td><th scope="row">Look up a word, but don’t spiral</th><td>If you don’t know a word, look it up,<Cite n={1} /> but it’s not a huge issue. A lot of the time the words you don’t know are very specific, niche things, like one particular test, and it doesn’t matter for you.</td></tr>
               <tr data-arrive><td>5</td><th scope="row">Take notes on the paper, in a notebook</th><td>Every time I read a paper I bring out a little notebook and write down everything that stands out to me. For example: “early dark energy works as a quintessence field.” Always write that down.<Cite n={1} /></td></tr>
