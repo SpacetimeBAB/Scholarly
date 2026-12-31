@@ -21,7 +21,8 @@ export default function ChangePassword() {
   return (
     <>
       <p className={styles.leave}><button type="button" onClick={() => setOpen(true)}>Change password</button></p>
-      <Modal open={open} title="Change your password" onClose={close}>
+      {/* No onClose while saving, so the dialog comes back if Escape is pressed twice */}
+      <Modal open={open} title="Change your password" onClose={busy ? undefined : close}>
         {/* Made afresh each time it opens, so nothing typed is kept */}
         {open && <PasswordForm busy={busy} setBusy={setBusy} close={close} />}
       </Modal>

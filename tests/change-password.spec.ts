@@ -63,3 +63,19 @@ test('an account that only uses Google is told there is no password here', async
   await expect(dialog.getByRole('status')).toContainText('there’s no Scholarly password to change');
   await expect(dialog.getByLabel('New password')).toHaveCount(0);
 });
+
+test('pressing Escape while it saves doesn’t lose the dialog', async ({ page }) => {
+  await signedIn(page, ['email']);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/auth/v1/token**', async (route) => { await held; await route.fallback(); });
+  const dialog = await open(page);
+  await dialog.getByLabel('Current password').fill('old-password');
+  await dialog.getByLabel('New password').fill('a-new-password');
+  await dialog.getByRole('button', { name: 'Save password' }).click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  answer();
+  await expect(dialog.getByRole('heading', { name: 'Password changed' })).toBeVisible();
+});
