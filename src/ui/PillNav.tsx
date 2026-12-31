@@ -8,7 +8,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { getSupabaseClient } from '../../lib/supabase/client';
+import { madeClient } from '../../lib/supabase/made';
 import { signOutAndClear } from '../features/account/engine';
 import { useSignedIn } from '../lib/auth/useSignedIn';
 import MapArc from './MapArc';
@@ -95,7 +95,7 @@ export default function PillNav({ variant }: { variant: 'site' | 'app' | 'menu' 
   function hide() { setOpen(false); }
 
   async function signOut() {
-    await signOutAndClear(() => getSupabaseClient().auth.signOut()); // saves the last words typed first
+    await signOutAndClear(() => madeClient().auth.signOut()); // saves the last words typed first
     router.replace('/');
   }
 

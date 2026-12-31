@@ -1,5 +1,5 @@
 // Runs account saving for the signed-in student: reads and writes the student_saves table and the browser copies.
-import { getSupabaseClient } from '../../../lib/supabase/client';
+import { madeClient } from '../../../lib/supabase/made'; // not the client module: that would load the library on every page
 import type { Json } from '../../../lib/supabase/database.types';
 import { fingerprint, syncOnce, unsaved, type Local, type Mark, type MarkStore, type Remote, type SaveKind, type SyncResult } from '../../storage/accountSync';
 import { backupDrafts, claimPreferences, getPreferences, mergeResearch, noResearch, replacedDrafts, researchKeys, researchOf, setPreferencesOwner, updatePreferences, type Research } from '../../storage/preferences';
@@ -61,7 +61,7 @@ const paper = (owner: string): Local<Paper> => ({
 
 // The account copy (RLS lets a student reach only their own rows)
 function remote(owner: string, kind: SaveKind): Remote {
-  const table = () => getSupabaseClient().from('student_saves');
+  const table = () => madeClient().from('student_saves');
   const select = (columns: string) => table().select(columns).eq('user_id', owner).eq('kind', kind).maybeSingle<{ content: unknown; updated_at: string }>();
   return {
     async stamp() {
@@ -148,7 +148,7 @@ export async function signOutAndClear(signOut: () => Promise<{ error: unknown }>
     }
   } catch { /* storage blocked: there is nothing to remove */ }
   // A failed request can still end the session here, so look whether it did.
-  if ((await signOut()).error && (await getSupabaseClient().auth.getSession()).data.session) return; // still signed in: keep everything
+  if ((await signOut()).error && (await madeClient().auth.getSession()).data.session) return; // still signed in: keep everything
   await switchAccount(null); // nothing in the page still points at this account
   keys.forEach((key) => window.localStorage.removeItem(key));
 }
@@ -163,7 +163,7 @@ async function loadLocation(owner: string) {
     setPlacePending(owner, null);
   }
   const before = JSON.stringify(getPreferences().location);
-  const { data, error } = await getSupabaseClient().from('profiles').select('location_geohash, location_label').eq('id', owner).maybeSingle();
+  const { data, error } = await madeClient().from('profiles').select('location_geohash, location_label').eq('id', owner).maybeSingle();
   // Not if the student has signed out or picked another place while this was loading.
   if (error || getSync().account !== owner || JSON.stringify(getPreferences().location) !== before) return;
   if (data?.location_geohash && data.location_label) {
@@ -175,7 +175,7 @@ async function loadLocation(owner: string) {
   // A place picked signed out moves to an account that has none.
   const mine = getPreferences().location;
   if (pending !== 'save' || !mine) return;
-  const { error: notSaved } = await getSupabaseClient().from('profiles')
+  const { error: notSaved } = await madeClient().from('profiles')
     .update({ location_geohash: mine.geohash, location_label: mine.label, location_consent_at: new Date().toISOString() })
     .eq('id', owner);
   if (!notSaved) setPlacePending(owner, null);
