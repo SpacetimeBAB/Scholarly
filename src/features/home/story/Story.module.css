@@ -116,6 +116,7 @@ button.chip[data-on] { background: var(--highlight); }
 .sheetTitle { font-family: var(--font-serif); font-weight: 500; font-size: 18px; line-height: 1.2; color: var(--ink); }
 .mark { display: inline; padding: 0; border: 0; background: linear-gradient(var(--highlight-soft), var(--highlight-soft)) no-repeat left / 0 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .mark[aria-pressed='true'] { background-size: 100% 100%; }
+.secondMark[data-on] { background: var(--mark-yellow); }
 .summary:not([data-waiting]) { animation: arrive 260ms var(--ease-out); }
 .summary { padding: var(--space-3); border-radius: 12px; background: var(--select-tint); }
 .summary .label { margin-top: 0; }

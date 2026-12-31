@@ -34,6 +34,7 @@ Source: Jeremías's sketches (`Scholarly 2.pdf`) and the finished Home screen. I
 | `--select-tint` | `rgba(48,82,214,.08)` | selected list row (with a 3px `--cobalt` left bar) |
 | `--redact` | `#dcdee4` | redaction bars, skeletons |
 | `--error` | `#b3261e` | errors |
+| `--mark-*-dot` | yellow `#f7e08a`, blue `#bcd7f5`, green `#bfe3c3`, rose `#f5c4cd` | paper highlight dots; the see-through fills are in `globals.css` (his ask, Dec 31) |
 | `--globe-water` | `#e9eef8` | the Earth's sea (login, publish animation) |
 | `--mist-blue` | `#b3d6f7` | onboarding mist (light sky blue, never purple) |
 | `--globe-land` | `#43b95a` | the Earth's coastlines |

@@ -11,14 +11,15 @@ import styles from './Story.module.css';
 const SEARCH = 'gravitational wave cosmology';
 const NOTE = 'Standard sirens measure how fast the universe expands. Ask about bright vs. dark sirens.';
 const SUMMARY = 'Gravitational waves can act like distance markers. This chapter explains how scientists use them to measure how the universe is expanding.';
-const [FIRST, ...REST] = PAPER.abstract.split('. ');
+const [FIRST, SECOND, ...REST] = PAPER.abstract.split('. ');
 
 // When each part happens, in ticks
 const OPEN_AT = 45;
 const MARK_AT = 60;
 const SUMMARY_AT = 80;
 const NOTE_AT = 100;
-const END = NOTE_AT + NOTE.length;
+const SECOND_MARK_AT = NOTE_AT + NOTE.length + 12; // a moment after the note is finished
+const END = SECOND_MARK_AT;
 
 export default function ReaderDemo({ number }: { number: number }) {
   const [box, demo] = useDemo(END);
@@ -61,6 +62,8 @@ export default function ReaderDemo({ number }: { number: number }) {
             <p className={styles.meta}>{PAPER.authors} · {PAPER.license}</p>
             <p>
               <button type="button" className={styles.mark} aria-pressed={highlight} onClick={() => setMarked(!highlight)}>{FIRST}.</button>{' '}
+              {/* A second passage, highlighted in one of the reader's colours as the demo ends */}
+              <span className={styles.secondMark} data-on={demo.tick >= SECOND_MARK_AT || undefined}>{SECOND}.</span>{' '}
               {REST.join('. ')}
             </p>
           </article>

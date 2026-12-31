@@ -50,7 +50,7 @@ const SECTIONS: Section[] = [
         <ul>
           <li>Your research areas and the optional note about what interests you.</li>
           <li>Your profile paper: name, schools, goal, abstract, keywords, skills, projects, classes and reading, and any pictures you add.</li>
-          <li>Drafts of emails to researchers (subject and message) and your notes on papers, including passages you add to them. A researcher’s email address isn’t saved as part of a draft, but anything you type into the subject or message is.</li>
+          <li>Drafts of emails to researchers (subject and message), your notes on papers, including passages you add to them, and the passages you highlight. A researcher’s email address isn’t saved as part of a draft, but anything you type into the subject or message is.</li>
           <li>What you send us if you email us.</li>
         </ul>
         <h3>What you do</h3>

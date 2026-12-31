@@ -39,3 +39,9 @@ button, a, input, label { touch-action: manipulation; } /* no double-tap zoom de
 
 /* Keeps a highlighted passage marked while a question about it is typed (global: a CSS module would rename it) */
 ::highlight(asking) { background: rgba(48, 82, 214, 0.28); }
+
+/* The student's highlights in a paper. Written out, because older browsers don't read variables inside ::highlight() */
+::highlight(mark-yellow) { background-color: rgba(240, 200, 30, 0.34); }
+::highlight(mark-blue) { background-color: rgba(80, 150, 230, 0.26); }
+::highlight(mark-green) { background-color: rgba(70, 170, 90, 0.26); }
+::highlight(mark-rose) { background-color: rgba(230, 90, 120, 0.22); }

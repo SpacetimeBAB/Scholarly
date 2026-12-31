@@ -87,6 +87,12 @@ test('with reduced motion everything is shown finished', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^(Stop|Replay)$/ })).toHaveCount(0);
 });
 
+test('the reader demo ends with a second, yellow highlight', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(demo(page, 'Papers and the reader').getByText('It presents and explains', { exact: false })).toHaveAttribute('data-on', 'true');
+});
+
 test('with reduced motion, touching a finished demo leaves it filled in', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

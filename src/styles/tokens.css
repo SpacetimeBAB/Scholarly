@@ -14,6 +14,11 @@
   --redact: #dcdee4;         /* soft cool-grey redaction bars */
   --focus: #3052d6;
   --error: #b3261e;
+  --mark-yellow-dot: #f7e08a; /* paper highlights: the dots (the see-through fills are in globals.css) */
+  --mark-blue-dot: #bcd7f5;
+  --mark-green-dot: #bfe3c3;
+  --mark-rose-dot: #f5c4cd;
+  --mark-yellow: rgba(240, 200, 30, 0.34); /* the same fill, for Home's reader demo */
   --globe-water: #e9eef8;      /* login Earth, from the sketch */
   --map-water: #d5e3f5; /* the Home map: sea, land and coastline */
   --map-land: #f7f4ec;
